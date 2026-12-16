@@ -169,7 +169,13 @@ bool NeuralNprEffect::apply( core::graphics::GraphicsManager* gm, core::graphics
 			{
 				output_texture_ = gm->create_texture( core::graphics::PixelFormat::R8G8B8A8_UNORM, pw, ph );
 			}
-			gm->update_texture( output_texture_.get(), rgba_.data() );
+			if ( ! gm->update_texture( output_texture_.get(), rgba_.data() ) )
+			{
+				// 推論の失敗と同じく止める（書けないまま毎フレーム試さない。理由は GraphicsManager がログに出す）
+				enabled_ = false;
+				debug_log( "[NeuralNPR] 表示用のテクスチャに書けないので NPR を止めます" );
+				return false;
+			}
 
 			// 表示の間だけポストエフェクトを差し替え、描画後に元へ戻す（非NPRシーンに影響させない）
 			core::graphics::Shader* prev_pe = gm->get_post_effect_shader();

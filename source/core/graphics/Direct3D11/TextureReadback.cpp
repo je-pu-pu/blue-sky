@@ -299,10 +299,11 @@ bool save_texture_2d_to_raw(
 		return false;
 	}
 
-	std::fwrite( bytes.data(), 1, bytes.size(), fp );
-	std::fclose( fp );
+	// 書き切れなかった（ディスクが一杯など）・閉じるときに失敗したら false
+	const bool written = std::fwrite( bytes.data(), 1, bytes.size(), fp ) == bytes.size();
+	const bool closed = std::fclose( fp ) == 0;
 
-	return true;
+	return written && closed;
 }
 
 } // namespace core::graphics::direct_3d_11

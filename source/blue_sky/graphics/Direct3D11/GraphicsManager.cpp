@@ -212,20 +212,43 @@ std::unique_ptr< GraphicsManager::Texture > GraphicsManager::create_texture( Pix
 	return std::make_unique< core::graphics::direct_3d_11::Texture >( direct_3d_, format, width, height, false );
 }
 
-void GraphicsManager::update_texture( Texture* texture, const void* pixels ) const
+bool GraphicsManager::update_texture( Texture* texture, const void* pixels ) const
 {
 	ID3D11Texture2D* texture_2d = core::graphics::direct_3d_11::get_texture_2d( texture );
 
-	if ( ! texture_2d )
+	// 毎フレーム呼ばれるので、理由ごとに 1 回だけログに出す
+	static bool is_no_texture_logged = false;
+	static bool is_unknown_format_logged = false;
+
+	if ( ! texture_2d || ! pixels )
 	{
-		return;
+		if ( ! is_no_texture_logged )
+		{
+			debug_log( "[Graphics] update_texture : 書けるテクスチャ（Direct3D 11 の 2D テクスチャ）か中身が無いので、書きません" );
+			is_no_texture_logged = true;
+		}
+		return false;
 	}
 
 	D3D11_TEXTURE2D_DESC desc{};
 	texture_2d->GetDesc( & desc );
 
-	const UINT row_pitch = desc.Width * core::graphics::direct_3d_11::get_bytes_per_pixel( desc.Format );
+	const UINT bytes_per_pixel = core::graphics::direct_3d_11::get_bytes_per_pixel( desc.Format );
+
+	if ( bytes_per_pixel == 0 )
+	{
+		if ( ! is_unknown_format_logged )
+		{
+			debug_log( "[Graphics] update_texture : 1 画素の大きさが分からない形式（DXGI_FORMAT " + std::to_string( static_cast< int >( desc.Format ) ) + "）なので、書きません" );
+			is_unknown_format_logged = true;
+		}
+		return false;
+	}
+
+	const UINT row_pitch = desc.Width * bytes_per_pixel;
 	direct_3d_->getImmediateContext()->UpdateSubresource( texture_2d, 0, nullptr, pixels, row_pitch, row_pitch * desc.Height );
+
+	return true;
 }
 
 bool GraphicsManager::read_texture_rgba8( const Texture* texture, std::vector< std::uint8_t >& pixels, uint_t& width, uint_t& height ) const

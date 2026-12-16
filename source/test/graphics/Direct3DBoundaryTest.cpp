@@ -65,8 +65,54 @@ bool is_allowed( const std::string& relative )
  *
  * #include の行の <> と "" はそのまま残す（読むヘッダを調べるため）
  */
+bool is_identifier_char( char c )
+{
+	return std::isalnum( static_cast< unsigned char >( c ) ) || c == '_';
+}
+
+/// s[ i ] の ' が数字の区切り（1'000・0xFF'FF）か。直前の語が数字で始まっていれば区切り（L'x' などの文字の前置きは文字で始まる）
+bool is_digit_separator( const std::string& s, size_t i )
+{
+	if ( i == 0 || ! is_identifier_char( s[ i - 1 ] ) )
+	{
+		return false;
+	}
+
+	size_t start = i;
+	while ( start > 0 && ( is_identifier_char( s[ start - 1 ] ) || s[ start - 1 ] == '\'' ) )
+	{
+		--start;
+	}
+
+	return std::isdigit( static_cast< unsigned char >( s[ start ] ) ) != 0;
+}
+
+/// s[ i ] の R" が生の文字列の始まりか（前置きの L・u・U・u8 も認める。前置きの前は語の切れ目）
+bool is_raw_string_start( const std::string& s, size_t i )
+{
+	if ( s[ i ] != 'R' || i + 1 >= s.size() || s[ i + 1 ] != '"' )
+	{
+		return false;
+	}
+
+	size_t prefix_start = i;
+
+	if ( i >= 2 && s.compare( i - 2, 2, "u8" ) == 0 )
+	{
+		prefix_start = i - 2;
+	}
+	else if ( i >= 1 && ( s[ i - 1 ] == 'L' || s[ i - 1 ] == 'u' || s[ i - 1 ] == 'U' ) )
+	{
+		prefix_start = i - 1;
+	}
+
+	return prefix_start == 0 || ! is_identifier_char( s[ prefix_start - 1 ] );
+}
+
 std::string strip_comments_and_strings( const std::string& s )
 {
+	static const std::regex include_line( R"(^#\s*include\b)" );
+
 	std::string out = s;
 	size_t i = 0;
 	bool line_start = true;
@@ -84,7 +130,7 @@ std::string strip_comments_and_strings( const std::string& s )
 		{
 			const size_t end = s.find( '\n', i );
 			const std::string line = s.substr( i, end == std::string::npos ? std::string::npos : end - i );
-			in_include = std::regex_search( line, std::regex( R"(^#\s*include\b)" ) );
+			in_include = std::regex_search( line, include_line );
 		}
 
 		if ( c != ' ' && c != '\t' && c != '\r' ) line_start = false;
@@ -106,7 +152,7 @@ std::string strip_comments_and_strings( const std::string& s )
 			continue;
 		}
 
-		if ( c == 'R' && i + 1 < s.size() && s[ i + 1 ] == '"' && ( i == 0 || ! ( std::isalnum( static_cast< unsigned char >( s[ i - 1 ] ) ) || s[ i - 1 ] == '_' ) ) )
+		if ( is_raw_string_start( s, i ) )
 		{
 			const size_t open = s.find( '(', i + 2 );
 			if ( open != std::string::npos )
@@ -118,6 +164,12 @@ std::string strip_comments_and_strings( const std::string& s )
 				i = stop;
 				continue;
 			}
+		}
+
+		if ( c == '\'' && is_digit_separator( s, i ) )
+		{
+			++i;
+			continue;
 		}
 
 		if ( ( c == '"' || c == '\'' ) && ! in_include )
@@ -139,15 +191,21 @@ std::string strip_comments_and_strings( const std::string& s )
 }
 
 /// Direct3D 11 を知っている印（読むヘッダと、型・名前空間の名前）
+///
+/// ヘッダ : Direct3D11 のフォルダ・d3d11.h・d3d10・dxgi・d3dcompiler に加え、Direct3D 11 を読み込む外のライブラリ
+///          （d3dx11effect.h・DirectXTK・imgui_impl_dx11.h・OVR_CAPI_D3D.h）
 const std::regex& get_include_pattern()
 {
-	static const std::regex r( R"(^\s*#\s*include\s*[<"]([^>"]*(Direct3D11/|d3d11|dxgi|d3dcompiler)[^>"]*)[>"])", std::regex::icase );
+	static const std::regex r( R"(^\s*#\s*include\s*[<"]([^>"]*(Direct3D11/|d3d1[01]|d3dx|dxgi|d3dcompiler|DirectXTK|imgui_impl_dx|OVR_CAPI_D3D)[^>"]*)[>"])", std::regex::icase );
 	return r;
 }
 
+/// 名前 : D3D11・D3D10 で始まるもの（ID3D11*・D3D11_*・D3D11CreateDevice・CD3D11_*・ID3DX11*・D3DX11*）・D3D_*・ID3DBlob・ID3DInclude・
+///        IDXGI*・DXGI_*・direct_3d_11・Direct3D11・ImGui_ImplDX11*。
+/// 前は \b で区切っていたが、CD3D11_ の C や D3D11CreateDevice の続きを取りこぼしたので、語の前後を文字で見る（std::regex に後ろ読みが無いため）
 const std::regex& get_name_pattern()
 {
-	static const std::regex r( R"(\b(ID3D11\w*|IDXGI\w*|D3D11_\w*|D3D_\w*|DXGI_\w*|direct_3d_11|Direct3D11)\b)" );
+	static const std::regex r( R"((?:^|[^A-Za-z0-9_])(C?I?D3DX?1[01]\w*|D3D_\w*|ID3DBlob|ID3DInclude|IDXGI\w*|DXGI_\w*|direct_3d_11|Direct3D11|ImGui_ImplDX11\w*)(?![A-Za-z0-9_]))" );
 	return r;
 }
 
@@ -294,4 +352,41 @@ TEST( Direct3DBoundaryTest, コメントと文字列の中は数えない )
 	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "#include <d3d11.h>\n" ), get_include_pattern() ) );
 	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "ID3D11Texture2D* t = nullptr;\n" ), get_name_pattern() ) );
 	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "core::graphics::direct_3d_11::Texture* t;\n" ), get_name_pattern() ) );
+}
+
+TEST( Direct3DBoundaryTest, 外のライブラリのヘッダとD3D11の名前の書き方の違いも見つける )
+{
+	// 以前の照合では見逃していたもの
+	for ( const char* header : { "#include <d3dx11effect.h>\n", "#include <DirectXTK/SpriteBatch.h>\n", "#include <imgui_impl_dx11.h>\n", "#include <OVR_CAPI_D3D.h>\n" } )
+	{
+		EXPECT_TRUE( std::regex_search( strip_comments_and_strings( header ), get_include_pattern() ) ) << header;
+	}
+
+	for ( const char* code : { "D3D11CreateDevice( nullptr );\n", "CD3D11_BUFFER_DESC desc;\n", "ID3DX11Effect* e;\n", "ID3DBlob* b;\n", "ImGui_ImplDX11_Init( d, c );\n" } )
+	{
+		EXPECT_TRUE( std::regex_search( strip_comments_and_strings( code ), get_name_pattern() ) ) << code;
+	}
+
+	// 似ているが Direct3D 11 ではない名前は数えない
+	for ( const char* code : { "int my_D3D11_count = 0;\n", "MyID3D11Wrapper w;\n", "core::graphics::Texture* t;\n", "#include <imgui.h>\n" } )
+	{
+		const std::string stripped = strip_comments_and_strings( code );
+		EXPECT_FALSE( std::regex_search( stripped, get_name_pattern() ) || std::regex_search( stripped, get_include_pattern() ) ) << code;
+	}
+}
+
+TEST( Direct3DBoundaryTest, 数字の区切りと前置きのある生の文字列を読み違えない )
+{
+	// 数字の区切りの ' を文字の始まりと見ると、その行の残り（D3D11_USAGE）を空白にして見逃す
+	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "int n = 1'000; D3D11_USAGE u;\n" ), get_name_pattern() ) );
+	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "auto m = 0xFF'FF; ID3D11Device* d;\n" ), get_name_pattern() ) );
+
+	// L'x' は文字（中身を数えない）
+	EXPECT_FALSE( std::regex_search( strip_comments_and_strings( "wchar_t c = L'D'; int ok;\n" ), get_name_pattern() ) );
+
+	// 前置きのある生の文字列の中は数えない
+	for ( const char* code : { "auto a = LR\"(ID3D11Device)\";\n", "auto b = u8R\"(DXGI_FORMAT)\";\n", "auto c = uR\"x(D3D11_USAGE)x\";\n" } )
+	{
+		EXPECT_FALSE( std::regex_search( strip_comments_and_strings( code ), get_name_pattern() ) ) << code;
+	}
 }

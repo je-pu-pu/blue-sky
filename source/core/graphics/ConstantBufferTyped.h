@@ -27,7 +27,9 @@ public:
 private:
 	std::unique_ptr< ConstantBuffer > buffer_;	///< 実装のバッファ（大きさは sizeof( DataType )、場所は Slot で作ったもの）
 
-	/// 型の無いデータでは書かせない（型の合う update( const DataType* ) を使う）
+	/// 型の無いデータでは書かせない（private にして、この型からは型の合う update( const DataType* ) だけを呼べるようにする）。
+	/// 基底の ConstantBuffer* から呼ばれたときは、実装へそのまま渡して書く（以前の実装のテンプレートでは何もしなかった。
+	/// 黙って書かないより、渡された通りに書く方が基底の約束に合う。大きさは sizeof( DataType ) を前提にする）
 	void update( const void* data ) const override { buffer_->update( data ); }
 
 public:

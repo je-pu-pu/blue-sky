@@ -84,7 +84,7 @@ public:
 	std::unique_ptr< InstanceBuffer > create_instance_buffer() override { return std::make_unique< FakeInstanceBuffer >(); }
 	std::unique_ptr< core::graphics::VertexBuffer > create_dynamic_vertex_buffer( size_t, size_t ) override { return nullptr; }
 	std::unique_ptr< Texture > create_texture( PixelFormat, uint_t, uint_t ) override { return nullptr; }
-	void update_texture( Texture*, const void* ) const override { }
+	bool update_texture( Texture*, const void* ) const override { return false; }
 	bool read_texture_rgba8( const Texture*, std::vector< std::uint8_t >&, uint_t&, uint_t& ) const override { return false; }
 	bool save_texture_png( const Texture*, const wchar_t* ) const override { return false; }
 	bool save_texture_raw( const Texture*, const wchar_t* ) const override { return false; }

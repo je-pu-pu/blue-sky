@@ -110,7 +110,7 @@ public:
 	std::unique_ptr< core::graphics::VertexBuffer > create_dynamic_vertex_buffer( size_t vertex_size, size_t vertex_count ) override;
 
 	std::unique_ptr< Texture > create_texture( PixelFormat, uint_t width, uint_t height ) override;
-	void update_texture( Texture*, const void* pixels ) const override;
+	bool update_texture( Texture*, const void* pixels ) const override;
 	bool read_texture_rgba8( const Texture*, std::vector< std::uint8_t >& pixels, uint_t& width, uint_t& height ) const override;
 	bool save_texture_png( const Texture*, const wchar_t* file_name ) const override;
 	bool save_texture_raw( const Texture*, const wchar_t* file_name ) const override;

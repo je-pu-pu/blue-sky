@@ -308,12 +308,12 @@ GameMain::GameMain( App& app )
 	update_render_data_for_game();
 }
 
-//■デストラクタ
 core::graphics::DebugDraw* GameMain::get_debug_draw() const
 {
 	return bullet_debug_draw_.get();
 }
 
+//■デストラクタ
 GameMain::~GameMain()
 {
 	// シーン（SceneStack）を最初に壊す。シーンは設定（購読）・文字列表・テーマ・ECS など GameMain の持ち物を使う。

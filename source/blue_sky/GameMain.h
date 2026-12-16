@@ -113,10 +113,12 @@ public:
 	using SoundManager				= core::sound::SoundManager;
 	using PhysicsManager			= core::physics::PhysicsManager;
 
+private:
+	/// Direct3D 11 の実装の型は、組み立ての根（GameMain）の中だけで使う。
+	/// public にすると、GameMain.h を読むシーンが GameMain::Direct3D と書けてしまい、Direct3DBoundaryTest の名前の照合をすり抜ける
 	using Direct3D					= core::graphics::direct_3d_11::Direct3D11;
 	using BulletDebugDraw			= core::graphics::direct_3d_11::BulletDebugDraw;
 
-private:
 	App&									app_;					///< ウィンドウ（App が GameMain を作るときに渡す。以前は App のシングルトンから引いていた）
 	const dev::DevOptions					dev_options_;			///< 開発用の環境変数（起動時に 1 回だけ読む。以前は各所でその場で読んでいた）
 	TimeManager								time_manager_;			///< 時間管理

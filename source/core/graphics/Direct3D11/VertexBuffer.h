@@ -5,8 +5,8 @@
 
 #include <d3d11.h>
 
-#include <cassert>
 #include <cstring>
+#include <iostream>
 
 namespace core::graphics::direct_3d_11
 {
@@ -43,7 +43,20 @@ public:
 
 	void update( const void* vertices, size_t vertex_count ) override
 	{
-		assert( vertex_count <= vertex_count_ );
+		// 置ける数を越えたら切り詰める（assert だけだと Release で範囲を越えて書く）。
+		// 毎フレーム呼ばれるので、ログは最初の 1 回だけ（std::cout は GameMain が debug_log へ流す）
+		if ( vertex_count > vertex_count_ )
+		{
+			static bool is_logged = false;
+
+			if ( ! is_logged )
+			{
+				std::cout << "[VertexBuffer] 置ける頂点の数（" << vertex_count_ << "）を越える " << vertex_count << " 個が渡されたので、切り詰めます" << std::endl;
+				is_logged = true;
+			}
+
+			vertex_count = vertex_count_;
+		}
 
 		D3D11_MAPPED_SUBRESOURCE mapped_subresource;
 
@@ -66,7 +79,7 @@ public:
 		ID3D11Buffer* buffer = buffer_.get();
 
 		context->IASetVertexBuffers( 0, 1, & buffer, & stride, & offset );
-		context->Draw( static_cast< UINT >( vertex_count ), 0 );
+		context->Draw( static_cast< UINT >( vertex_count < vertex_count_ ? vertex_count : vertex_count_ ), 0 );	// 置ける数を越えて描かない
 	}
 
 }; // class VertexBuffer

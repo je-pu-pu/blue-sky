@@ -48,6 +48,12 @@
     <ClCompile Include="test\graphics\Direct3DBoundaryTest.cpp">
       <Filter>test\graphics</Filter>
     </ClCompile>
+    <ClCompile Include="test\graphics\FaderTest.cpp">
+      <Filter>test\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="test\graphics\ConstantBufferTypedTest.cpp">
+      <Filter>test\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="test\dev\DevToolsTest.cpp">
       <Filter>test\dev</Filter>
     </ClCompile>

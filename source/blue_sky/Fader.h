@@ -1,9 +1,11 @@
 #pragma once
 
-#include <blue_sky/type.h>
+#include <core/type.h>	// 使うのは Color だけ（blue_sky/type.h は定数バッファのヘッダまで引き込むので読まない）
 
 namespace blue_sky
 {
+
+using core::Color;
 
 /**
  * 画面をフェードイン, フェードアウトさせる（ゲームの演出の状態）

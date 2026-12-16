@@ -108,8 +108,9 @@ public:
 	/// CPU から中身を書くテクスチャを作る（MSAA なし・ミップ 1 段。中身は update_texture で書く）
 	virtual std::unique_ptr< Texture > create_texture( PixelFormat, uint_t width, uint_t height ) = 0;
 
-	/// create_texture で作ったテクスチャの中身を書く（pixels は 1 行 width 画素を詰めて並べたもの）
-	virtual void update_texture( Texture*, const void* pixels ) const = 0;
+	/// create_texture で作ったテクスチャの中身を書く（pixels は 1 行 width 画素を詰めて並べたもの）。
+	/// 書けないテクスチャ・形式なら理由をログに出して false
+	virtual bool update_texture( Texture*, const void* pixels ) const = 0;
 
 	/**
 	 * テクスチャの中身を CPU へ読み戻す（8 ビットの RGBA・BGRA のテクスチャ。行の詰め物は除く。MSAA は解決してから読む）

@@ -2,6 +2,7 @@
 
 #include <blue_sky/ScriptBindings.h>
 #include <blue_sky/ScriptManager.h>
+#include <blue_sky/Fader.h>
 
 #include <vector>
 
@@ -12,17 +13,19 @@ using blue_sky::SceneRequest;
 namespace
 {
 
-/// シーンの切り替えの要求だけを受け取って登録する（ほかの窓口は呼ばれないので nullptr）
+/// シーンの切り替えの要求と、画面のフェードだけを受け取って登録する（ほかの窓口は呼ばれないので nullptr）
 class ScriptBindingsTest : public ::testing::Test
 {
 protected:
 	ScriptManager script;
 	std::vector< SceneRequest > requests;
+	blue_sky::Fader fader;
 
 	void SetUp() override
 	{
 		ScriptBindings::Targets targets;
 		targets.request_scene = [this] ( const SceneRequest& r ) { requests.push_back( r ); };
+		targets.fader = & fader;
 
 		ScriptBindings::bind( script, targets );
 	}
@@ -53,6 +56,23 @@ TEST_F( ScriptBindingsTest, BasicFunctionsAndNilArguments )
 
 	EXPECT_THROW( script.exec( "set_loc( nil, 1, 2, 3 )" ), blue_sky::ScriptError );
 	EXPECT_THROW( script.exec( "clone_object( nil )" ), blue_sky::ScriptError );
+}
+
+/// set_fade_color・start_fade_in・start_fade_out は、GameMain が持つ Fader に届く（進めるのは Fader::update）
+TEST_F( ScriptBindingsTest, FadeFunctionsReachFader )
+{
+	script.exec( "set_fade_color( color( 0, 0, 1, 1 ) )" );
+	script.exec( "start_fade_out( 0.5 )" );
+
+	fader.update();
+	fader.update();
+	EXPECT_TRUE( fader.is_full_out() );
+	EXPECT_FLOAT_EQ( fader.get_color().b(), 1.f );
+	EXPECT_FLOAT_EQ( fader.get_color().r(), 0.f );
+
+	script.exec( "start_fade_in( 1 )" );
+	fader.update();
+	EXPECT_TRUE( fader.is_full_in() );
 }
 
 /// load（media/script/ の下のファイルを読む）が定義されている

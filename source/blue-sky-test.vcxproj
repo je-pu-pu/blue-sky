@@ -159,6 +159,7 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="test\graphics\Direct3DBoundaryTest.cpp" />
     <ClCompile Include="test\dev\DevToolsTest.cpp" />
     <ClCompile Include="test\script\ScriptBindingsTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
@@ -218,6 +219,8 @@
     <ClCompile Include="test\graphics\MsdfFontTest.cpp" />
     <ClCompile Include="test\graphics\NeuralNprTest.cpp" />
     <ClCompile Include="test\graphics\CoherentNoiseTest.cpp" />
+    <ClCompile Include="test\graphics\FaderTest.cpp" />
+    <ClCompile Include="test\graphics\ConstantBufferTypedTest.cpp" />
     <ClCompile Include="test\ai\EnemyPerceptionTest.cpp" />
     <ClCompile Include="test\lib.cpp" />
     <ClCompile Include="test\ecs\LadderStoneSwitchTest.cpp" />

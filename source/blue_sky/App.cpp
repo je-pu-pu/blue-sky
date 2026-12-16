@@ -748,7 +748,10 @@ DWORD App::get_window_style() const
  */
 void App::watch_directory_change( const char* dir_path, std::function< void () > f )
 {
-	HANDLE h = FindFirstChangeNotification( dir_path, true, FILE_NOTIFY_CHANGE_LAST_WRITE );
+	// 書き込み（LAST_WRITE）に加えて、名前の変更（FILE_NAME）も見張る。
+	// 別名のファイルに書いてから本来の名前に置き換えて保存するエディタでは、置き換えたときに LAST_WRITE の通知が来ず、
+	// 別名に書いた時点の（まだ古い中身の）読み直しで終わって、変更を取りこぼすため
+	HANDLE h = FindFirstChangeNotification( dir_path, true, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME );
 
 	if ( h == INVALID_HANDLE_VALUE )
 	{

@@ -748,9 +748,11 @@ DWORD App::get_window_style() const
  */
 void App::watch_directory_change( const char* dir_path, std::function< void () > f )
 {
-	// 書き込み（LAST_WRITE）に加えて、名前の変更（FILE_NAME）も見張る。
-	// 別名のファイルに書いてから本来の名前に置き換えて保存するエディタでは、置き換えたときに LAST_WRITE の通知が来ず、
-	// 別名に書いた時点の（まだ古い中身の）読み直しで終わって、変更を取りこぼすため
+	// 書き込み（LAST_WRITE）に加えて、名前の変更・作成・削除（FILE_NAME）も見張る。
+	// 別名のファイルに書いてから本来の名前に置き換えて保存するエディタでは、置き換え（名前の変更）は書き込みの時刻を変えないので
+	// LAST_WRITE の通知が来ない。別名に書いたときの通知で読み直した時点で、まだ置き換えが済んでいないと（次のフレームより後なら）、
+	// 古い中身のまま終わって変更を取りこぼしていた（MoveFileEx での置き換えで確かめた）。
+	// 代わりに、ファイルを作る・消す・名前を変えるたびにも読み直す（1 回の保存で 2 回読み直すことがある。開発ビルドだけなので許す）
 	HANDLE h = FindFirstChangeNotification( dir_path, true, FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_FILE_NAME );
 
 	if ( h == INVALID_HANDLE_VALUE )

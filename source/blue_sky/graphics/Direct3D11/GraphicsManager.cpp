@@ -233,6 +233,17 @@ bool GraphicsManager::update_texture( Texture* texture, const void* pixels ) con
 	D3D11_TEXTURE2D_DESC desc{};
 	texture_2d->GetDesc( & desc );
 
+	// UpdateSubresource で書けるのは、MSAA でない DEFAULT のテクスチャだけ（それ以外は Direct3D 11 が黙って捨てる）
+	if ( desc.SampleDesc.Count > 1 || desc.Usage != D3D11_USAGE_DEFAULT )
+	{
+		if ( ! is_no_texture_logged )
+		{
+			debug_log( "[Graphics] update_texture : MSAA か DEFAULT でないテクスチャには書けないので、書きません（create_texture で作ったものを渡す）" );
+			is_no_texture_logged = true;
+		}
+		return false;
+	}
+
 	const UINT bytes_per_pixel = core::graphics::direct_3d_11::get_bytes_per_pixel( desc.Format );
 
 	if ( bytes_per_pixel == 0 )

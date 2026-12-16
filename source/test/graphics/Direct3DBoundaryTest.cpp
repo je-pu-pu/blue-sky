@@ -381,12 +381,16 @@ TEST( Direct3DBoundaryTest, 数字の区切りと前置きのある生の文字�
 	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "int n = 1'000; D3D11_USAGE u;\n" ), get_name_pattern() ) );
 	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "auto m = 0xFF'FF; ID3D11Device* d;\n" ), get_name_pattern() ) );
 
-	// L'x' は文字（中身を数えない）
-	EXPECT_FALSE( std::regex_search( strip_comments_and_strings( "wchar_t c = L'D'; int ok;\n" ), get_name_pattern() ) );
+	// L'x' は文字。数字の区切りと読み違えると、2 つ目の ' から行の残り（ID3D11Device）を空白にして見逃す
+	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "wchar_t c = L'x'; ID3D11Device* d;\n" ), get_name_pattern() ) );
+	EXPECT_EQ( strip_comments_and_strings( "c = L'x';\n" ), "c = L   ;\n" );
 
-	// 前置きのある生の文字列の中は数えない
-	for ( const char* code : { "auto a = LR\"(ID3D11Device)\";\n", "auto b = u8R\"(DXGI_FORMAT)\";\n", "auto c = uR\"x(D3D11_USAGE)x\";\n" } )
+	// 前置きのある生の文字列。ふつうの文字列と読み違えると、中の " で文字列が終わったと見て、続きの名前を数えてしまう
+	for ( const char* code : { "auto a = LR\"(a\"b ID3D11Device)\";\n", "auto b = u8R\"(a\"b DXGI_FORMAT)\";\n", "auto c = uR\"x(a\"b D3D11_USAGE)x\";\n" } )
 	{
 		EXPECT_FALSE( std::regex_search( strip_comments_and_strings( code ), get_name_pattern() ) ) << code;
 	}
+
+	// 逆に、生の文字列の終わりを正しく見つけないと、後ろの本物の名前が文字列に飲まれて見逃す
+	EXPECT_TRUE( std::regex_search( strip_comments_and_strings( "auto e = LR\"(\")\"; ID3D11Device* d;\n" ), get_name_pattern() ) );
 }

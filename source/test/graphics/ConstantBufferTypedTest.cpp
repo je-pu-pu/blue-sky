@@ -7,7 +7,6 @@
 
 #include <core/graphics/ConstantBufferWithData.h>
 
-#include <cstdint>
 #include <memory>
 
 using core::graphics::ConstantBuffer;
@@ -60,14 +59,14 @@ TEST( ConstantBufferTypedTest, 書いた中身が実装のバッファに届く 
 	EXPECT_FLOAT_EQ( fake_view->as< TestData >().values[ 0 ], 5.f );
 }
 
-/// data() を書き換えてから update() で送る。16 バイト境界に置く（行列を持つ定数バッファのため）
+/// data() を書き換えてから update() で送る
+/// （16 バイト境界に置く operator new は確かめない。x64 ではふつうの new も 16 バイト境界を返すので、消しても気づけない）
 TEST( ConstantBufferTypedTest, データを持つ版はdataを書き換えてupdateで送る )
 {
 	auto fake = std::make_unique< FakeConstantBuffer >( sizeof( TestData ), TEST_SLOT, ConstantBufferUsage::DEFAULT );
 	const FakeConstantBuffer* fake_view = fake.get();
 
 	auto buffer = std::make_unique< ConstantBufferWithData< TestData, TEST_SLOT > >( std::move( fake ) );
-	EXPECT_EQ( reinterpret_cast< std::uintptr_t >( buffer.get() ) % 16, 0u );
 
 	buffer->data().values[ 1 ] = 42.f;
 	EXPECT_EQ( fake_view->update_count, 0 );	// 書き換えただけでは送らない

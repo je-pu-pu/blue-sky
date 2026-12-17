@@ -184,6 +184,7 @@
     <ClCompile Include="test\graphics\RenderSettingsTest.cpp" />
     <ClCompile Include="test\graphics\CullingTest.cpp" />
     <ClCompile Include="test\graphics\StrokeTest.cpp" />
+    <ClCompile Include="test\graphics\HumanTouchTest.cpp" />
     <ClCompile Include="test\graphics\InstancingTest.cpp" />
     <ClCompile Include="test\graphics\TextureSlotTest.cpp" />
     <ClCompile Include="test\ecs\RenderSystemHandleTest.cpp" />

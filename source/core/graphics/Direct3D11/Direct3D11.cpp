@@ -450,6 +450,16 @@ void Direct3D11::create_default_input_layout()
 
 	create_input_layout( "stroke", "|stroke", layout_stroke, ARRAYSIZE( layout_stroke ) );
 
+	// 2012 年の canvas-3d の筆の区間（blue_sky::graphics::stroke::HumanTouchSegment と同じ並び）
+	D3D11_INPUT_ELEMENT_DESC layout_human_touch[] =
+	{
+		{ "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "PARAMS", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	};
+
+	create_input_layout( "human_touch", "|human_touch", layout_human_touch, ARRAYSIZE( layout_human_touch ) );
+
 	// sprite 
 	D3D11_INPUT_ELEMENT_DESC layout_sprite[] =
     {

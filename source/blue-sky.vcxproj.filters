@@ -125,6 +125,9 @@
     <ClCompile Include="Scene\CanvasTestScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\Canvas3DScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\EndingScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -306,6 +309,9 @@
       <Filter>blue_sky\stage</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\graphics\stroke\StrokeBuilder.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HumanTouch.cpp">
       <Filter>blue_sky\graphics</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\graphics\stroke\HandCamera.cpp">
@@ -700,6 +706,9 @@
     </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="Scene\CanvasTestScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\Canvas3DScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\EndingScene.h">
@@ -1195,6 +1204,9 @@
       <Filter>core\ecs\component</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\graphics\stroke\StrokeBuilder.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HumanTouch.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\graphics\stroke\HandCamera.h">

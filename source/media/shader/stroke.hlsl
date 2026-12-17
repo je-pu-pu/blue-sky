@@ -26,6 +26,8 @@ cbuffer StrokeConstantBuffer : register( b7 )
 	float StrokeColorJitter;	// 筆ごとの色のむら
 	float StrokeVividness;		// 彩度
 	float2 StrokeScreen;		// 画面の大きさ（画素。幾何シェーダーにはテクスチャを結ばないので、定数で渡す）
+	float StrokeGrass;			// 上を向いた緑の面の筆のうち、草として立てる割合
+	float3 StrokePadding;
 };
 
 struct VS_STROKE_INPUT
@@ -40,7 +42,7 @@ struct GS_STROKE_INPUT
 {
 	float3 Center : POSITION0;		// ビュー空間（今の視点）
 	float3 Along  : POSITION1;		// 筆を動かす向き × 長さの半分
-	float4 Side   : POSITION2;		// 横 × 幅の半分。w : 近くて太すぎる筆を、縦横いくつに分けるか（0 なら分けない）
+	float4 Side   : POSITION2;		// 横 × 幅の半分。w : 近くて太すぎる筆を、縦横いくつに分けるか（0 なら分けない、-1 なら草）
 	float4 Color  : COLOR0;			// a : 輪郭の線なら 1
 	float4 Params : TEXCOORD0;		// 種・出す度合い（0 なら描かない）・手の番号・重なりの順
 };
@@ -108,12 +110,12 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	const int kind = int( input.Params.w + 0.5f );
 	const float2 size = StrokeScreen;
 
-	const float3 center = mul( common_mul_world( float4( input.Position, 1.f ), World ), View ).xyz;
+	float3 center = mul( common_mul_world( float4( input.Position, 1.f ), World ), View ).xyz;
 	const float3 direction = mul( mul( normalize( input.Direction.xyz ), (float3x3)World ), (float3x3)View );
 	const float3 normal = common_wv_norm( normalize( input.Normal.xyz ) );
 	const float scale = length( direction );
-	const float3 along = direction * input.Params.x;
-	const float3 side = normalize( cross( normal, direction ) ) * ( input.Params.y * scale );
+	float3 along = direction * input.Params.x;
+	float3 side = normalize( cross( normal, direction ) ) * ( input.Params.y * scale );
 
 	if ( center.z < 0.15f || ( ! is_line && dot( normal, center ) > 0.f ) )
 	{
@@ -134,6 +136,7 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	float order = 1.f;
 	float split = 0.f;
 	bool is_finest_split = false;
+	bool is_grass = false;
 
 	if ( is_line )
 	{
@@ -169,7 +172,11 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 		const float3 p = center + along * ( n * 0.45f );
 		const float2 q = stroke_to_pixel( p );
 
-		if ( p.z > 0.1f && q.x >= 0.f && q.y >= 0.f && q.x < size.x && q.y < size.y && style_normal_depth_at( q ).a > p.z * 0.985f - 0.04f )
+		const float depth = style_normal_depth_at( q ).a;
+
+		// 塗りの筆は、面の外（奥の別の物）の色も拾わない。輪郭の線は物の際にあるので、奥が見えていてもよい
+		if ( p.z > 0.1f && q.x >= 0.f && q.y >= 0.f && q.x < size.x && q.y < size.y
+			&& depth > p.z * 0.985f - 0.04f && ( is_line || depth < p.z * 1.1f + 0.1f ) )
 		{
 			const float4 tap = float4( style_color_at( q ), 1.f );
 			const float luma = style_luma( tap.rgb );
@@ -225,9 +232,27 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 		c = c * ( 1.f + jitter.x * StrokeColorJitter ) + float3( 1.f, 0.2f, -1.f ) * ( jitter.y * StrokeColorJitter * 0.25f );
 	}
 
+	// 草 : 上を向いた緑の面の筆は、根元を面に付けて立てる（一部は寝かせたまま、下地にする）
+	const float greenness = ( c.g - max( c.r, c.b ) ) / max( c.g, 0.05f );
+	const float3 world_normal = common_w_norm( normalize( input.Normal.xyz ) );
+
+	if ( ! is_line && world_normal.y > 0.7f && greenness > 0.12f + frac( seed * 53.1f ) * 0.15f && frac( seed * 29.7f ) < StrokeGrass )
+	{
+		const float2 lean = stroke_random2( float2( seed, input.Position.z ) ) - 0.5f;
+		const float3 up = mul( normalize( float3( lean.x * 0.9f, 1.f, lean.y * 0.9f ) ), (float3x3)View );
+		const float half_length = min( length( along ) * 0.8f, 0.22f );
+
+		along = up * half_length;
+		center += along * 0.8f;
+		side = normalize( cross( center, up ) ) * min( length( side ) * 0.6f, half_length * 0.35f );
+		c *= 0.8f + 0.45f * frac( seed * 11.9f );
+		is_finest_split = false;
+		is_grass = true;
+	}
+
 	output.Center = center;
 	output.Along = along;
-	output.Side = float4( side, is_finest_split ? split : 0.f );
+	output.Side = float4( side, is_grass ? -1.f : ( is_finest_split ? split : 0.f ) );
 	output.Color = float4( saturate( c ), is_line ? 1.f : 0.f );
 	output.Params = float4( seed, presence, floor( frac( seed * 37.7f ) * 3.999f ), order );
 
@@ -239,7 +264,8 @@ static const int STROKE_SECTION_COUNT = 7;
 /// 筆 1 本を帯にする（instance_id : 0 なら元の筆、1 からは分けた筆）
 void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_STROKE_INPUT > stream )
 {
-	const uint split = uint( s.Side.w + 0.5f );
+	const uint split = uint( max( s.Side.w, 0.f ) + 0.5f );
+	const bool is_grass = s.Side.w < -0.5f;
 
 	if ( instance_id > split * split )
 	{
@@ -327,7 +353,7 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 		// 筆圧 : 置いてすぐ太く、払いで細くなる
 		const float pressure = is_line
 			? lerp( 0.55f, 1.f, saturate( 1.f - abs( t + 0.2f ) ) ) * ( t > 0.9f ? 0.4f : 1.f )
-			: lerp( 0.7f, 1.f, saturate( ( t + 1.f ) * 3.f ) ) * lerp( 1.f, 0.55f, saturate( t ) * saturate( t ) );
+			: lerp( 0.7f, 1.f, saturate( ( t + 1.f ) * 3.f ) ) * lerp( 1.f, is_grass ? 0.15f : 0.55f, is_grass ? saturate( t * 0.5f + 0.5f ) : saturate( t ) * saturate( t ) );
 
 		float2 moved = shift * ( 1.f - 0.3f * t ) + lerp( boil_a, boil_b, t * 0.5f + 0.5f );
 

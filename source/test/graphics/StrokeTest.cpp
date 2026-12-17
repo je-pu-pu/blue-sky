@@ -104,6 +104,48 @@ TEST( StrokeBuilderTest, 折れ目には輪郭の線を引く )
 	} ) );
 }
 
+namespace
+{
+
+/// 塗りの筆のうち、向きの axis の成分が大きい（45 度より沿っている）ものの割合
+float get_ratio_along( const std::vector< Stroke >& strokes, int axis )
+{
+	int count = 0, total = 0;
+
+	for ( const auto& s : strokes )
+	{
+		if ( is_line( s ) ) { continue; }
+		++total;
+		count += std::abs( s.direction[ axis ] ) > 90 ? 1 : 0;
+	}
+
+	return static_cast< float >( count ) / total;
+}
+
+/// 幅 width・高さ height の壁
+std::vector< SurfaceTriangle > make_wall( float width, float height )
+{
+	std::vector< SurfaceTriangle > triangles;
+	add_quad( triangles, { 0.f, 0.f, 0.f }, { 0.f, height, 0.f }, { width, height, 0.f }, { width, 0.f, 0.f }, { 0.f, 0.f, -1.f } );
+	return triangles;
+}
+
+} // namespace
+
+TEST( StrokeBuilderTest, 広い壁は高くても横に細い柱は縦に塗る )
+{
+	EXPECT_GT( get_ratio_along( build_strokes( make_wall( 8.f, 30.f ) ), 0 ), 0.75f );
+	EXPECT_GT( get_ratio_along( build_strokes( make_wall( 0.4f, 4.f ) ), 1 ), 0.75f );
+}
+
+TEST( StrokeBuilderTest, 床は長い辺に沿って塗る )
+{
+	std::vector< SurfaceTriangle > triangles;
+	add_quad( triangles, { 0.f, 0.f, 0.f }, { 0.f, 0.f, 20.f }, { 4.f, 0.f, 20.f }, { 4.f, 0.f, 0.f }, { 0.f, 1.f, 0.f } );
+
+	EXPECT_GT( get_ratio_along( build_strokes( triangles ), 2 ), 0.75f );
+}
+
 TEST( StrokeBuilderTest, 数は上限を大きく越えない )
 {
 	StrokeOptions options;

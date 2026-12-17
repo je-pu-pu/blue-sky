@@ -42,6 +42,8 @@ struct StrokeConstantBufferData
 	float_t vividness = 1.2f;		///< 彩度
 	float_t screen_width = 1.f;		///< 画面の大きさ（画素）
 	float_t screen_height = 1.f;
+	float_t grass = 0.6f;			///< 上を向いた緑の面の筆のうち、草として立てる割合
+	float_t padding[ 3 ] = { 0.f, 0.f, 0.f };
 };
 
 /**

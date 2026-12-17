@@ -53,7 +53,8 @@ struct Triangle
 struct Face
 {
 	Float3 normal { 0.f, 1.f, 0.f };
-	float angle = 0.f;								///< 筆の向き
+	float angle = 0.f;								///< 筆の向き（get_tangent の軸からの角度）
+	bool is_planar = true;							///< 平らな面か（丸い物の面なら false）
 	std::vector< std::pair< Float3, Float3 > > edges;	///< 面の端の辺
 };
 
@@ -91,6 +92,99 @@ Stroke make_stroke( const Float3& center, const Float3& normal, const Float3& di
 	s.params[ 3 ] = XMConvertFloatToHalf( static_cast< float >( kind ) );
 
 	return s;
+}
+
+/// 面の上の座標の軸（横向き。上や下を向いた面なら X）
+Float3 get_tangent( const Float3& normal )
+{
+	return std::abs( normal[ 1 ] ) > 0.9f ? normalize( Float3 { 1.f, 0.f, 0.f } - normal * normal[ 0 ] ) : normalize( cross( { 0.f, 1.f, 0.f }, normal ) );
+}
+
+/**
+ * 面の筆の向きを、面の形から決める
+ *
+ * 広い壁は横向きの辺に沿わせ、柱のように細い面は縦に塗る。床や屋根は長い辺に沿わせる。丸い物は横に巻きつける（細長ければ縦）
+ */
+float choose_angle( const Face& face )
+{
+	static constexpr int BIN_COUNT = 18;
+	static constexpr float PI = 3.14159265f;
+
+	const Float3 u = get_tangent( face.normal );
+	const Float3 v = cross( face.normal, u );
+	const bool is_wall = std::abs( face.normal[ 1 ] ) <= 0.7f;
+
+	float lower[ 2 ] = { 1e30f, 1e30f }, upper[ 2 ] = { -1e30f, -1e30f };
+	float weights[ BIN_COUNT ] = { };
+
+	for ( const auto& [ a, b ] : face.edges )
+	{
+		const Float3 d = b - a;
+		const float x = dot( d, u ), y = dot( d, v );
+		const int bin = static_cast< int >( std::floor( std::atan2( y, x ) / PI * BIN_COUNT + 0.5f ) + BIN_COUNT * 2 ) % BIN_COUNT;
+
+		weights[ bin ] += std::sqrt( x * x + y * y );
+
+		for ( const auto& p : { a, b } )
+		{
+			lower[ 0 ] = std::min( lower[ 0 ], dot( p, u ) ); upper[ 0 ] = std::max( upper[ 0 ], dot( p, u ) );
+			lower[ 1 ] = std::min( lower[ 1 ], dot( p, v ) ); upper[ 1 ] = std::max( upper[ 1 ], dot( p, v ) );
+		}
+	}
+
+	const float width = upper[ 0 ] - lower[ 0 ], height = upper[ 1 ] - lower[ 1 ];
+
+	if ( is_wall && width < 1.2f && height > width * 3.f )
+	{
+		return PI * 0.5f;
+	}
+
+	if ( ! face.is_planar )
+	{
+		return 0.f;
+	}
+
+	// いちばん長い辺の向き（壁なら、横から 45 度までの辺だけで比べる）
+	int best = 0;
+
+	for ( int n = 0; n < BIN_COUNT; ++n )
+	{
+		const bool is_horizontal = n <= BIN_COUNT / 4 || n >= BIN_COUNT - BIN_COUNT / 4;
+
+		if ( ( ! is_wall || is_horizontal ) && weights[ n ] > weights[ best ] )
+		{
+			best = n;
+		}
+	}
+
+	return best * PI / BIN_COUNT;
+}
+
+/**
+ * 近くの面の端の向きを求める
+ *
+ * @return range より近くに端が無ければ false
+ */
+bool find_near_edge( const Face& face, const Float3& p, float range, Float3& direction )
+{
+	float nearest = range * range;
+	bool is_found = false;
+
+	for ( const auto& [ a, b ] : face.edges )
+	{
+		const Float3 d = b - a;
+		const float t = std::clamp( dot( p - a, d ) / std::max( dot( d, d ), 1e-9f ), 0.f, 1.f );
+		const Float3 r = p - ( a + d * t );
+
+		if ( dot( r, r ) < nearest )
+		{
+			nearest = dot( r, r );
+			direction = normalize( d );
+			is_found = true;
+		}
+	}
+
+	return is_found;
 }
 
 /**
@@ -218,9 +312,11 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 		{
 			Face face;
 			face.normal = triangles[ i ].normal;
-			face.angle = 0.35f + ( unit( random ) - 0.5f ) * 1.4f;
 			faces.push_back( face );
 		}
+
+		Face& face = faces[ f->second ];
+		face.is_planar = face.is_planar && dot( face.normal, triangles[ i ].normal ) > 0.97f;
 	}
 
 	// 面の端（同じ面の中では 1 回しか使われない辺）。折れていれば輪郭の線も引く
@@ -276,6 +372,11 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 		}
 	}
 
+	for ( auto& face : faces )
+	{
+		face.angle = choose_angle( face );
+	}
+
 	// 太さの段を決める : 小さな物は細い筆から、広い物は数が上限に収まる太さから
 	const float extent = length( upper - lower );
 	const float stroke_area = options.aspect * 0.7f / options.coverage;		// 幅 1 の筆 1 本が受け持つ広さ
@@ -297,7 +398,7 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 			const Face& face = faces[ t.face ];
 			carry += t.area / ( stroke_area * width * width ) * ( level == 0 ? 1.5f : 1.f );
 
-			const Float3 u = std::abs( t.normal[ 1 ] ) > 0.9f ? Float3 { 1.f, 0.f, 0.f } : normalize( cross( { 0.f, 1.f, 0.f }, t.normal ) );
+			const Float3 u = get_tangent( t.normal );
 			const Float3 v = cross( t.normal, u );
 
 			for ( ; carry >= 1.f; carry -= 1.f )
@@ -305,11 +406,23 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 				float r1 = unit( random ), r2 = unit( random );
 				if ( r1 + r2 > 1.f ) { r1 = 1.f - r1; r2 = 1.f - r2; }
 
-				const float angle = face.angle + ( unit( random ) - 0.5f ) * 0.9f;
-				const Float3 direction = normalize( u * std::cos( angle ) + v * std::sin( angle ) );
-				const Float3 side = cross( t.normal, direction );
-
 				Float3 center = t.p[ 0 ] + ( t.p[ 1 ] - t.p[ 0 ] ) * r1 + ( t.p[ 2 ] - t.p[ 0 ] ) * r2;
+
+				// 面の向きに沿わせ、たまに斜めに置く（そろいすぎると機械で引いたように見える）
+				const float angle = face.angle + ( unit( random ) - 0.5f ) * ( unit( random ) < 0.08f ? 1.2f : 0.5f );
+				Float3 direction = u * std::cos( angle ) + v * std::sin( angle );
+
+				// 面の端の近くは、端に沿って縁取る
+				Float3 edge;
+
+				if ( find_near_edge( face, center, width * 1.2f, edge ) && unit( random ) < 0.75f )
+				{
+					const float tilt = ( unit( random ) - 0.5f ) * 0.2f;
+					direction = edge * std::cos( tilt ) + cross( t.normal, edge ) * std::sin( tilt );
+				}
+
+				direction = normalize( direction - t.normal * dot( direction, t.normal ) );
+				const Float3 side = cross( t.normal, direction );
 
 				const float half_length = width * options.aspect * 0.5f * ( 0.7f + 0.6f * unit( random ) );
 				const float half_width = width * 0.5f * ( 0.8f + 0.4f * unit( random ) );

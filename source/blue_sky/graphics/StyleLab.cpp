@@ -331,6 +331,7 @@ void StyleLab::render_gui()
 		ImGui::SliderFloat( "かすれ", & d.dry, 0.f, 1.f );
 		ImGui::SliderFloat( "筆ごとの色のむら", & d.color_jitter, 0.f, 1.f );
 		ImGui::SliderFloat( "彩度", & d.vividness, 0.f, 2.f );
+		ImGui::SliderFloat( "草として立てる割合", & d.grass, 0.f, 1.f );
 		ImGui::Separator();
 		ImGui::Text( "下塗り（空・地面・筆の隙間）" );
 	}

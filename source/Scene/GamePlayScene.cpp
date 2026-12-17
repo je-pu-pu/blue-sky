@@ -61,6 +61,21 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 	, is_blackout_( false )
 	, blackout_timer_( 0.f )
 {
+	// 手描き風の表現の実験（BLUE_SKY_STYLE=pencil・ink・watercolor で最初から掛ける。F6 で切り替え）
+	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
+
+	if ( const auto& style = get_game_main()->get_dev_options().style )
+	{
+		if ( const auto mode = graphics::StyleLab::parse_mode( * style ) )
+		{
+			style_lab_->set_mode( * mode );
+		}
+		else
+		{
+			debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・none）: " + * style );
+		}
+	}
+
 	// ShadowMap（以前はステージの設定 graphics.shadow-map-enabled も見ていたが、ステージを読む前に見ていたので常に既定の true だった）
 	if ( get_config()->get( "graphics.shadow-map-enabled", 1 ) != 0 )
 	{
@@ -335,6 +350,8 @@ void GamePlayScene::update()
 	stage_timer_.begin_frame();
 
 	Scene::update();
+
+	style_lab_->render_gui();
 
 	if ( is_blackout_ )
 	{

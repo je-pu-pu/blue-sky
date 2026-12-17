@@ -24,6 +24,7 @@ struct DevOptions
 
 	std::optional< string_t >	start_scene;				///< BLUE_SKY_START_SCENE : 起動時のシーン（設定 debug.start_scene より優先）
 	std::optional< string_t >	start_stage;				///< BLUE_SKY_START_STAGE : 起動時のステージ（game_play はステージ名が要る）
+	std::optional< string_t >	style;						///< BLUE_SKY_STYLE : 本編に最初から掛ける手描き風の表現（pencil・ink・watercolor。F6 で切り替え）
 	std::optional< string_t >	start_overlay;				///< BLUE_SKY_START_OVERLAY : 起動時に開くオーバーレイ（設定 debug.start_overlay より優先。"options?tab=controls" のように引数も付けられる）
 
 	std::vector< int >			capture_frames;				///< BLUE_SKY_CAPTURE_FRAMES="60,120" : 描画結果を PNG に保存するフレーム

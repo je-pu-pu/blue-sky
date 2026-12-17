@@ -460,12 +460,14 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::UnicolorShader >( "unicolor", "main", "unicolor" );
 	create_named_shader< shader::UnicolorShader >( "lit_unicolor", "main", "lit_unicolor" );	// 単色＋面陰影
 	create_named_shader< shader::VelocityShader >( "velocity", "main", "velocity" );	// モーションベクトル ( 案B / 段階0b )
+	create_named_shader< shader::NormalDepthShader >( "normal_depth", "main", "normal_depth" );	// 法線と深度（手描き風の表現の実験）
 
 	// ポストエフェクトは 2D の入力レイアウト（法線なし）で描く
 	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_default" );
 	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_chromatic_aberration", "2d", "post_effect_chromatic_aberration" );
 	create_named_shader< shader::post_effect::HandDrawingShader >( "post_effect_hand_drawing", "2d", "post_effect_hand_drawing" );
 	create_named_shader< shader::post_effect::RecolorShader >( "post_effect_recolor", "2d", "post_effect_recolor" );
+	create_named_shader< shader::post_effect::StyleShader >( "post_effect_style", "2d", "post_effect_style" );
 
 	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_id_to_color", "2d", "post_effect_id_to_color" );
 	create_named_shader< shader::post_effect::NoiseShader >( "post_effect_noise", "2d", "post_effect_noise" );
@@ -1004,9 +1006,23 @@ void GraphicsManager::render_object_lines() const
  */
 void GraphicsManager::render_objects_velocity() const
 {
-	auto* velocity_shader = const_cast< GraphicsManager* >( this )->get_shader< shader::VelocityShader >( "velocity" );
+	render_objects_with_shader( const_cast< GraphicsManager* >( this )->get_shader< shader::VelocityShader >( "velocity" ) );
+}
 
-	if ( ! velocity_shader )
+/**
+ * 全物体を法線と深度のパスで描く（手描き風の表現の実験。rgb : ビュー空間の法線、a : ビュー空間の深度）
+ *
+ * 呼び出し側で R16G16B16A16_FLOAT の描画先を結び、0 で消しておくこと。メインのパスの深度を使い回すので、メインのパスの直後に呼ぶ
+ */
+void GraphicsManager::render_objects_normal_depth() const
+{
+	render_objects_with_shader( const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth" ) );
+}
+
+/// 見えている物体を、物体ごとの定数を結んで、指定したシェーダーで 1 個ずつ描く（速度・法線と深度のパス）
+void GraphicsManager::render_objects_with_shader( const core::graphics::Shader* shader ) const
+{
+	if ( ! shader )
 	{
 		return;
 	}
@@ -1027,8 +1043,8 @@ void GraphicsManager::render_objects_velocity() const
 	{
 		const Model* model = target.model;
 
-		// カメラの視錐台の外の物は描かない（定数を書いていないことがある）
-		if ( ! model || ! system->is_visible( target, ecs::ObjectRenderDataSystem::VisibleInCamera ) )
+		// カメラの視錐台の外の物は描かない（定数を書いていないことがある）。線だけで面の無い模型も描かない（以前はここで落ちた）
+		if ( ! model || ! model->get_mesh() || ! system->is_visible( target, ecs::ObjectRenderDataSystem::VisibleInCamera ) )
 		{
 			continue;
 		}
@@ -1036,7 +1052,7 @@ void GraphicsManager::render_objects_velocity() const
 		set_current_object_constant_buffer( target.render->object_constant_buffer.get() );
 		set_current_skinning_constant_buffer( target.render->bone_constant_buffer.get() );
 
-		velocity_shader->render_model( model );
+		shader->render_model( model );
 	}
 }
 

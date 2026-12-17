@@ -63,6 +63,7 @@
     <ClCompile Include="blue_sky\stage\StageData.cpp" />
     <ClCompile Include="blue_sky\stage\Action.cpp" />
     <ClCompile Include="blue_sky\stage\StageBuilder.cpp" />
+    <ClCompile Include="blue_sky\graphics\StyleLab.cpp" />
     <ClCompile Include="blue_sky\stage\StageLook.cpp" />
     <ClCompile Include="blue_sky\stage\TomlStageParser.cpp" />
     <ClCompile Include="blue_sky\stage\StoryTextParser.cpp" />
@@ -314,6 +315,9 @@
     <ClInclude Include="blue_sky\graphics\shader\MatcapShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\NullShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\post_effect\DefaultShader.h" />
+    <ClInclude Include="blue_sky\graphics\StyleLab.h" />
+    <ClInclude Include="blue_sky\graphics\shader\post_effect\StyleShader.h" />
+    <ClInclude Include="blue_sky\graphics\shader\NormalDepthShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\post_effect\HandDrawingShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\ShadowMapShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\SkyBoxShader.h" />

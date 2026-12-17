@@ -437,6 +437,54 @@ technique11 velocity
 	}
 }
 
+/**
+ * 法線と深度を書き出す（手描き風の表現の実験。post_effect/style.hlsl が読む）
+ *
+ * rgb : ビュー空間の法線（正規化済み）、a : ビュー空間の深度（カメラからの距離。何も描いていない所は 0）
+ * メインのパスの深度を使い回す（VelocityDepth : 深度を書かず、LESS_EQUAL で比べる）。スキンメッシュは未対応
+ */
+struct PS_NORMAL_DEPTH_INPUT
+{
+	float4 Position : SV_POSITION;
+	float3 Normal   : TEXCOORD0;
+	float  Depth    : TEXCOORD1;
+};
+
+PS_NORMAL_DEPTH_INPUT vs_normal_depth( COMMON_POS_NORM_UV input )
+{
+	PS_NORMAL_DEPTH_INPUT output;
+
+	const float4 view_position = mul( mul( input.Position, World ), View );
+
+	output.Position = mul( view_position, Projection );
+	output.Normal = mul( mul( float4( input.Normal, 0.f ), World ), View ).xyz;
+	output.Depth = view_position.z;
+
+	return output;
+}
+
+float4 ps_normal_depth( PS_NORMAL_DEPTH_INPUT input ) : SV_Target
+{
+	return float4( normalize( input.Normal ), input.Depth );
+}
+
+technique11 normal_depth
+{
+	pass main
+	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( VelocityDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_4_0, vs_normal_depth() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_normal_depth() ) );
+
+		RASTERIZERSTATE = Default;
+	}
+}
+
 
 /**
  *
@@ -666,3 +714,4 @@ technique11 line_cube
 #include "post_effect/noise.hlsl"
 #include "post_effect/beat_pulse.hlsl"
 #include "post_effect/recolor.hlsl"
+#include "post_effect/style.hlsl"

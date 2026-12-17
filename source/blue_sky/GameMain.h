@@ -233,6 +233,7 @@ public:
 	ObjectFactory* get_object_factory() const { return object_factory_.get(); }
 	
 	App* get_app() const { return & app_; }
+	const dev::DevOptions& get_dev_options() const { return dev_options_; }	///< 開発用の環境変数（起動時に 1 回だけ読んだもの）
 
 	/// ECS の Entity・Component・System
 	core::ecs::EntityManager* get_entity_manager() const { return entity_manager_.get(); }

@@ -16,8 +16,10 @@
 #include <blue_sky/graphics/shader/TessellationMatcapShader.h>
 #include <blue_sky/graphics/shader/UnicolorShader.h>
 #include <blue_sky/graphics/shader/VelocityShader.h>
+#include <blue_sky/graphics/shader/NormalDepthShader.h>
 #include <blue_sky/graphics/shader/DebugShadowMapTextureShader.h>
 #include <blue_sky/graphics/shader/post_effect/DefaultShader.h>
 #include <blue_sky/graphics/shader/post_effect/HandDrawingShader.h>
 #include <blue_sky/graphics/shader/post_effect/RecolorShader.h>
+#include <blue_sky/graphics/shader/post_effect/StyleShader.h>
 #include <blue_sky/graphics/shader/post_effect/NoiseShader.h>

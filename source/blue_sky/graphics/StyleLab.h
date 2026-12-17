@@ -1,0 +1,77 @@
+#pragma once
+
+#include <blue_sky/type.h>
+
+#include <memory>
+#include <optional>
+
+namespace core::graphics
+{
+	class RenderTargetTexture;
+	class Shader;
+}
+
+namespace blue_sky::graphics
+{
+
+class GraphicsManager;
+
+/**
+ * 手描き風の表現の実験（鉛筆・インク・水彩）
+ *
+ * 色を中間のテクスチャに描き、物体の法線と深度をもう 1 回描いて別のテクスチャに書き、post_effect_style で画面に出す。
+ * 切っているとき（mode が None）は何もしない（描き方は今までと同じ）。
+ *
+ * 使い方（本編）: begin() → いつもどおり物体・線・背景を描く → end()（画面へ出す）→ UI を描く
+ */
+class StyleLab
+{
+public:
+	enum class Mode
+	{
+		None = -1,
+		Pencil = 0,		///< 鉛筆・ペンの線画に薄い塗り
+		Ink = 1,		///< インクの線と平らな塗り
+		Watercolor = 2,	///< 水彩
+	};
+
+	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor）から。知らない名前なら nullopt
+	static std::optional< Mode > parse_mode( const string_t& name );
+
+	/// 表示用の名前
+	static const char_t* get_mode_name( Mode );
+
+	/// 次の表現（なし → 鉛筆 → インク → 水彩 → なし）
+	static Mode get_next_mode( Mode );
+
+private:
+	GraphicsManager* graphics_manager_;
+	Mode mode_ = Mode::None;
+	bool is_gui_visible_ = false;
+
+	std::unique_ptr< core::graphics::RenderTargetTexture > color_texture_;
+	std::unique_ptr< core::graphics::RenderTargetTexture > normal_depth_texture_;
+
+	core::graphics::Shader* get_style_shader() const;
+
+public:
+	explicit StyleLab( GraphicsManager* graphics_manager );
+	~StyleLab();
+
+	Mode get_mode() const { return mode_; }
+	void set_mode( Mode );
+	bool is_enabled() const { return mode_ != Mode::None; }
+
+	void toggle_gui() { is_gui_visible_ = ! is_gui_visible_; }
+
+	/// 描く先を色の中間テクスチャにする（切っているときは何もしない）
+	void begin();
+
+	/// 法線と深度を描き、表現を掛けて画面（バックバッファ）に出す。描く先は画面に戻る（切っているときは何もしない）
+	void end();
+
+	/// 調整の窓（imgui。toggle_gui で出したときだけ）
+	void render_gui();
+};
+
+} // namespace blue_sky::graphics

@@ -27,6 +27,7 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 	o.start_scene = non_empty( get_environment( "BLUE_SKY_START_SCENE" ) );
 	o.start_stage = non_empty( get_environment( "BLUE_SKY_START_STAGE" ) );
 	o.start_overlay = non_empty( get_environment( "BLUE_SKY_START_OVERLAY" ) );
+	o.style = non_empty( get_environment( "BLUE_SKY_STYLE" ) );
 
 	if ( const auto frames = non_empty( get_environment( "BLUE_SKY_CAPTURE_FRAMES" ) ) )
 	{

@@ -1,0 +1,203 @@
+#include "StyleLab.h"
+
+#include <blue_sky/graphics/GraphicsManager.h>
+#include <blue_sky/DebugLog.h>
+
+#include <core/graphics/PixelFormat.h>
+#include <core/graphics/RenderTargetTexture.h>
+#include <core/graphics/Shader.h>
+
+#include <imgui.h>
+
+#include <vector>
+
+namespace blue_sky::graphics
+{
+
+std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
+{
+	if ( name == "pencil" ) { return Mode::Pencil; }
+	if ( name == "ink" ) { return Mode::Ink; }
+	if ( name == "watercolor" ) { return Mode::Watercolor; }
+	if ( name == "none" ) { return Mode::None; }
+
+	return std::nullopt;
+}
+
+const char_t* StyleLab::get_mode_name( Mode mode )
+{
+	switch ( mode )
+	{
+		case Mode::Pencil:		return "鉛筆・ペンの線画に薄い塗り";
+		case Mode::Ink:			return "インクの線と平らな塗り";
+		case Mode::Watercolor:	return "水彩";
+		default:				return "なし";
+	}
+}
+
+StyleLab::Mode StyleLab::get_next_mode( Mode mode )
+{
+	switch ( mode )
+	{
+		case Mode::None:		return Mode::Pencil;
+		case Mode::Pencil:		return Mode::Ink;
+		case Mode::Ink:			return Mode::Watercolor;
+		default:				return Mode::None;
+	}
+}
+
+StyleLab::StyleLab( GraphicsManager* graphics_manager )
+	: graphics_manager_( graphics_manager )
+{
+
+}
+
+StyleLab::~StyleLab()
+{
+
+}
+
+core::graphics::Shader* StyleLab::get_style_shader() const
+{
+	return graphics_manager_->get_shader( "post_effect_style" );
+}
+
+namespace
+{
+
+/// 表現ごとの値（替えたときに入れる。調整の窓で変えた値は、表現を替えると戻る）
+struct Preset
+{
+	const char_t* name;
+	float_t value;
+};
+
+const std::vector< Preset >& get_presets( StyleLab::Mode mode )
+{
+	static const std::vector< Preset > pencil = {
+		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.2f }, { "fill_strength", 0.6f },
+		{ "hatch_strength", 1.f }, { "region_radius", 30.f }, { "detail", 0.1f }, { "saturation", 1.f }, { "tone_bias", 0.12f },
+	};
+	static const std::vector< Preset > ink = {
+		{ "line_width", 2.f }, { "line_strength", 1.f }, { "color_edge", 0.f }, { "region_radius", 45.f },
+		{ "levels", 3.f }, { "detail", 0.f }, { "saturation", 1.3f }, { "tone_bias", 0.f },
+	};
+	static const std::vector< Preset > watercolor = {
+		{ "line_strength", 0.7f }, { "color_edge", 0.1f }, { "fill_strength", 0.8f }, { "region_radius", 36.f },
+		{ "bleed", 7.f }, { "edge_darken", 0.8f }, { "granulation", 0.5f }, { "detail", 0.05f }, { "saturation", 1.4f }, { "tone_bias", 0.f },
+	};
+	static const std::vector< Preset > none;
+
+	switch ( mode )
+	{
+		case StyleLab::Mode::Pencil:		return pencil;
+		case StyleLab::Mode::Ink:			return ink;
+		case StyleLab::Mode::Watercolor:	return watercolor;
+		default:							return none;
+	}
+}
+
+} // namespace
+
+void StyleLab::set_mode( Mode mode )
+{
+	mode_ = mode;
+
+	if ( auto* shader = get_style_shader() )
+	{
+		shader->set_float( "mode", static_cast< float_t >( mode_ == Mode::None ? 0 : static_cast< int >( mode_ ) ) );
+
+		for ( const auto& preset : get_presets( mode_ ) )
+		{
+			shader->set_float( preset.name, preset.value );
+		}
+	}
+
+	debug_log( string_t( "[StyleLab] 表現 : " ) + get_mode_name( mode_ ) );
+}
+
+void StyleLab::begin()
+{
+	if ( ! is_enabled() )
+	{
+		return;
+	}
+
+	// 使うときに初めて作る（切ったままなら作らない）。大きさは作った時点の画面に合わせる
+	if ( ! color_texture_ )
+	{
+		color_texture_.reset( graphics_manager_->create_render_target_texture() );
+		normal_depth_texture_.reset( graphics_manager_->create_render_target_texture( core::graphics::PixelFormat::R16G16B16A16_FLOAT ) );
+	}
+
+	color_texture_->clear( Color( 0.f, 0.f, 0.f, 1.f ) );
+
+	// 深度は画面と同じものを使う（set_render_target は同じ深度を結ぶ）
+	graphics_manager_->set_render_target( color_texture_.get() );
+}
+
+void StyleLab::end()
+{
+	if ( ! is_enabled() || ! color_texture_ )
+	{
+		return;
+	}
+
+	auto* style_shader = get_style_shader();
+
+	// 法線と深度 : メインのパスの深度を使い回して、見えている面だけを書く（何も描いていない所は 0 のまま）
+	normal_depth_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
+	graphics_manager_->set_render_target( normal_depth_texture_.get() );
+	graphics_manager_->render_objects_normal_depth();
+
+	if ( ! style_shader )
+	{
+		// シェーダーが無い（読み込みに失敗した）ときは、色をそのまま出す
+		graphics_manager_->render_post_effect( color_texture_.get() );
+		graphics_manager_->set_default_render_target();
+		return;
+	}
+
+	// 表現を掛けて画面へ。終わったら前のポストエフェクトのシェーダーに戻す
+	auto* previous_shader = graphics_manager_->get_post_effect_shader();
+
+	style_shader->set_texture_at( 1, normal_depth_texture_->resolve_for_sampling() );
+	graphics_manager_->set_post_effect_shader( style_shader );
+	graphics_manager_->render_post_effect( color_texture_.get() );
+	graphics_manager_->set_post_effect_shader( previous_shader );
+
+	style_shader->set_texture_at( 1, nullptr );
+
+	graphics_manager_->set_default_render_target();
+}
+
+void StyleLab::render_gui()
+{
+	if ( ! is_gui_visible_ )
+	{
+		return;
+	}
+
+	ImGui::Begin( "手描き風の表現（F6 : 切り替え・F7 : この窓）" );
+
+	int mode = static_cast< int >( mode_ );
+
+	ImGui::RadioButton( "なし", & mode, -1 ); ImGui::SameLine();
+	ImGui::RadioButton( "鉛筆", & mode, 0 ); ImGui::SameLine();
+	ImGui::RadioButton( "インク", & mode, 1 ); ImGui::SameLine();
+	ImGui::RadioButton( "水彩", & mode, 2 );
+
+	if ( mode != static_cast< int >( mode_ ) )
+	{
+		set_mode( static_cast< Mode >( mode ) );
+	}
+
+	if ( auto* shader = get_style_shader() )
+	{
+		shader->render_parameter_gui();
+	}
+
+	ImGui::End();
+}
+
+} // namespace blue_sky::graphics

@@ -82,6 +82,7 @@ public:
 	uint_t get_multi_sample_count() const override { return texture_2d_desc_.SampleDesc.Count; }
 	uint_t get_multi_sample_quality() const override { return texture_2d_desc_.SampleDesc.Quality; }
 
+	void bind_to_vs( uint_t slot ) const override { direct_3d_->bind_texture_to_vs( slot, this ); }
 	void bind_to_ds( uint_t slot ) const override { direct_3d_->bind_texture_to_ds( slot, this ); }
 	void bind_to_ps( uint_t slot ) const override { direct_3d_->bind_texture_to_ps( slot, this ); }
 

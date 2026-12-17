@@ -11,6 +11,11 @@ namespace core::graphics
 	class Shader;
 }
 
+namespace blue_sky::graphics::stroke
+{
+	class StrokeRenderer;
+}
+
 namespace blue_sky::graphics
 {
 
@@ -38,15 +43,17 @@ public:
 		WatercolorDetail = 5,	///< 水彩（同上）
 		Paint = 6,				///< 筆で塗る（元の絵を見せず、面にくっついた筆だけで絵を作る）
 		Focus = 7,				///< 描き込みの濃淡（大きな筆で塗り、模様はところどころだけ描き込む）
+		Stroke = 8,				///< 筆を 1 本ずつ描く（面から作った筆のデータを、1 本ずつ曲がった帯で描く。輪郭からはみ出す）
+		StrokeLag = 9,			///< 筆を 1 本ずつ描く ＋ 手の遅れ（視点を追いかける「手」で描き、動くと遅れて揺れる）
 	};
 
-	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus）から。知らない名前なら nullopt
+	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus・stroke・stroke_lag）から。知らない名前なら nullopt
 	static std::optional< Mode > parse_mode( const string_t& name );
 
 	/// 表示用の名前
 	static const char_t* get_mode_name( Mode );
 
-	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → なし）
+	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → 筆を 1 本ずつ → 筆を 1 本ずつ＋手の遅れ → なし）
 	static Mode get_next_mode( Mode );
 
 private:
@@ -56,6 +63,12 @@ private:
 
 	std::unique_ptr< core::graphics::RenderTargetTexture > color_texture_;
 	std::unique_ptr< core::graphics::RenderTargetTexture > normal_depth_texture_;
+	std::unique_ptr< stroke::StrokeRenderer > stroke_renderer_;
+
+	/// 筆を 1 本ずつ描く表現か（画面の後処理ではなく、物体ごとの筆のデータを描く）
+	bool is_stroke_mode() const { return mode_ == Mode::Stroke || mode_ == Mode::StrokeLag; }
+
+	void render_strokes();
 
 	core::graphics::Shader* get_style_shader() const;
 

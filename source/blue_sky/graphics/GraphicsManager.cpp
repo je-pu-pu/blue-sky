@@ -182,6 +182,7 @@ bool_t GraphicsManager::load_mesh( Model* model, const char_t* name )
 
 		// 頂点を囲む箱を覚えてから頂点を消す（見えない物を描かないために使う）
 		model->get_mesh()->calculate_bounds();
+		model->get_mesh()->keep_surface();
 
 		model->get_mesh()->clear_vertex_list();
 		model->get_mesh()->clear_vertex_weight_list();
@@ -468,6 +469,7 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::post_effect::HandDrawingShader >( "post_effect_hand_drawing", "2d", "post_effect_hand_drawing" );
 	create_named_shader< shader::post_effect::RecolorShader >( "post_effect_recolor", "2d", "post_effect_recolor" );
 	create_named_shader< shader::post_effect::StyleShader >( "post_effect_style", "2d", "post_effect_style" );
+	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_under", "2d", "post_effect_stroke_under" );	// 筆を 1 本ずつ描く表現の下塗り
 
 	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_id_to_color", "2d", "post_effect_id_to_color" );
 	create_named_shader< shader::post_effect::NoiseShader >( "post_effect_noise", "2d", "post_effect_noise" );
@@ -1022,11 +1024,15 @@ void GraphicsManager::render_objects_normal_depth() const
 /// 見えている物体を、物体ごとの定数を結んで、指定したシェーダーで 1 個ずつ描く（速度・法線と深度のパス）
 void GraphicsManager::render_objects_with_shader( const core::graphics::Shader* shader ) const
 {
-	if ( ! shader )
+	if ( shader )
 	{
-		return;
+		render_objects_with( [shader] ( const Model* model, const core::Transform& ) { shader->render_model( model ); } );
 	}
+}
 
+/// 見えている物体を、物体ごとの定数を結んで 1 個ずつ渡す
+void GraphicsManager::render_objects_with( const std::function< void ( const Model*, const core::Transform& ) >& function ) const
+{
 	get_frame_render_data()->bind_to_all();
 
 	const auto* system = get_object_render_data_system();
@@ -1052,7 +1058,7 @@ void GraphicsManager::render_objects_with_shader( const core::graphics::Shader* 
 		set_current_object_constant_buffer( target.render->object_constant_buffer.get() );
 		set_current_skinning_constant_buffer( target.render->bone_constant_buffer.get() );
 
-		shader->render_model( model );
+		function( model, target.transform->transform );
 	}
 }
 

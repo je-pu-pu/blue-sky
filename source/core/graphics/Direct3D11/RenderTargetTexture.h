@@ -44,6 +44,7 @@ namespace core::graphics::direct_3d_11
 		/// 描画先の本体のテクスチャ（MSAA ならそのまま。中身を読み戻すときに使う）
 		const core::graphics::direct_3d_11::Texture* get_texture() const { return texture_.get(); }
 
+		void bind_to_vs( uint_t slot ) const override { texture_->bind_to_vs( slot ); }
 		void bind_to_ds( uint_t slot ) const override { texture_->bind_to_ds( slot ); }
 		void bind_to_ps( uint_t slot ) const override { texture_->bind_to_ps( slot ); }
 

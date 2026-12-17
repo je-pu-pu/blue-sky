@@ -305,6 +305,15 @@
     <ClCompile Include="blue_sky\stage\StageBuilder.cpp">
       <Filter>blue_sky\stage</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeBuilder.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HandCamera.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeRenderer.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\graphics\StyleLab.cpp">
       <Filter>blue_sky\graphics</Filter>
     </ClCompile>
@@ -1184,6 +1193,15 @@
     </ClInclude>
     <ClInclude Include="core\ecs\component\ModelComponent.h">
       <Filter>core\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeBuilder.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HandCamera.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeRenderer.h">
+      <Filter>blue_sky\graphics</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\graphics\StyleLab.h">
       <Filter>blue_sky\graphics</Filter>

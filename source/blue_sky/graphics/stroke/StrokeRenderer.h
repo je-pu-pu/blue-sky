@@ -1,0 +1,88 @@
+#pragma once
+
+#include <blue_sky/type.h>
+#include <blue_sky/graphics/stroke/HandCamera.h>
+#include <blue_sky/graphics/stroke/StrokeBuilder.h>
+
+#include <cstddef>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace core::graphics
+{
+	class Texture;
+	class VertexBuffer;
+}
+
+namespace blue_sky::graphics
+{
+	class GraphicsManager;
+	class Mesh;
+}
+
+namespace blue_sky::graphics::stroke
+{
+
+/**
+ * 筆の定数（stroke.hlsl の StrokeConstantBuffer と同じ並び）
+ */
+struct StrokeConstantBufferData
+{
+	Matrix hand_view[ HandCamera::HAND_COUNT ];
+	float_t width = 13.f;			///< 細かい方の筆の幅（画素）
+	float_t lag = 0.f;				///< 手の遅れの強さ（0 なら遅れない）
+	float_t max_shift = 60.f;		///< 遅れでずれる長さの上限（画素）
+	float_t boil = 1.2f;			///< コマごとの描き直しのずれ（画素）
+	float_t boil_rate = 8.f;		///< 1 秒に描き直す回数
+	float_t line_width = 4.f;		///< 輪郭の線の太さ（画素）
+	float_t line_darkness = 0.7f;	///< 輪郭の線の濃さ
+	float_t dry = 0.8f;				///< 毛の筋・かすれの強さ
+	float_t color_jitter = 0.16f;	///< 筆ごとの色のむら
+	float_t vividness = 1.2f;		///< 彩度
+	float_t screen_width = 1.f;		///< 画面の大きさ（画素）
+	float_t screen_height = 1.f;
+};
+
+/**
+ * 見えている物体を、筆 1 本ずつの帯で描く
+ *
+ * 筆のデータは、メッシュを初めて描くときに面の三角形から作り（StrokeBuilder）、GPU に置いたまま使い回す
+ */
+class StrokeRenderer
+{
+private:
+	struct StrokeMesh
+	{
+		std::shared_ptr< const void > source;	///< 元にした面（メッシュが読み直されると別のものになるので、作り直す）
+		std::unique_ptr< core::graphics::VertexBuffer > vertex_buffer;
+		std::vector< StrokeCell > cells;
+	};
+
+	GraphicsManager* graphics_manager_;
+	std::map< const Mesh*, StrokeMesh > stroke_meshes_;
+	std::unique_ptr< ConstantBufferTyped< StrokeConstantBufferData, 7 > > constant_buffer_;
+
+	StrokeConstantBufferData data_;
+	HandCamera hand_camera_;
+	float_t last_time_ = 0.f;
+
+	const StrokeMesh& get_stroke_mesh( const Mesh* );
+
+	/// 区画を描くか（視野の外・今の距離で使わない太さなら false）。needs_split には、近くて筆を分ける必要があるかを返す
+	bool is_cell_visible( const StrokeCell&, const Matrix& world_view, float_t scale, bool& needs_split ) const;
+
+public:
+	explicit StrokeRenderer( GraphicsManager* );
+	~StrokeRenderer();
+
+	StrokeConstantBufferData& get_data() { return data_; }
+
+	/// 手を今の視点へ向けて動かし、定数を結ぶ（1 フレームに 1 回。下塗りを描く前に呼ぶ）
+	void update();
+
+	/// 筆を今の描画先に描く（深度は消してあること）
+	void render( const core::graphics::Texture* color, const core::graphics::Texture* normal_depth );
+};
+
+} // namespace blue_sky::graphics::stroke

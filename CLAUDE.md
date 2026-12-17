@@ -189,7 +189,7 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
 - 閉じるときは `CloseMainWindow` で閉じる（ログは `source/log/blue-sky.log`、落ちたときは `source/log/crash.log`）
 - シーンを替えて戻る確かめ : `BLUE_SKY_DEBUG_SCENE_SEQUENCE=stage_select,game_play:1-1,title` のように「シーン[:ステージ]」を並べると、150 フレームごとに順にベースシーンを置き換える
 - フレームの時間 : `BLUE_SKY_DEBUG_FRAME_TIME=300,1500` のように「最初,最後」のフレームを渡すと、その間の仕事の時間（update の始まり〜present の前）とフレームの間隔の中央値・平均・95%・最小・最大を最後のフレームで `[FrameTime]` として debug_log に出す（本編は `BLUE_SKY_START_SCENE=game_play`・`BLUE_SKY_START_STAGE=1-2` などと一緒に。ハンドルの作り替えの前後の数字は doc/ハンドルの設計.md の 5 章）
-- 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`）を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
+- 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`、筆で塗る `paint`・`focus`、筆を 1 本ずつ描く `stroke`・`stroke_lag`）を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
 
 ## Python ツール / 検証ハーネス (tools/)
 

@@ -105,6 +105,9 @@ public:
 	 */
 	virtual std::unique_ptr< VertexBuffer > create_dynamic_vertex_buffer( size_t vertex_size, size_t vertex_count ) = 0;
 
+	/// 作ったあと書き換えない頂点の置き場を作る（GPU のメモリに置くので、数が多くても描くたびに送らない。update は使えない）
+	virtual std::unique_ptr< VertexBuffer > create_static_vertex_buffer( size_t vertex_size, size_t vertex_count, const void* vertices ) = 0;
+
 	/// CPU から中身を書くテクスチャを作る（MSAA なし・ミップ 1 段。中身は update_texture で書く）
 	virtual std::unique_ptr< Texture > create_texture( PixelFormat, uint_t width, uint_t height ) = 0;
 

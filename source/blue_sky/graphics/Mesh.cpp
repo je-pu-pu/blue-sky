@@ -42,6 +42,37 @@ void Mesh::optimize()
 }
 
 /**
+ * 面の三角形を、筆のデータを作るために残す
+ *
+ */
+void Mesh::keep_surface()
+{
+	auto surface = std::make_shared< SurfaceTriangleList >();
+	const auto to_array = [] ( const Vector3& v ) { return stroke::SurfaceTriangle::Float3 { v.x(), v.y(), v.z() }; };
+
+	for ( const auto& group : vertex_group_list_ )
+	{
+		for ( size_t n = 0; n + 2 < group->size(); n += 3 )
+		{
+			const Index* i = group->get_pointer() + n;
+
+			if ( i[ 0 ] >= vertex_list_.size() || i[ 1 ] >= vertex_list_.size() || i[ 2 ] >= vertex_list_.size() )
+			{
+				continue;
+			}
+
+			const Vertex& a = vertex_list_[ i[ 0 ] ];
+			const Vertex& b = vertex_list_[ i[ 1 ] ];
+			const Vertex& c = vertex_list_[ i[ 2 ] ];
+
+			surface->push_back( { { to_array( a.Position ), to_array( b.Position ), to_array( c.Position ) }, to_array( a.Normal + b.Normal + c.Normal ) } );
+		}
+	}
+
+	surface_ = std::move( surface );
+}
+
+/**
  * システムメモリ上の頂点情報をクリアする
  *
  */

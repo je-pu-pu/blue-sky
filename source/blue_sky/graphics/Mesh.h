@@ -2,6 +2,7 @@
 
 #include <blue_sky/type.h>
 #include <blue_sky/graphics/LocalBounds.h>
+#include <blue_sky/graphics/stroke/StrokeBuilder.h>
 
 #include <core/graphics/Mesh.h>
 #include <core/graphics/VertexGroup.h>
@@ -128,6 +129,9 @@ protected:
 
 	LocalBounds			bounds_;		///< 頂点を囲む箱（calculate_bounds で求める。求めていなければ空）
 
+	using SurfaceTriangleList = std::vector< stroke::SurfaceTriangle >;
+	std::shared_ptr< const SurfaceTriangleList > surface_;	///< 面の三角形（筆のデータの元。keep_surface で残す）
+
 public:
 	explicit Mesh( Buffer* b )
 		: buffer_( b )
@@ -174,6 +178,12 @@ public:
 
 	/// 頂点を囲む箱（求めていなければ空。見えない物を描かないために使う）
 	const LocalBounds& get_bounds() const { return bounds_; }
+
+	/// 面の三角形を、筆のデータを作るために残す（頂点の一覧を消す前に呼ぶ。手描き風の表現の実験）
+	void keep_surface();
+
+	/// 残した面の三角形（残していなければ nullptr。読み直すと別のものになる）
+	const std::shared_ptr< const SurfaceTriangleList >& get_surface() const { return surface_; }
 
 	void clear_vertex_list();
 	void clear_vertex_weight_list();

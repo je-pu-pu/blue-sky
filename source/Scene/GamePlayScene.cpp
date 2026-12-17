@@ -72,7 +72,7 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 		}
 		else
 		{
-			debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・none）: " + * style );
+			debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・none）: " + * style );
 		}
 	}
 

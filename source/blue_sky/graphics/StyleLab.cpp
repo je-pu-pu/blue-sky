@@ -1,6 +1,7 @@
 #include "StyleLab.h"
 
 #include <blue_sky/graphics/GraphicsManager.h>
+#include <blue_sky/graphics/stroke/StrokeRenderer.h>
 #include <blue_sky/DebugLog.h>
 
 #include <core/graphics/PixelFormat.h>
@@ -24,6 +25,8 @@ std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 	if ( name == "watercolor_detail" ) { return Mode::WatercolorDetail; }
 	if ( name == "paint" ) { return Mode::Paint; }
 	if ( name == "focus" ) { return Mode::Focus; }
+	if ( name == "stroke" ) { return Mode::Stroke; }
+	if ( name == "stroke_lag" ) { return Mode::StrokeLag; }
 	if ( name == "none" ) { return Mode::None; }
 
 	return std::nullopt;
@@ -41,6 +44,8 @@ const char_t* StyleLab::get_mode_name( Mode mode )
 		case Mode::WatercolorDetail:	return "水彩（テクスチャの細部を残す）";
 		case Mode::Paint:				return "筆で塗る";
 		case Mode::Focus:				return "描き込みの濃淡";
+		case Mode::Stroke:				return "筆を 1 本ずつ描く";
+		case Mode::StrokeLag:			return "筆を 1 本ずつ描く ＋ 手の遅れ";
 		default:				return "なし";
 	}
 }
@@ -57,6 +62,8 @@ StyleLab::Mode StyleLab::get_next_mode( Mode mode )
 		case Mode::Watercolor:			return Mode::WatercolorDetail;
 		case Mode::WatercolorDetail:	return Mode::Paint;
 		case Mode::Paint:				return Mode::Focus;
+		case Mode::Focus:				return Mode::Stroke;
+		case Mode::Stroke:				return Mode::StrokeLag;
 		default:						return Mode::None;
 	}
 }
@@ -132,6 +139,8 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		case StyleLab::Mode::PencilDetail:		return pencil_detail;
 		case StyleLab::Mode::InkDetail:			return ink_detail;
 		case StyleLab::Mode::WatercolorDetail:	return watercolor_detail;
+		case StyleLab::Mode::Stroke:
+		case StyleLab::Mode::StrokeLag:			// 空と地面・下塗りに使う
 		case StyleLab::Mode::Paint:				return paint;
 		case StyleLab::Mode::Focus:				return focus;
 		default:							return none;
@@ -147,6 +156,8 @@ int get_shader_mode( StyleLab::Mode mode )
 		case StyleLab::Mode::InkDetail:			return 1;
 		case StyleLab::Mode::Watercolor:
 		case StyleLab::Mode::WatercolorDetail:	return 2;
+		case StyleLab::Mode::Stroke:
+		case StyleLab::Mode::StrokeLag:
 		case StyleLab::Mode::Paint:				return 3;
 		case StyleLab::Mode::Focus:				return 4;
 		default:								return 0;
@@ -167,6 +178,16 @@ void StyleLab::set_mode( Mode mode )
 		{
 			shader->set_float( preset.name, preset.value );
 		}
+	}
+
+	if ( is_stroke_mode() )
+	{
+		if ( ! stroke_renderer_ )
+		{
+			stroke_renderer_ = std::make_unique< stroke::StrokeRenderer >( graphics_manager_ );
+		}
+
+		stroke_renderer_->get_data().lag = mode_ == Mode::StrokeLag ? 1.8f : 0.f;
 	}
 
 	debug_log( string_t( "[StyleLab] 表現 : " ) + get_mode_name( mode_ ) );
@@ -214,6 +235,12 @@ void StyleLab::end()
 		return;
 	}
 
+	if ( is_stroke_mode() )
+	{
+		render_strokes();
+		return;
+	}
+
 	// 表現を掛けて画面へ。終わったら前のポストエフェクトのシェーダーに戻す
 	auto* previous_shader = graphics_manager_->get_post_effect_shader();
 
@@ -225,6 +252,40 @@ void StyleLab::end()
 	style_shader->set_texture_at( 1, nullptr );
 
 	graphics_manager_->set_default_render_target();
+}
+
+/// 下塗りを画面に出し、その上に筆を 1 本ずつ描く
+void StyleLab::render_strokes()
+{
+	auto* color = color_texture_->resolve_for_sampling();
+	auto* normal_depth = normal_depth_texture_->resolve_for_sampling();
+
+	stroke_renderer_->update();
+
+	auto* previous_shader = graphics_manager_->get_post_effect_shader();
+
+	// 下塗りの値（筆の幅など）は post_effect_style と同じ名前で持つので、調整の窓の値を写す
+	auto* style_shader = get_style_shader();
+	auto* under_shader = graphics_manager_->get_shader( "post_effect_stroke_under" );
+
+	for ( const auto& parameter : * style_shader->get_parameter_info_list() )
+	{
+		under_shader->set_float( parameter.name.c_str(), style_shader->get_float( parameter.name.c_str() ) );
+	}
+
+	// 筆どうしの前後だけを深度で決めるので、元の絵の深度は消す（元の絵の前後は、法線と深度のテクスチャと比べる）
+	graphics_manager_->clear_default_view();
+
+	under_shader->set_texture_at( 1, normal_depth );
+	graphics_manager_->set_post_effect_shader( under_shader );
+	graphics_manager_->render_post_effect( color_texture_.get() );
+	graphics_manager_->set_post_effect_shader( previous_shader );
+	under_shader->set_texture_at( 1, nullptr );
+
+	graphics_manager_->set_default_render_target();
+	stroke_renderer_->render( color, normal_depth );
+
+	graphics_manager_->set_input_layout( "main" );
 }
 
 void StyleLab::render_gui()
@@ -247,11 +308,31 @@ void StyleLab::render_gui()
 	ImGui::RadioButton( "インク##detail", & mode, 4 ); ImGui::SameLine();
 	ImGui::RadioButton( "水彩##detail", & mode, 5 );
 	ImGui::RadioButton( "筆で塗る", & mode, 6 ); ImGui::SameLine();
-	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 );
+	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 ); ImGui::SameLine();
+	ImGui::RadioButton( "筆を 1 本ずつ", & mode, 8 ); ImGui::SameLine();
+	ImGui::RadioButton( "筆を 1 本ずつ＋手の遅れ", & mode, 9 );
 
 	if ( mode != static_cast< int >( mode_ ) )
 	{
 		set_mode( static_cast< Mode >( mode ) );
+	}
+
+	if ( is_stroke_mode() )
+	{
+		auto& d = stroke_renderer_->get_data();
+
+		ImGui::SliderFloat( "筆の幅（画素）", & d.width, 5.f, 40.f );
+		ImGui::SliderFloat( "手の遅れ", & d.lag, 0.f, 3.f );
+		ImGui::SliderFloat( "遅れの上限（画素）", & d.max_shift, 5.f, 200.f );
+		ImGui::SliderFloat( "描き直しのずれ（画素）", & d.boil, 0.f, 8.f );
+		ImGui::SliderFloat( "1 秒に描き直す回数", & d.boil_rate, 0.f, 24.f );
+		ImGui::SliderFloat( "輪郭の線の太さ（画素）", & d.line_width, 0.f, 8.f );
+		ImGui::SliderFloat( "輪郭の線の濃さ", & d.line_darkness, 0.f, 1.f );
+		ImGui::SliderFloat( "かすれ", & d.dry, 0.f, 1.f );
+		ImGui::SliderFloat( "筆ごとの色のむら", & d.color_jitter, 0.f, 1.f );
+		ImGui::SliderFloat( "彩度", & d.vividness, 0.f, 2.f );
+		ImGui::Separator();
+		ImGui::Text( "下塗り（空・地面・筆の隙間）" );
 	}
 
 	if ( auto* shader = get_style_shader() )

@@ -12,6 +12,7 @@ namespace core::graphics
 class ShaderResource
 {
 public:
+	virtual void bind_to_vs( uint_t slot ) const = 0;
     virtual void bind_to_ds( uint_t slot ) const = 0;
 	virtual void bind_to_ps( uint_t slot ) const = 0;
 

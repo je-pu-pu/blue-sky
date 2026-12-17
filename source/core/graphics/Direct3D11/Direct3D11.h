@@ -217,6 +217,7 @@ public:
 	/// 展開した画像からテクスチャを作る（ミップなし・UNORM）
 	[[nodiscard]] Texture* create_texture_from_image( const DecodedImage& image, const char* name_for_error );
 
+	void bind_texture_to_vs( uint_t, const Texture* );
 	void bind_texture_to_ds( uint_t, const Texture* );
 	void bind_texture_to_ps( uint_t, const Texture* );
 

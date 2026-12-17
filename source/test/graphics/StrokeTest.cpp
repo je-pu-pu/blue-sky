@@ -1,0 +1,192 @@
+#include "pch.h"
+
+#include <blue_sky/graphics/stroke/HandCamera.h>
+#include <blue_sky/graphics/stroke/StrokeBuilder.h>
+
+#include <DirectXPackedVector.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+/**
+ * 筆を 1 本ずつ描く表現のテスト : 面から筆のデータを作る（StrokeBuilder）・手の遅れ（HandCamera）
+ */
+
+using namespace blue_sky::graphics::stroke;
+using blue_sky::Vector;
+
+namespace
+{
+
+/// 4 隅（時計回り）から、三角形 2 つの面を足す
+void add_quad( std::vector< SurfaceTriangle >& triangles, SurfaceTriangle::Float3 a, SurfaceTriangle::Float3 b, SurfaceTriangle::Float3 c, SurfaceTriangle::Float3 d, SurfaceTriangle::Float3 normal )
+{
+	triangles.push_back( { { a, b, c }, normal } );
+	triangles.push_back( { { a, c, d }, normal } );
+}
+
+/// 1 辺 size の、上向きの床
+std::vector< SurfaceTriangle > make_floor( float size )
+{
+	std::vector< SurfaceTriangle > triangles;
+	add_quad( triangles, { 0.f, 0.f, 0.f }, { 0.f, 0.f, size }, { size, 0.f, size }, { size, 0.f, 0.f }, { 0.f, 1.f, 0.f } );
+	return triangles;
+}
+
+float half( std::uint16_t v ) { return DirectX::PackedVector::XMConvertHalfToFloat( v ); }
+bool is_line( const Stroke& s ) { return half( s.params[ 3 ] ) > 5.f; }
+
+} // namespace
+
+TEST( StrokeBuilderTest, 頂点の並びは入力レイアウトと同じ28バイト )
+{
+	EXPECT_EQ( sizeof( Stroke ), 28u );
+}
+
+TEST( StrokeBuilderTest, 面が無ければ筆も無い )
+{
+	EXPECT_TRUE( build_strokes( {} ).empty() );
+	EXPECT_TRUE( build_strokes( { { { { 0.f, 0.f, 0.f }, { 0.f, 0.f, 0.f }, { 1.f, 0.f, 0.f } }, { 0.f, 1.f, 0.f } } } ).empty() );	// つぶれた三角形
+}
+
+TEST( StrokeBuilderTest, 筆は面の上にあり面の端から大きくはみ出さない )
+{
+	const auto strokes = build_strokes( make_floor( 4.f ) );
+	ASSERT_GT( strokes.size(), 1000u );
+
+	for ( const auto& s : strokes )
+	{
+		EXPECT_NEAR( s.position[ 1 ], 0.f, 1e-4f );
+		EXPECT_GE( s.normal[ 1 ], 126 );
+		EXPECT_LE( std::abs( s.direction[ 1 ] ), 1 );
+
+		// 筆の先（中心 ± 向き × 長さの半分）が、面から 15 センチより外へ出ない
+		for ( const float sign : { -1.f, 1.f } )
+		{
+			for ( const int axis : { 0, 2 } )
+			{
+				const float tip = s.position[ axis ] + s.direction[ axis ] / 127.f * half( s.params[ 0 ] ) * sign;
+				EXPECT_GT( tip, -0.15f );
+				EXPECT_LT( tip, 4.15f );
+			}
+		}
+	}
+}
+
+TEST( StrokeBuilderTest, 輪郭の線は面の端に引き平らな継ぎ目には引かない )
+{
+	const auto strokes = build_strokes( make_floor( 4.f ) );
+	int count = 0;
+
+	for ( const auto& s : strokes )
+	{
+		if ( ! is_line( s ) ) { continue; }
+		++count;
+
+		const float x = s.position[ 0 ], z = s.position[ 2 ];
+		EXPECT_TRUE( std::abs( x ) < 1e-3f || std::abs( x - 4.f ) < 1e-3f || std::abs( z ) < 1e-3f || std::abs( z - 4.f ) < 1e-3f );
+	}
+
+	EXPECT_GE( count, 12 );	// 4 辺 × 3 本（1.6 メートルまで）
+}
+
+TEST( StrokeBuilderTest, 折れ目には輪郭の線を引く )
+{
+	auto triangles = make_floor( 1.f );
+	add_quad( triangles, { 0.f, 0.f, 1.f }, { 0.f, 1.f, 1.f }, { 1.f, 1.f, 1.f }, { 1.f, 0.f, 1.f }, { 0.f, 0.f, -1.f } );
+
+	const auto strokes = build_strokes( triangles );
+
+	EXPECT_TRUE( std::any_of( strokes.begin(), strokes.end(), [] ( const Stroke& s )
+	{
+		return is_line( s ) && std::abs( s.position[ 1 ] ) < 1e-3f && std::abs( s.position[ 2 ] - 1.f ) < 1e-3f;
+	} ) );
+}
+
+TEST( StrokeBuilderTest, 数は上限を大きく越えない )
+{
+	StrokeOptions options;
+	options.max_stroke_count = 20000;
+
+	EXPECT_LT( build_strokes( make_floor( 200.f ), options ).size(), 24000u );
+}
+
+TEST( StrokeBuilderTest, 同じ面からは同じ筆ができる )
+{
+	const auto a = build_strokes( make_floor( 2.f ) );
+	const auto b = build_strokes( make_floor( 2.f ) );
+
+	ASSERT_EQ( a.size(), b.size() );
+	EXPECT_EQ( std::memcmp( a.data(), b.data(), a.size() * sizeof( Stroke ) ), 0 );
+}
+
+TEST( StrokeCellTest, 全部の筆がどれか1つの区画に入り区画の球に収まる )
+{
+	auto strokes = build_strokes( make_floor( 20.f ) );
+	const size_t count = strokes.size();
+	const auto cells = sort_into_cells( strokes );
+
+	ASSERT_EQ( strokes.size(), count );
+	EXPECT_GT( cells.size(), 10u );
+
+	size_t next = 0;
+
+	for ( const auto& cell : cells )
+	{
+		EXPECT_EQ( cell.first, next );
+		next += cell.count;
+
+		for ( size_t n = cell.first; n < cell.first + cell.count; ++n )
+		{
+			const auto& p = strokes[ n ].position;
+			const float dx = p[ 0 ] - cell.center[ 0 ], dy = p[ 1 ] - cell.center[ 1 ], dz = p[ 2 ] - cell.center[ 2 ];
+
+			EXPECT_LE( std::sqrt( dx * dx + dy * dy + dz * dz ), cell.radius );
+			EXPECT_EQ( is_line( strokes[ n ] ), cell.width == 0.f );
+		}
+	}
+
+	EXPECT_EQ( next, count );
+}
+
+TEST( HandCameraTest, 最初は視点と同じ場所にいる )
+{
+	HandCamera hand;
+	hand.update( Vector( 1.f, 2.f, 3.f, 1.f ), Vector( 0.f, 0.f, 1.f ), Vector( 0.f, 1.f, 0.f ), 1.f / 60.f );
+
+	EXPECT_NEAR( Vector( hand.get_eye( 0 ) - Vector( 1.f, 2.f, 3.f, 1.f ) ).length(), 0.f, 1e-5f );
+}
+
+TEST( HandCameraTest, 動くと遅れて追いかけ行き過ぎてから止まる )
+{
+	HandCamera hand;
+	const Vector front( 0.f, 0.f, 1.f ), up( 0.f, 1.f, 0.f );
+
+	hand.update( Vector( 0.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
+	hand.update( Vector( 1.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
+	EXPECT_LT( hand.get_eye( 0 ).x(), 0.5f );	// まだ追いついていない
+
+	float highest = 0.f;
+
+	for ( int n = 0; n < 180; ++n )
+	{
+		hand.update( Vector( 1.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
+		highest = std::max( highest, hand.get_eye( 0 ).x() );
+	}
+
+	EXPECT_GT( highest, 1.05f );
+	EXPECT_LT( highest, 1.6f );
+	EXPECT_NEAR( hand.get_eye( 0 ).x(), 1.f, 0.01f );
+}
+
+TEST( HandCameraTest, 遠くへ飛んだら追いかけずに移る )
+{
+	HandCamera hand;
+	const Vector front( 0.f, 0.f, 1.f ), up( 0.f, 1.f, 0.f );
+
+	hand.update( Vector( 0.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
+	hand.update( Vector( 50.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
+
+	EXPECT_NEAR( hand.get_eye( 0 ).x(), 50.f, 1e-4f );
+}

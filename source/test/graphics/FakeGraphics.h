@@ -64,6 +64,7 @@ public:
 	uint_t get_height() const override { return height; }
 	uint_t get_multi_sample_count() const override { return 1; }
 	uint_t get_multi_sample_quality() const override { return 0; }
+	void bind_to_vs( uint_t ) const override { }
 	void bind_to_ds( uint_t ) const override { }
 	void bind_to_ps( uint_t ) const override { }
 };

@@ -1,0 +1,211 @@
+#include "StrokeRenderer.h"
+
+#include <blue_sky/DebugLog.h>
+#include <blue_sky/graphics/GraphicsManager.h>
+#include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
+
+#include <core/graphics/Texture.h>
+#include <core/graphics/VertexBuffer.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <string>
+
+namespace blue_sky::graphics::stroke
+{
+
+StrokeRenderer::StrokeRenderer( GraphicsManager* graphics_manager )
+	: graphics_manager_( graphics_manager )
+	, constant_buffer_( std::make_unique< ConstantBufferTyped< StrokeConstantBufferData, 7 > >( graphics_manager->create_constant_buffer( sizeof( StrokeConstantBufferData ), 7 ) ) )
+{
+
+}
+
+StrokeRenderer::~StrokeRenderer()
+{
+
+}
+
+const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* mesh )
+{
+	StrokeMesh& entry = stroke_meshes_[ mesh ];
+
+	if ( entry.source == mesh->get_surface() )
+	{
+		return entry;
+	}
+
+	const auto begin = std::chrono::steady_clock::now();
+
+	entry.source = mesh->get_surface();
+	entry.vertex_buffer.reset();
+
+	auto strokes = build_strokes( * mesh->get_surface() );
+	entry.cells = sort_into_cells( strokes );
+
+	if ( ! strokes.empty() )
+	{
+		entry.vertex_buffer = graphics_manager_->create_static_vertex_buffer( sizeof( Stroke ), strokes.size(), strokes.data() );
+	}
+
+	const auto elapsed = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now() - begin ).count();
+
+	debug_log( "[Stroke] 筆のデータを作りました : 三角形 " + std::to_string( mesh->get_surface()->size() ) + " → 筆 " + std::to_string( strokes.size() )
+		+ "（" + std::to_string( strokes.size() * sizeof( Stroke ) / 1024 ) + " KB・区画 " + std::to_string( entry.cells.size() ) + "・" + std::to_string( elapsed ) + " ミリ秒）" );
+
+	return entry;
+}
+
+bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const Matrix& world_view, float_t scale, bool& needs_split ) const
+{
+	const Vector center = Vector( cell.center[ 0 ], cell.center[ 1 ], cell.center[ 2 ], 1.f ) * world_view;
+	const float_t radius = cell.radius * scale;
+	const float_t far_z = center.z() + radius;
+	const float_t near_z = std::max( center.z() - radius, 0.15f );
+
+	needs_split = false;
+
+	if ( far_z < 0.15f )
+	{
+		return false;
+	}
+
+	// 視野の左右・上下の面からの距離（画面の端からはみ出す筆・遅れでずれる筆のために、少し広げる）
+	const Matrix& projection = graphics_manager_->get_frame_render_data()->data().projection;
+	const float_t px = ( Vector( 1.f, 0.f, 0.f, 0.f ) * projection ).x();
+	const float_t py = ( Vector( 0.f, 1.f, 0.f, 0.f ) * projection ).y();
+	const float_t margin = 1.f + 2.f * data_.max_shift / data_.screen_height;
+
+	if ( std::abs( center.x() ) * px - center.z() * margin > radius * std::sqrt( px * px + margin * margin )
+		|| std::abs( center.y() ) * py - center.z() * margin > radius * std::sqrt( py * py + margin * margin ) )
+	{
+		return false;
+	}
+
+	if ( cell.width <= 0.f )
+	{
+		return true;
+	}
+
+	// stroke.hlsl の vs_stroke と同じ式で、区画のいちばん近い所・遠い所の太さの段を求める（種によるばらつき ±0.25 を足す）
+	const float_t k = cell.width * scale * py * data_.screen_height * 0.5f / data_.width;
+	const float_t thickest = std::log2( k / near_z ) + 0.25f;
+	const float_t thinnest = std::log2( k / far_z ) - 0.25f;
+
+	if ( ( ! cell.is_coarsest && thickest < -0.5f ) || ( ! cell.is_finest && thinnest > 2.4f ) )
+	{
+		return false;
+	}
+
+	needs_split = cell.is_finest && thickest > 0.9f;
+	return true;
+}
+
+void StrokeRenderer::update()
+{
+	const auto& frame = graphics_manager_->get_frame_render_data()->data();
+
+	// 視点は、ビュー行列の逆（右・上・前・位置が並ぶ）から取る
+	const Matrix inverse_view = frame.view.inverse();
+	const Vector eye = Vector( 0.f, 0.f, 0.f, 1.f ) * inverse_view;
+	const Vector front = Vector( 0.f, 0.f, 1.f, 0.f ) * inverse_view;
+	const Vector up = Vector( 0.f, 1.f, 0.f, 0.f ) * inverse_view;
+
+	const float_t elapsed_time = frame.time - last_time_;
+	last_time_ = frame.time;
+
+	hand_camera_.update( eye, front, up, elapsed_time );
+
+	for ( int n = 0; n < HandCamera::HAND_COUNT; ++n )
+	{
+		data_.hand_view[ n ] = hand_camera_.get_view( n );
+	}
+
+	data_.screen_width = static_cast< float_t >( graphics_manager_->get_screen_width() );
+	data_.screen_height = static_cast< float_t >( graphics_manager_->get_screen_height() );
+
+	constant_buffer_->update( & data_ );
+	constant_buffer_->bind_to_all();
+}
+
+void StrokeRenderer::render( const core::graphics::Texture* color, const core::graphics::Texture* normal_depth )
+{
+	graphics_manager_->set_input_layout( "stroke" );
+	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::POINT_LIST );
+
+	struct DrawItem
+	{
+		const StrokeMesh* mesh;
+		const core::graphics::ConstantBuffer* object_constant_buffer;
+		std::size_t first;
+		std::size_t count;
+	};
+
+	// 描く範囲を先に集める。近くて筆を分ける区画だけ、分ける版の幾何シェーダーで描く（分ける版は、分けない筆でも手間がかかる）
+	std::vector< DrawItem > items[ 2 ];
+	const Matrix view = graphics_manager_->get_frame_render_data()->data().view;
+
+	graphics_manager_->render_objects_with( [&] ( const Model* model, const core::Transform& transform )
+	{
+		const Mesh* mesh = model->get_mesh();
+
+		if ( ! mesh->get_surface() || model->is_skin_mesh() )
+		{
+			return;
+		}
+
+		const StrokeMesh& strokes = get_stroke_mesh( mesh );
+
+		if ( ! strokes.vertex_buffer )
+		{
+			return;
+		}
+
+		const Matrix world = ecs::ObjectRenderDataSystem::make_world_matrix( transform );
+		const Matrix world_view = world * view;
+		const float_t scale = ( Vector( 1.f, 0.f, 0.f, 0.f ) * world ).length();
+		const auto* object_constant_buffer = graphics_manager_->get_current_object_constant_buffer();
+
+		for ( const auto& cell : strokes.cells )
+		{
+			bool needs_split = false;
+
+			if ( ! is_cell_visible( cell, world_view, scale, needs_split ) )
+			{
+				continue;
+			}
+
+			auto& list = items[ needs_split ? 1 : 0 ];
+
+			// 続いている区画は 1 回で描く
+			if ( ! list.empty() && list.back().object_constant_buffer == object_constant_buffer && list.back().first + list.back().count == cell.first )
+			{
+				list.back().count += cell.count;
+			}
+			else
+			{
+				list.push_back( { & strokes, object_constant_buffer, cell.first, cell.count } );
+			}
+		}
+	} );
+
+	for ( int n = 0; n < 2; ++n ) graphics_manager_->render_technique( n == 0 ? "|stroke" : "|stroke_split", [&]
+	{
+		constant_buffer_->bind_to_all();
+
+		color->bind_to_vs( 0 );
+		color->bind_to_ps( 0 );
+		normal_depth->bind_to_vs( 1 );
+		normal_depth->bind_to_ps( 1 );
+
+		for ( const auto& item : items[ n ] )
+		{
+			item.object_constant_buffer->bind_to_vs();
+			item.mesh->vertex_buffer->draw_range( item.first, item.count );
+			graphics_manager_->count_draw();
+		}
+	} );
+}
+
+} // namespace blue_sky::graphics::stroke

@@ -439,6 +439,17 @@ void Direct3D11::create_default_input_layout()
 
 	create_input_layout( "drawing_point", "|drawing_point", layout_drawing_point, ARRAYSIZE( layout_drawing_point ) );
 
+	// 筆（blue_sky::graphics::stroke::Stroke と同じ並び）
+	D3D11_INPUT_ELEMENT_DESC layout_stroke[] =
+	{
+		{ "POSITION",  0, DXGI_FORMAT_R32G32B32_FLOAT,    0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "NORMAL",    0, DXGI_FORMAT_R8G8B8A8_SNORM,     0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "DIRECTION", 0, DXGI_FORMAT_R8G8B8A8_SNORM,     0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "PARAMS",    0, DXGI_FORMAT_R16G16B16A16_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	};
+
+	create_input_layout( "stroke", "|stroke", layout_stroke, ARRAYSIZE( layout_stroke ) );
+
 	// sprite 
 	D3D11_INPUT_ELEMENT_DESC layout_sprite[] =
     {
@@ -845,6 +856,18 @@ Direct3D11::Texture* Direct3D11::create_texture_from_image( const DecodedImage& 
 	Texture* result = new Texture( this, view );
 	result->set_premultiplied( true );		// 展開のときに乗算済みにしている
 	return result;
+}
+
+/**
+ * テクスチャを頂点シェーダーに関連付ける
+ *
+ * @param slot スロット
+ * @param texture テクスチャ
+ */
+void Direct3D11::bind_texture_to_vs( uint_t slot, const Texture* texture )
+{
+	ID3D11ShaderResourceView* view[] = { texture ? texture->get_shader_resource_view() : nullptr };
+	immediate_context_->VSSetShaderResources( slot, 1, view );
 }
 
 /**

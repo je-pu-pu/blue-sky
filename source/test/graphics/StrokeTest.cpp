@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <blue_sky/graphics/stroke/BrushTile.h>
 #include <blue_sky/graphics/stroke/HandCamera.h>
 #include <blue_sky/graphics/stroke/StrokeBuilder.h>
 
@@ -231,4 +232,36 @@ TEST( HandCameraTest, 遠くへ飛んだら追いかけずに移る )
 	hand.update( Vector( 50.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
 
 	EXPECT_NEAR( hand.get_eye( 0 ).x(), 50.f, 1e-4f );
+}
+
+/// 下塗りの筆の跡 : ほとんどの所が筆で覆われ、指しているます目が正しく、継ぎ目をまたいでもつながる
+TEST( BrushTileTest, CoversAndWraps )
+{
+	using blue_sky::graphics::stroke::BrushTile;
+
+	const BrushTile tile = BrushTile::build();
+	ASSERT_EQ( tile.pixels.size(), static_cast< std::size_t >( BrushTile::WIDTH ) * BrushTile::HEIGHT * 4 );
+
+	for ( int variant = 0; variant < BrushTile::VARIANT_COUNT; ++variant )
+	{
+		const int top = variant * BrushTile::VARIANT_HEIGHT;
+		int covered = 0, is_same_across_seam = 0;
+
+		for ( int y = 0; y < BrushTile::VARIANT_HEIGHT; ++y )
+		{
+			for ( int x = 0; x < BrushTile::WIDTH; ++x )
+			{
+				const int code = tile.at( x, top + y )[ 0 ];
+				ASSERT_LE( code, 15 );
+				covered += code != 0;
+			}
+
+			// 左右の継ぎ目 : 右端と左端が同じ筆なら、横のずれがちょうど 1 違う
+			const int right = tile.at( BrushTile::WIDTH - 1, top + y )[ 0 ], left = tile.at( 0, top + y )[ 0 ];
+			is_same_across_seam += right != 0 && left != 0 && right - left == 1;
+		}
+
+		EXPECT_GT( covered, BrushTile::WIDTH * BrushTile::VARIANT_HEIGHT * 7 / 10 );
+		EXPECT_GT( is_same_across_seam, BrushTile::VARIANT_HEIGHT / 3 );
+	}
 }

@@ -8,6 +8,7 @@
 namespace core::graphics
 {
 	class RenderTargetTexture;
+	class Texture;
 	class Shader;
 }
 
@@ -64,6 +65,7 @@ private:
 	std::unique_ptr< core::graphics::RenderTargetTexture > color_texture_;
 	std::unique_ptr< core::graphics::RenderTargetTexture > normal_depth_texture_;
 	std::unique_ptr< stroke::StrokeRenderer > stroke_renderer_;
+	std::unique_ptr< core::graphics::Texture > brush_tile_texture_;		///< 下塗りの筆の跡（先に 1 回だけ描く）
 
 	/// 筆を 1 本ずつ描く表現か（画面の後処理ではなく、物体ごとの筆のデータを描く）
 	bool is_stroke_mode() const { return mode_ == Mode::Stroke || mode_ == Mode::StrokeLag; }

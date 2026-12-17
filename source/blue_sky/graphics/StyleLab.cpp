@@ -1,12 +1,14 @@
 #include "StyleLab.h"
 
 #include <blue_sky/graphics/GraphicsManager.h>
+#include <blue_sky/graphics/stroke/BrushTile.h>
 #include <blue_sky/graphics/stroke/StrokeRenderer.h>
 #include <blue_sky/DebugLog.h>
 
 #include <core/graphics/PixelFormat.h>
 #include <core/graphics/RenderTargetTexture.h>
 #include <core/graphics/Shader.h>
+#include <core/graphics/Texture.h>
 
 #include <imgui.h>
 
@@ -185,6 +187,10 @@ void StyleLab::set_mode( Mode mode )
 		if ( ! stroke_renderer_ )
 		{
 			stroke_renderer_ = std::make_unique< stroke::StrokeRenderer >( graphics_manager_ );
+
+			const auto tile = stroke::BrushTile::build();
+			brush_tile_texture_ = graphics_manager_->create_texture( core::graphics::PixelFormat::R8G8B8A8_UNORM, stroke::BrushTile::WIDTH, stroke::BrushTile::HEIGHT );
+			graphics_manager_->update_texture( brush_tile_texture_.get(), tile.pixels.data() );
 		}
 
 		stroke_renderer_->get_data().lag = mode_ == Mode::StrokeLag ? 1.8f : 0.f;
@@ -277,10 +283,12 @@ void StyleLab::render_strokes()
 	graphics_manager_->clear_default_view();
 
 	under_shader->set_texture_at( 1, normal_depth );
+	under_shader->set_texture_at( 2, brush_tile_texture_.get() );
 	graphics_manager_->set_post_effect_shader( under_shader );
 	graphics_manager_->render_post_effect( color_texture_.get() );
 	graphics_manager_->set_post_effect_shader( previous_shader );
 	under_shader->set_texture_at( 1, nullptr );
+	under_shader->set_texture_at( 2, nullptr );
 
 	graphics_manager_->set_default_render_target();
 	stroke_renderer_->render( color, normal_depth );
@@ -328,6 +336,8 @@ void StyleLab::render_gui()
 		ImGui::SliderFloat( "1 秒に描き直す回数", & d.boil_rate, 0.f, 24.f );
 		ImGui::SliderFloat( "輪郭の線の太さ（画素）", & d.line_width, 0.f, 8.f );
 		ImGui::SliderFloat( "輪郭の線の濃さ", & d.line_darkness, 0.f, 1.f );
+		ImGui::SliderFloat( "輪郭の線の走りすぎ（割合）", & d.overshoot, 0.f, 1.f );
+		ImGui::SliderFloat( "走りすぎの弧の大きさ（画素）", & d.overshoot_size, 5.f, 80.f );
 		ImGui::SliderFloat( "かすれ", & d.dry, 0.f, 1.f );
 		ImGui::SliderFloat( "筆ごとの色のむら", & d.color_jitter, 0.f, 1.f );
 		ImGui::SliderFloat( "彩度", & d.vividness, 0.f, 2.f );

@@ -27,7 +27,9 @@ cbuffer StrokeConstantBuffer : register( b7 )
 	float StrokeVividness;		// 彩度
 	float2 StrokeScreen;		// 画面の大きさ（画素。幾何シェーダーにはテクスチャを結ばないので、定数で渡す）
 	float StrokeGrass;			// 上を向いた緑の面の筆のうち、草として立てる割合
-	float3 StrokePadding;
+	float StrokeOvershoot;		// 輪郭の線のうち、終点を通り過ぎて走りすぎる割合
+	float StrokeOvershootSize;	// 走りすぎて描く弧の大きさ（画素）
+	float StrokePadding;
 };
 
 struct VS_STROKE_INPUT
@@ -210,7 +212,7 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	[unroll]
 	for ( int m = 0; m < 4; ++m )
 	{
-		const float3 p = center + along * ( ( m & 1 ) * 2.f - 1.f ) * 0.8f + side * ( ( m & 2 ) - 1.f ) * 4.f;
+		const float3 p = center + along * ( ( m & 1 ) * 2.f - 1.f ) * 0.8f + side * ( ( m & 2 ) - 1.f ) * ( is_line ? 12.f : 4.f );	// 線は細いので、元の絵の黒い輪郭線の外まで離れて拾う
 		const float2 q = stroke_to_pixel( p );
 		const float depth = style_normal_depth_at( q ).a;
 
@@ -397,6 +399,117 @@ void gs_stroke_split( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS
 	stroke_emit( input[ 0 ], instance_id, stream );
 }
 
+static const int STROKE_RUN_BODY_COUNT = 5;		// 走りすぎる線 : 終点までの節の数
+static const int STROKE_RUN_ARC_COUNT = 15;		// 走りすぎた弧の節の数
+
+/**
+ * 輪郭の線。一部の線は、終点を通り過ぎて弧を描き、戻ろうとする（2012 年の blue-sky-canvas-3d の筆。human_touch と同じ考え方）
+ *
+ * 当時は、向きを少しずつ直しながら終点へ歩き、終点をうまく通れないと走り続けた。歩くほど太くなるのも当時のまま。
+ * ここでは 1 歩ずつ歩かず、向きをずらして出た線と、だんだん小さくなる弧で、その跡を作る
+ */
+[maxvertexcount( 40 )]
+void gs_stroke_line( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS_STROKE_INPUT > stream )
+{
+	const GS_STROKE_INPUT s = input[ 0 ];
+	const float seed = s.Params.x;
+	const float presence = s.Params.y;
+
+	float3 from = s.Center - s.Along;
+	float3 to = s.Center + s.Along;
+	from.z = max( from.z, 0.05f );
+	to.z = max( to.z, 0.05f );
+
+	const float2 a = stroke_to_pixel( from );
+	const float2 b = stroke_to_pixel( to );
+	const float l = length( b - a );
+
+	// 短い線は走りすぎない（小さな物が弧だらけになる）
+	if ( presence < 0.01f || frac( seed * 61.7f ) >= StrokeOvershoot || l < StrokeOvershootSize * 1.5f )
+	{
+		stroke_emit( s, 0, stream );
+		return;
+	}
+
+	const float frame = floor( Time * StrokeBoilRate );
+	const float2 boil = ( stroke_random2( float2( seed, frame * 0.137f + seed ) ) - 0.5f ) * 2.f * StrokeBoil;
+	const float2 shift = ( StrokeLag > 0.f ? stroke_lag_shift( s.Center, int( s.Params.z ) ) : float2( 0.f, 0.f ) ) + boil;
+
+	const float2 along = ( b - a ) / l;
+	const float2 side = float2( -along.y, along.x );
+	const float turn_sign = frac( seed * 23.9f ) < 0.5f ? -1.f : 1.f;
+	// 弧 : 1 節の長さは同じで、曲がる角度が先へ行くほど増える（勢いで通り過ぎてから、急に曲がって戻る）
+	const float total_turn = lerp( 0.7f, 4.6f, frac( seed * 143.1f ) );					// 弧で曲がる角度（ラジアン）
+	const bool is_paint = frac( seed * 301.7f ) < 0.65f;									// 黒い線ではなく、面の色の太い筆で縁をなぞる
+	const float radius = ( is_paint ? 1.5f : 1.f ) * min( StrokeOvershootSize * lerp( 0.5f, 1.8f, frac( seed * 77.3f ) * frac( seed * 77.3f ) ), l * 0.4f );
+	const float start_angle = -lerp( 0.08f, 0.3f, frac( seed * 39.1f ) ) * turn_sign;										// 終点を、外へそれながら通り過ぎる
+	const float half_width = ( is_paint ? StrokeWidth * lerp( 0.35f, 0.6f, frac( seed * 211.3f ) ) : StrokeLineSize * 0.5f ) * presence;
+	const float4 color = is_paint ? float4( saturate( s.Color.rgb / max( 1.f - StrokeLineDarkness, 0.05f ) ), 0.f ) : s.Color;	// 頂点シェーダーが線として暗くした分を戻す
+
+	float2 position = a;
+	float angle = start_angle;
+
+	[unroll]
+	for ( int n = 0; n < STROKE_RUN_BODY_COUNT + STROKE_RUN_ARC_COUNT; ++n )
+	{
+		float2 direction;
+		float depth;
+
+		if ( n < STROKE_RUN_BODY_COUNT )
+		{
+			// 終点まで : 外へふくらんでから終点へ向かう（終点での向きが start_angle になる曲線）
+			const float t = n / float( STROKE_RUN_BODY_COUNT );
+			const float h = tan( start_angle ) * l;
+
+			position = lerp( a, b, t ) + side * ( h * t * t * ( t - 1.f ) );
+			direction = normalize( along + side * ( h * ( 3.f * t * t - 2.f * t ) / l ) );
+			depth = lerp( from.z, to.z, t );
+		}
+		else
+		{
+			// 終点から先 : 向きを直す力が強くなっていき、弧がだんだん小さくなる
+			const float u = ( n - STROKE_RUN_BODY_COUNT ) / float( STROKE_RUN_ARC_COUNT - 1 );
+			const float step_turn = total_turn * ( 0.15f + 1.7f * u ) / ( STROKE_RUN_ARC_COUNT - 1 );
+			const float step_length = radius * max( total_turn, 1.8f ) / ( STROKE_RUN_ARC_COUNT - 1 );
+
+			if ( n == STROKE_RUN_BODY_COUNT )
+			{
+				position = b;
+			}
+			else
+			{
+				const float middle = angle + turn_sign * step_turn * 0.5f;
+				position += ( along * cos( middle ) + side * sin( middle ) ) * step_length;
+				angle += turn_sign * step_turn;
+			}
+
+			direction = along * cos( angle ) + side * sin( angle );
+			depth = to.z;
+		}
+
+		const float walked = n / float( STROKE_RUN_BODY_COUNT + STROKE_RUN_ARC_COUNT - 1 );
+		const float width = half_width * lerp( 0.6f, is_paint ? 1.7f : 2.6f, walked ) * ( n == STROKE_RUN_BODY_COUNT + STROKE_RUN_ARC_COUNT - 1 ? 0.5f : 1.f );
+		const float2 normal = float2( -direction.y, direction.x );
+		const float biased = depth * ( 1.f - 0.014f );
+
+		[unroll]
+		for ( int e = -1; e <= 1; e += 2 )
+		{
+			const float2 pixel = position + shift + normal * ( e * width );
+
+			PS_STROKE_INPUT output;
+
+			output.Position = float4( pixel.x / StrokeScreen.x * 2.f - 1.f, 1.f - pixel.y / StrokeScreen.y * 2.f, ( Projection._33 * biased + Projection._43 ) / biased, 1.f );
+			output.Color = color;
+			output.Uv = float4( walked * 2.f - 1.f, e, l / max( half_width, 1.f ), seed );
+			output.Pick = float4( -1.f, -1.f, -1.f, -1.f );
+			output.Shift = float4( shift, 1.f / depth, width );
+
+			stream.Append( output );
+		}
+	}
+}
+
 float4 ps_stroke( PS_STROKE_INPUT input ) : SV_Target
 {
 	const float2 px = input.Position.xy;
@@ -494,10 +607,116 @@ technique11 stroke_split
 	}
 }
 
+technique11 stroke_line
+{
+	pass main
+	{
+		SetBlendState( StrokeBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( WriteDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( CompileShader( gs_5_0, gs_stroke_line() ) );
+		SetPixelShader( CompileShader( ps_5_0, ps_stroke() ) );
+
+		RASTERIZERSTATE = Debug;
+	}
+}
+
 // ---------------------------------------------------------------- 下塗り
 
+/// 先に描いておいた筆の跡（blue_sky::graphics::stroke::BrushTile。大きさは C++ 側と同じにする）
+Texture2D stroke_tile : register( t2 );
+
+static const float2 STROKE_TILE_CELL = float2( 100.f, 16.f );		// ます目の大きさ（画素）
+static const float2 STROKE_TILE_COUNT = float2( 10.f, 16.f );		// ます目の数
+static const float STROKE_TILE_VARIANT_COUNT = 4.f;
+
 /**
- * 筆の下の塗り : 画面の筆（style_paint）で塗り、物体の所は少し暗くする（筆の隙間が陰のように見える）。空と地面はこれがそのまま絵になる
+ * 面にくっついた筆を 1 層重ねる。style_stroke_layer と同じ絵になるように、先に描いておいた筆の跡を 1 回読むだけで済ませる
+ * @param width 筆の幅（ワールドの長さ） @param presence 筆を置く割合（0〜1）
+ */
+float3 stroke_tile_layer( float3 under, StyleSurface s, float2 px, float variant, float width, float presence, float color_jitter )
+{
+	const float angle = 0.35f + ( s.Seed - 0.5f ) * 1.6f;
+	const float2 d = float2( cos( angle ), sin( angle ) );
+	const float2 uv = float2( dot( s.Uv, d ), dot( s.Uv, float2( -d.y, d.x ) ) );
+	const float2 cell_size = float2( width * 5.f, width * 0.8f );
+	const float layer_seed = log2( width ) * 7.3f + s.Seed * 61.f;
+
+	const float2 cell = uv / cell_size;
+	const float2 slide = floor( float2( style_hash12( layer_seed.xx ), style_hash12( layer_seed.xx + 7.7f ) ) * STROKE_TILE_COUNT );		// 層と面ごとに、違う所を読む
+	const float2 texel = min( frac( ( cell + slide ) / STROKE_TILE_COUNT ) * STROKE_TILE_COUNT * STROKE_TILE_CELL, STROKE_TILE_COUNT * STROKE_TILE_CELL - 1.f );
+	const float4 brush = stroke_tile.Load( int3( texel.x, texel.y + variant * STROKE_TILE_COUNT.y * STROKE_TILE_CELL.y, 0 ) );
+
+	if ( brush.r < 0.001f )
+	{
+		return under;
+	}
+
+	const float index = round( brush.r * 255.f ) - 1.f;
+	const float row = floor( index / 3.f );
+	const float2 id = floor( cell ) + float2( index - row * 3.f - 1.f, row - 2.f );
+	const float2 key = id + layer_seed;
+
+	if ( presence < 1.f && style_hash12( key + 87.9f ) > presence )
+	{
+		return under;
+	}
+
+	// 筆 1 本の色 : 筆の中心の、元の絵の色（中心が面の外なら、今の画素の色）
+	const float2 o = ( id + 0.5f + brush.ba * 2.f - 1.f ) * cell_size - uv;
+	float2 p = style_surface_to_screen( s, float2( o.x * d.x - o.y * d.y, o.x * d.y + o.y * d.x ) );
+
+	if ( ! style_is_same_surface( s, p ) )
+	{
+		p = px;
+	}
+
+	float3 c = ( style_color_at( p ) + style_color_at( p + float2( 2.f, 1.f ) ) + style_color_at( p - float2( 2.f, 1.f ) ) ) / 3.f;
+
+	// 1 本ごとに、絵の具の混ぜ方が少し違う
+	const float3 jitter = float3( style_hash12( key + 3.3f ), style_hash12( key + 6.6f ), style_hash12( key + 9.9f ) ) - 0.5f;
+	c *= 1.f + ( jitter.x + jitter * 0.5f ) * color_jitter;
+
+	return lerp( under, saturate( c ), brush.g );
+}
+
+/**
+ * 下塗り用の、軽い「筆で塗る」（style_paint と同じ作り）
+ *
+ * 空と地面はこれがそのまま絵になるので 3 層重ねる。物体の所は上の筆でほとんど隠れるので 1 層だけにする
+ */
+float3 stroke_under_paint( float2 px, float2 seed )
+{
+	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * StyleBoilAmount );
+	const StyleSurface s = style_surface_at( q );
+	const float variant = StyleBoilAmount > 0.f ? floor( frac( seed.x ) * STROKE_TILE_VARIANT_COUNT ) : 0.f;
+
+	const float lod = log2( max( StyleStrokeSize, 2.f ) * s.PixelSize );
+	const float level = floor( lod );
+	const float fine = exp2( level );
+
+	float3 c = style_region_color( q, StyleRegionRadius, 0.f, 8 ) * 0.8f;
+	c = stroke_tile_layer( c, s, q, variant, fine * 4.f, 1.f, 0.16f );
+
+	[branch]
+	if ( s.NormalDepth.a >= STYLE_FAR )
+	{
+		c = stroke_tile_layer( c, s, q, variant, fine * 2.f, 0.95f, 0.2f );
+		c = stroke_tile_layer( c, s, q, variant, fine, 0.9f * ( 1.f - ( lod - level ) ), 0.2f );
+	}
+
+	c = style_saturate_color( c, StyleSaturation );
+	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
+	c *= 1.f + ( style_value_noise( px * 0.9f ) - 0.5f ) * 0.08f * StylePaperGrain;
+
+	return saturate( c );
+}
+
+/**
+ * 筆の下の塗り : 画面の筆（stroke_under_paint）で塗り、物体の所は少し暗くする（筆の隙間が陰のように見える）。空と地面はこれがそのまま絵になる
  *
  * 下塗りも 1 本目の手の分だけ遅らせる（輪郭と塗りがずれて、版ずれのように見える）
  */
@@ -508,7 +727,7 @@ float4 ps_stroke_under( COMMON_POS_UV input ) : SV_Target
 	const StyleSurface s = style_surface_at( px );
 	const float2 q = StrokeLag > 0.f ? px - stroke_lag_shift( s.ViewPosition, 0 ) : px;
 
-	const float3 c = style_paint( q, seed );
+	const float3 c = stroke_under_paint( q, seed );
 
 	return float4( c * ( style_normal_depth_at( q ).a >= STYLE_FAR ? 1.f : 0.85f ), 1.f );
 }

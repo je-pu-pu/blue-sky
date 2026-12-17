@@ -15,8 +15,9 @@
 - [x] 筆を 1 本ずつ描く（`stroke`）・手の遅れ（`stroke_lag`）。メッシュから筆のデータを作って帯で描く（`blue_sky/graphics/stroke/`・`media/shader/stroke.hlsl`。文書の 2.4。ブランチ feature/stroke-paint）
 - [x] 2012 年の canvas-3d と同じシーン（`canvas_3d`）を、同じ筆の歩き方で、円を帯にまとめて描く（`blue_sky/graphics/stroke/HumanTouch`・`media/shader/human_touch.hlsl`。文書の 2.5）
 - [x] 内蔵 GPU での速さを測る（文書の 2.6。`BLUE_SKY_DEBUG_GPU=low`）
-- [ ] 弱い GPU のために、下塗りの後処理を軽くする（小さい画面で計算する・先に作っておく など。文書の 2.6）
-- [ ] 筆の走りすぎ（文書の 2.5）を、本編の `stroke` の輪郭の線にも入れる
+- [x] 弱い GPU のために、`stroke` の下塗りを軽くする（筆の跡を先に描いておく `BrushTile`。文書の 2.7）
+- [ ] `paint`・`focus` も `BrushTile` で軽くする・`stroke` の残りの約 40 ms（内蔵 GPU）の内訳を調べる
+- [x] 筆の走りすぎ（文書の 2.5）を、本編の `stroke` の輪郭の線にも入れる
 - [ ] 筆のデータを先に作ってファイルに置く（今は初めて描くときに作り、Debug で 2 秒ほど止まる）・空と地面とスキンメッシュの筆・筆の向きを人が決める方法
 - [x] 鉛筆・インク・水彩を、本編で切り替えて比べられるようにする（法線と深度のパス＋ポストエフェクト `post_effect/style.hlsl`。揺れは 1 秒 8 回）
 - [ ] 表現を絞るか組み合わせるかを決める（利用者が動画 `source/dump/style-lab/boil-*.mp4` を見て）

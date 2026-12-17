@@ -66,6 +66,7 @@
     <ClCompile Include="blue_sky\graphics\StyleLab.cpp" />
     <ClCompile Include="blue_sky\graphics\stroke\StrokeBuilder.cpp" />
     <ClCompile Include="blue_sky\graphics\stroke\HumanTouch.cpp" />
+    <ClCompile Include="blue_sky\graphics\stroke\BrushTile.cpp" />
     <ClCompile Include="blue_sky\graphics\stroke\HandCamera.cpp" />
     <ClCompile Include="blue_sky\graphics\stroke\StrokeRenderer.cpp" />
     <ClCompile Include="blue_sky\stage\StageLook.cpp" />
@@ -323,6 +324,7 @@
     <ClInclude Include="blue_sky\graphics\StyleLab.h" />
     <ClInclude Include="blue_sky\graphics\stroke\StrokeBuilder.h" />
     <ClInclude Include="blue_sky\graphics\stroke\HumanTouch.h" />
+    <ClInclude Include="blue_sky\graphics\stroke\BrushTile.h" />
     <ClInclude Include="blue_sky\graphics\stroke\HandCamera.h" />
     <ClInclude Include="blue_sky\graphics\stroke\StrokeRenderer.h" />
     <ClInclude Include="blue_sky\graphics\shader\post_effect\StyleShader.h" />

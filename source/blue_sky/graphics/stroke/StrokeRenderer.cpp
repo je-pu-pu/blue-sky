@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <string>
 
 namespace blue_sky::graphics::stroke
@@ -142,8 +143,9 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 		std::size_t count;
 	};
 
-	// 描く範囲を先に集める。近くて筆を分ける区画だけ、分ける版の幾何シェーダーで描く（分ける版は、分けない筆でも手間がかかる）
-	std::vector< DrawItem > items[ 2 ];
+	// 描く範囲を先に集める。近くて筆を分ける区画だけ、分ける版の幾何シェーダーで描く（分ける版は、分けない筆でも手間がかかる）。輪郭の線は別に描く
+	static constexpr const char_t* TECHNIQUES[] = { "|stroke", "|stroke_split", "|stroke_line" };
+	std::vector< DrawItem > items[ std::size( TECHNIQUES ) ];
 	const Matrix view = graphics_manager_->get_frame_render_data()->data().view;
 
 	graphics_manager_->render_objects_with( [&] ( const Model* model, const core::Transform& transform )
@@ -176,7 +178,7 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 				continue;
 			}
 
-			auto& list = items[ needs_split ? 1 : 0 ];
+			auto& list = items[ cell.width <= 0.f ? 2 : ( needs_split ? 1 : 0 ) ];
 
 			// 続いている区画は 1 回で描く
 			if ( ! list.empty() && list.back().object_constant_buffer == object_constant_buffer && list.back().first + list.back().count == cell.first )
@@ -190,7 +192,7 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 		}
 	} );
 
-	for ( int n = 0; n < 2; ++n ) graphics_manager_->render_technique( n == 0 ? "|stroke" : "|stroke_split", [&]
+	for ( std::size_t n = 0; n < std::size( TECHNIQUES ); ++n ) graphics_manager_->render_technique( TECHNIQUES[ n ], [&]
 	{
 		constant_buffer_->bind_to_all();
 

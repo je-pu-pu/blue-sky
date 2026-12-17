@@ -202,20 +202,18 @@ float style_color_edge( float2 px )
 
 // ---------------------------------------------------------------- 塗り
 
-/// 面の色 : 法線と深度が近い所（同じ面）だけを、半径 radius の円の中で混ぜる（Vogel の円盤に 32 点）
-float3 style_region_color( float2 px, float radius, float rotation )
+/// 面の色 : 法線と深度が近い所（同じ面）だけを、半径 radius の円の中で混ぜる（Vogel の円盤に sample_count 点）
+float3 style_region_color( float2 px, float radius, float rotation, uniform int sample_count )
 {
 	const float4 c = style_normal_depth_at( px );
 
 	float3 sum = style_color_at( px );
 	float weight_sum = 1.f;
 
-	static const int SAMPLES = 32;
-
 	[loop]
-	for ( int i = 0; i < SAMPLES; ++i )
+	for ( int i = 0; i < sample_count; ++i )
 	{
-		const float r = sqrt( ( i + 0.5f ) / SAMPLES ) * radius;
+		const float r = sqrt( ( i + 0.5f ) / sample_count ) * radius;
 		const float a = i * 2.39996f + rotation;
 		const float2 p = px + float2( cos( a ), sin( a ) ) * r;
 
@@ -229,6 +227,11 @@ float3 style_region_color( float2 px, float radius, float rotation )
 	}
 
 	return sum / weight_sum;
+}
+
+float3 style_region_color( float2 px, float radius, float rotation )
+{
+	return style_region_color( px, radius, rotation, 32 );
 }
 
 /// 筆の跡（-1〜1）。面の向きに沿った細長い模様（length : 筆の長さ、width : 筆の幅（画素））。ぼかした塗りを「塗った跡」に見せる

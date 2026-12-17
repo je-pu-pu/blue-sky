@@ -43,7 +43,9 @@ struct StrokeConstantBufferData
 	float_t screen_width = 1.f;		///< 画面の大きさ（画素）
 	float_t screen_height = 1.f;
 	float_t grass = 0.6f;			///< 上を向いた緑の面の筆のうち、草として立てる割合
-	float_t padding[ 3 ] = { 0.f, 0.f, 0.f };
+	float_t overshoot = 0.4f;		///< 輪郭の線のうち、終点を通り過ぎて走りすぎる割合
+	float_t overshoot_size = 36.f;	///< 走りすぎて描く弧の大きさ（画素）
+	float_t padding = 0.f;
 };
 
 /**

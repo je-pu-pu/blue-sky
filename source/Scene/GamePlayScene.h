@@ -125,6 +125,7 @@ private:
 	// 所有リソース
 	std::unique_ptr< Camera >			camera_;
 	core::setting::SettingStore::Subscription	fov_subscription_;	///< 設定の FOV が変わったらカメラに反映する
+	float_t								debug_camera_walk_time_ = 0.f;	///< 開発用のカメラの動き（BLUE_SKY_DEBUG_CAMERA_WALK）の経過時間
 	std::unique_ptr< graphics::StyleLab >	style_lab_;	///< 手描き風の表現の実験（BLUE_SKY_STYLE・F6 で切り替え。切っているときは何もしない）
 
 	bool								is_cleared_ = false;	///< ステージクリアフラグ
@@ -202,6 +203,7 @@ protected:
 
 	void update_balloon_sound();
 	void update_shadow();
+	void update_debug_camera_walk();
 	
 	/// ステージの動きを 1 つ行う（時間を置く動きは delayed_command_list_ に預ける）
 	void run_action( const stage::Action& );

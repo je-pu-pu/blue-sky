@@ -413,6 +413,7 @@ void GamePlayScene::update()
 		const ecs::EntityObject player = get_player_object();
 		camera_->update_with_player( player.get_location(), player.get_front(), get_player().eye_height, get_player().eye_depth, get_player_system()->is_dead( player_id_ ) );
 	}
+	update_debug_camera_walk();
 	camera_->update();
 
 
@@ -1208,6 +1209,36 @@ void GamePlayScene::go_to_next_scene()
 	{
 		set_next_scene( "stage_outro" );
 	}
+}
+
+
+/**
+ * 開発用 : 本編のカメラだけを自動で動かす（BLUE_SKY_DEBUG_CAMERA_WALK="距離,秒"。設定しなければ何もしない）
+ *
+ * 前へ歩いて戻りながら左右を見回す。描画の表現を、動く絵で同じ動きのまま比べるため（プレイヤーと物理は動かさない）。
+ * どの動きも 1 周の整数倍の周期なので、1 周を撮ると繰り返しても継ぎ目の無い動画になる
+ */
+void GamePlayScene::update_debug_camera_walk()
+{
+	const auto& options = get_game_main()->get_dev_options();
+
+	if ( options.camera_walk_seconds <= 0.f )
+	{
+		return;
+	}
+
+	debug_camera_walk_time_ += get_elapsed_time();
+
+	const float_t phase = debug_camera_walk_time_ / options.camera_walk_seconds * 2.f * math::pi;
+	const float_t walk = ( 1.f - std::cos( phase ) ) * 0.5f * options.camera_walk_distance;
+	const Vector front = get_player_object().get_front();
+
+	camera_->position().set_x( camera_->position().x() + front.x() * walk );
+	camera_->position().set_y( camera_->position().y() + std::sin( phase * 8.f ) * 0.03f );	// 歩く揺れ
+	camera_->position().set_z( camera_->position().z() + front.z() * walk );
+
+	camera_->rotate_degree_target().set_x( std::sin( phase * 2.f ) * -5.f );
+	camera_->rotate_degree_target().set_y( get_player_object().get_direction_degree() + std::sin( phase ) * 35.f );
 }
 
 } // namespace blue_sky

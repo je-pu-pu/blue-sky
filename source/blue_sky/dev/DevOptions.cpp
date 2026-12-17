@@ -82,6 +82,17 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		}
 	}
 
+	if ( const auto walk = non_empty( get_environment( "BLUE_SKY_DEBUG_CAMERA_WALK" ) ) )
+	{
+		float_t distance = 0.f, seconds = 0.f;
+
+		if ( sscanf_s( walk->c_str(), "%f,%f", & distance, & seconds ) == 2 && seconds > 0.f )
+		{
+			o.camera_walk_distance = distance;
+			o.camera_walk_seconds = seconds;
+		}
+	}
+
 	// "シーン[:ステージ]" を , で並べる
 	if ( const auto sequence = non_empty( get_environment( "BLUE_SKY_DEBUG_SCENE_SEQUENCE" ) ) )
 	{

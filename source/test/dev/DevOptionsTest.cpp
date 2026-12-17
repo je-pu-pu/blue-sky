@@ -88,6 +88,17 @@ TEST( DevOptionsTest, NumbersAndBadValues )
 }
 
 /// シーンを順に替える : "シーン[:ステージ]" を , で並べる（空の項目は飛ばす）
+TEST( DevOptionsTest, CameraWalk )
+{
+	const DevOptions o = read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,8" } } );
+	EXPECT_FLOAT_EQ( o.camera_walk_distance, 4.5f );
+	EXPECT_FLOAT_EQ( o.camera_walk_seconds, 8.f );
+
+	// 秒が 0・値が 1 つだけなら動かさない
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,0" } } ).camera_walk_seconds, 0.f );
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5" } } ).camera_walk_seconds, 0.f );
+}
+
 TEST( DevOptionsTest, SceneSequence )
 {
 	const DevOptions o = read( { { "BLUE_SKY_DEBUG_SCENE_SEQUENCE", "stage_select,game_play:1-1,,title" } } );

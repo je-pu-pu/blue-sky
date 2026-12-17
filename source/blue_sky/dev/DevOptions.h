@@ -39,6 +39,9 @@ struct DevOptions
 	int							frame_time_first = 0;		///< BLUE_SKY_DEBUG_FRAME_TIME="最初,最後" : フレームの時間を測る範囲（0 なら測らない）
 	int							frame_time_last = 0;
 
+	float_t						camera_walk_distance = 0.f;	///< BLUE_SKY_DEBUG_CAMERA_WALK="距離,秒" : 本編のカメラだけを、前へ歩いて戻り、左右を見回す動きにする（1 周の秒数。秒が 0 なら動かさない）
+	float_t						camera_walk_seconds = 0.f;
+
 	std::vector< SceneRequest >	scene_sequence;				///< BLUE_SKY_DEBUG_SCENE_SEQUENCE="stage_select,game_play:1-1,title" : 順に置き換えるベースシーン
 
 	/// 環境変数を読んで値を作る（読めない・形の違う値は、設定しなかったのと同じにする）

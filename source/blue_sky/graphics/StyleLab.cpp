@@ -22,6 +22,8 @@ std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 	if ( name == "pencil_detail" ) { return Mode::PencilDetail; }
 	if ( name == "ink_detail" ) { return Mode::InkDetail; }
 	if ( name == "watercolor_detail" ) { return Mode::WatercolorDetail; }
+	if ( name == "paint" ) { return Mode::Paint; }
+	if ( name == "focus" ) { return Mode::Focus; }
 	if ( name == "none" ) { return Mode::None; }
 
 	return std::nullopt;
@@ -37,6 +39,8 @@ const char_t* StyleLab::get_mode_name( Mode mode )
 		case Mode::PencilDetail:		return "鉛筆（テクスチャの細部を残す）";
 		case Mode::InkDetail:			return "インク（テクスチャの細部を残す）";
 		case Mode::WatercolorDetail:	return "水彩（テクスチャの細部を残す）";
+		case Mode::Paint:				return "筆で塗る";
+		case Mode::Focus:				return "描き込みの濃淡";
 		default:				return "なし";
 	}
 }
@@ -51,6 +55,8 @@ StyleLab::Mode StyleLab::get_next_mode( Mode mode )
 		case Mode::Ink:					return Mode::InkDetail;
 		case Mode::InkDetail:			return Mode::Watercolor;
 		case Mode::Watercolor:			return Mode::WatercolorDetail;
+		case Mode::WatercolorDetail:	return Mode::Paint;
+		case Mode::Paint:				return Mode::Focus;
 		default:						return Mode::None;
 	}
 }
@@ -108,6 +114,14 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		{ "line_strength", 0.7f }, { "color_edge", 0.5f }, { "fill_strength", 0.8f }, { "region_radius", 36.f },
 		{ "bleed", 3.f }, { "edge_darken", 0.8f }, { "granulation", 0.5f }, { "detail", 0.75f }, { "saturation", 1.3f }, { "tone_bias", 0.f },
 	};
+	static const std::vector< Preset > paint = {
+		{ "line_width", 1.5f }, { "line_strength", 0.75f }, { "color_edge", 0.f }, { "region_radius", 30.f },
+		{ "stroke_size", 10.f }, { "detail", 0.f }, { "saturation", 1.2f }, { "tone_bias", 0.f },
+	};
+	static const std::vector< Preset > focus = {
+		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.9f }, { "region_radius", 36.f },
+		{ "stroke_size", 12.f }, { "detail", 0.5f }, { "saturation", 1.15f }, { "tone_bias", 0.f },
+	};
 	static const std::vector< Preset > none;
 
 	switch ( mode )
@@ -118,7 +132,24 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		case StyleLab::Mode::PencilDetail:		return pencil_detail;
 		case StyleLab::Mode::InkDetail:			return ink_detail;
 		case StyleLab::Mode::WatercolorDetail:	return watercolor_detail;
+		case StyleLab::Mode::Paint:				return paint;
+		case StyleLab::Mode::Focus:				return focus;
 		default:							return none;
+	}
+}
+
+/// style.hlsl の表現の番号（StyleMode）。細部を残す版は、同じ表現を値だけ替えて使う
+int get_shader_mode( StyleLab::Mode mode )
+{
+	switch ( mode )
+	{
+		case StyleLab::Mode::Ink:
+		case StyleLab::Mode::InkDetail:			return 1;
+		case StyleLab::Mode::Watercolor:
+		case StyleLab::Mode::WatercolorDetail:	return 2;
+		case StyleLab::Mode::Paint:				return 3;
+		case StyleLab::Mode::Focus:				return 4;
+		default:								return 0;
 	}
 }
 
@@ -130,8 +161,7 @@ void StyleLab::set_mode( Mode mode )
 
 	if ( auto* shader = get_style_shader() )
 	{
-		// シェーダーの表現は 3 つ（細部を残す版は、同じ表現を値だけ替えて使う）
-		shader->set_float( "mode", static_cast< float_t >( mode_ == Mode::None ? 0 : static_cast< int >( mode_ ) % 3 ) );
+		shader->set_float( "mode", static_cast< float_t >( get_shader_mode( mode_ ) ) );
 
 		for ( const auto& preset : get_presets( mode_ ) )
 		{
@@ -216,6 +246,8 @@ void StyleLab::render_gui()
 	ImGui::RadioButton( "鉛筆##detail", & mode, 3 ); ImGui::SameLine();
 	ImGui::RadioButton( "インク##detail", & mode, 4 ); ImGui::SameLine();
 	ImGui::RadioButton( "水彩##detail", & mode, 5 );
+	ImGui::RadioButton( "筆で塗る", & mode, 6 ); ImGui::SameLine();
+	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 );
 
 	if ( mode != static_cast< int >( mode_ ) )
 	{

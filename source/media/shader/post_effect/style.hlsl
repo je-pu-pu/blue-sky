@@ -12,7 +12,7 @@
 
 cbuffer StyleConstantBuffer : register( b0 )
 {
-	float StyleMode;			// 0 : 鉛筆・ペンの線画に薄い塗り、1 : インクの線と平らな塗り、2 : 水彩
+	float StyleMode;			// 0 : 鉛筆・ペンの線画に薄い塗り、1 : インクの線と平らな塗り、2 : 水彩、3 : 筆で塗る、4 : 描き込みの濃淡
 	float StyleBoilFps;			// 1 秒に描き直す回数（0 なら揺らさない）
 	float StyleBoilAmount;		// 揺れの大きさ
 	float StyleLineWidth;		// 線の太さ（画素）
@@ -33,6 +33,7 @@ cbuffer StyleConstantBuffer : register( b0 )
 	float StyleToneBias;		// 陰の寄せ方（+ で暗く、- で明るく）
 	float StylePaperGrain;		// 紙の目の濃さ
 	float StylePaperWhite;		// 塗りの隙間に紙の白をどれだけ見せるか（鉛筆。0 なら見せず、筆の跡は同じ色の明暗だけで付ける）
+	float StyleStrokeSize;		// 筆の幅（画素。筆で塗る・描き込みの濃淡）
 };
 
 Texture2D style_normal_depth : register( t1 );
@@ -383,6 +384,247 @@ float3 style_watercolor( float2 px, float2 seed )
 	return saturate( c );
 }
 
+// ---------------------------------------------------------------- 面にくっついた筆
+
+/**
+ * 画素が乗っている面（ワールド空間）。筆の置き場所を面の上の座標で決めるために使う
+ *
+ * 画面の座標で筆や斜線を置くと、カメラが動いたときに絵の上を滑って見える（ガラス越しに見える）。面の上の座標なら物と一緒に動く
+ */
+struct StyleSurface
+{
+	float3 ViewPosition;	// ビュー空間の位置
+	float2 Uv;				// 面の上の座標（ワールドの長さ）
+	float3 U;				// 座標の軸（ワールド空間）
+	float3 V;
+	float4 NormalDepth;
+	float PixelSize;		// 1 画素の、ワールドでの長さ
+	float Seed;				// 面の向きごとの番号（筆の向きを面ごとに変える）
+};
+
+StyleSurface style_surface_at( float2 px )
+{
+	StyleSurface s;
+	s.NormalDepth = style_normal_depth_at( px );
+
+	const bool is_sky = s.NormalDepth.a >= STYLE_FAR;
+	const float depth = is_sky ? 50.f : s.NormalDepth.a;
+	const float2 size = float2( style_size() );
+	const float2 ndc = float2( px.x / size.x * 2.f - 1.f, 1.f - px.y / size.y * 2.f );
+
+	s.ViewPosition = float3( ndc.x * depth / Projection._11, ndc.y * depth / Projection._22, depth );
+	s.PixelSize = depth * 2.f / ( Projection._22 * size.y );
+
+	// 空はカメラと一緒に動く箱に描かれているとみなす（回転だけ）
+	const float3 world = mul( (float3x3)View, s.ViewPosition - ( is_sky ? float3( 0.f, 0.f, 0.f ) : View[ 3 ].xyz ) );
+
+	float3 n = mul( (float3x3)View, s.NormalDepth.rgb );
+
+	if ( is_sky )
+	{
+		const float3 a = abs( world );
+		n = a.x > a.y && a.x > a.z ? float3( sign( world.x ), 0.f, 0.f ) : ( a.y > a.z ? float3( 0.f, sign( world.y ), 0.f ) : float3( 0.f, 0.f, sign( world.z ) ) );
+	}
+
+	// 16 ビットの法線の誤差で座標が揺れないように、向きを粗く丸める
+	n = normalize( round( n * 24.f ) / 24.f + float3( 0.f, 0.00001f, 0.f ) );
+
+	s.U = abs( n.y ) > 0.9f ? float3( 1.f, 0.f, 0.f ) : normalize( cross( float3( 0.f, 1.f, 0.f ), n ) );
+	s.V = cross( n, s.U );
+	s.Uv = float2( dot( world, s.U ), dot( world, s.V ) );
+	s.Seed = style_hash12( round( n.xz * 24.f ) + round( n.y * 24.f ) * 3.1f + 50.f );
+
+	return s;
+}
+
+/// 面の上で offset だけ離れた所の画面の座標
+float2 style_surface_to_screen( StyleSurface s, float2 offset )
+{
+	const float3 v = s.ViewPosition + mul( s.U * offset.x + s.V * offset.y, (float3x3)View );
+	const float2 size = float2( style_size() );
+	const float z = max( v.z, 0.01f );
+
+	return float2( ( v.x * Projection._11 / z * 0.5f + 0.5f ) * size.x, ( 0.5f - v.y * Projection._22 / z * 0.5f ) * size.y );
+}
+
+/// 同じ面の、画面の中の点か
+bool style_is_same_surface( StyleSurface s, float2 px )
+{
+	const float2 size = float2( style_size() );
+
+	if ( px.x < 0.f || px.y < 0.f || px.x >= size.x || px.y >= size.y )
+	{
+		return false;
+	}
+
+	return dot( style_normal_depth_at( px ).rgb, s.NormalDepth.rgb ) > 0.95f && ( style_normal_depth_at( px ).a >= STYLE_FAR ) == ( s.NormalDepth.a >= STYLE_FAR );
+}
+
+/// 筆 1 本の色 : 筆の中心の、元の絵の色（中心が面の外・画面の外なら、今の画素へ寄せる）
+float3 style_stroke_color( StyleSurface s, float2 px, float2 offset, float radius )
+{
+	float2 p = style_surface_to_screen( s, offset );
+
+	if ( ! style_is_same_surface( s, p ) ) { p = lerp( p, px, 0.5f ); }
+	if ( ! style_is_same_surface( s, p ) ) { p = px; }
+
+	return ( style_color_at( p ) * 2.f
+		+ style_color_at( p + float2( radius, 0.f ) ) + style_color_at( p - float2( radius, 0.f ) )
+		+ style_color_at( p + float2( 0.f, radius ) ) + style_color_at( p - float2( 0.f, radius ) ) ) / 6.f;
+}
+
+/**
+ * 面にくっついた筆を 1 層重ねる
+ *
+ * 面の上をます目に分け、ますごとに筆を 1 本置く（位置・向き・長さ・曲がり・色を 1 本ずつ変える）。画素を覆う筆のうち、一番上の 1 本の色を塗る
+ * @param width 筆の幅（ワールドの長さ） @param presence 筆を置く割合（0〜1）
+ */
+float3 style_stroke_layer( float3 under, StyleSurface s, float2 px, float2 seed, float width, float presence, float color_jitter )
+{
+	const float angle = 0.35f + ( s.Seed - 0.5f ) * 1.6f;
+	const float2 d = float2( cos( angle ), sin( angle ) );
+	const float2 uv = float2( dot( s.Uv, d ), dot( s.Uv, float2( -d.y, d.x ) ) );
+	const float2 cell_size = float2( width * 5.f, width * 0.8f );
+	const float2 base = floor( uv / cell_size );
+	const float layer_seed = log2( width ) * 7.3f + s.Seed * 61.f;
+
+	float best = -1.f;
+	float best_alpha = 0.f;
+	float2 best_offset = float2( 0.f, 0.f );
+	float2 best_id = float2( 0.f, 0.f );
+
+	[loop]
+	for ( int y = -2; y <= 2; ++y )
+	{
+		[loop]
+		for ( int x = -1; x <= 1; ++x )
+		{
+			const float2 id = base + float2( x, y );
+			const float2 key = id + layer_seed;
+			const float h1 = style_hash12( key );
+			const float h2 = style_hash12( key + 41.3f );
+			const float h3 = style_hash12( key + 87.9f );
+			const float order = style_hash12( key + 13.7f );
+
+			if ( h3 > presence || order <= best )
+			{
+				continue;
+			}
+
+			// コマごとの描き直し : 同じ筆が、少しだけずれた所に置き直される
+			const float2 redraw = ( float2( style_hash12( key + seed ), style_hash12( key + seed + 5.1f ) ) - 0.5f ) * StyleBoilAmount;
+			const float2 center = ( id + 0.5f + float2( h1 - 0.5f, ( h2 - 0.5f ) * 0.8f ) + redraw * float2( 0.06f, 0.25f ) ) * cell_size;
+			const float tilt = ( h2 - 0.5f ) * 0.35f + redraw.x * 0.05f;
+
+			const float2 r = uv - center;
+			float2 q = float2( r.x * cos( tilt ) + r.y * sin( tilt ), r.y * cos( tilt ) - r.x * sin( tilt ) );
+			q /= float2( cell_size.x * ( 0.55f + 0.35f * h1 ), width );			// -1〜1 が筆の長さ
+			q.y += ( h1 - 0.5f ) * 0.9f * ( q.x * q.x - 0.3f );					// 手の曲がり
+
+			// 筆圧 : 入りが太く、抜きが細い。毛の筋で縁と抜きがかすれる
+			const float pressure = lerp( 1.f, 0.45f, saturate( q.x * 0.5f + 0.5f ) );
+			const float bristle = style_value_noise( float2( q.x * 2.5f, q.y * 9.f ) + key * 3.7f );
+			const float body = 1.f - smoothstep( 0.5f, 0.85f, abs( q.y ) / pressure + ( bristle - 0.5f ) * 0.5f );
+			const float tips = 1.f - smoothstep( 0.6f, 1.f, abs( q.x ) + ( bristle - 0.5f ) * 0.6f );
+			const float alpha = body * tips;
+
+			if ( alpha > 0.25f )
+			{
+				best = order;
+				best_alpha = saturate( alpha * 1.4f ) * ( 0.82f + 0.18f * bristle );
+				best_id = key;
+
+				const float2 o = center - uv;
+				best_offset = float2( o.x * d.x - o.y * d.y, o.x * d.y + o.y * d.x );
+			}
+		}
+	}
+
+	if ( best < 0.f )
+	{
+		return under;
+	}
+
+	float3 c = style_stroke_color( s, px, best_offset, 2.f );
+
+	// 1 本ごとに、絵の具の混ぜ方が少し違う
+	const float3 jitter = float3( style_hash12( best_id + 3.3f ), style_hash12( best_id + 6.6f ), style_hash12( best_id + 9.9f ) ) - 0.5f;
+	c *= 1.f + ( jitter.x + jitter * 0.5f ) * color_jitter;
+
+	return lerp( under, saturate( c ), best_alpha );
+}
+
+/// 下描きの線 : 同じ輪郭を、ずらして 2 回引く（手で引き直した線）
+float style_sketch_line( float2 px, float2 seed )
+{
+	const float a = style_geometry_edge( px + style_wobble( px, seed, 90.f, 2.2f * StyleBoilAmount ), StyleLineWidth );
+	const float b = style_geometry_edge( px + style_wobble( px, seed + 19.f, 140.f, 4.5f * StyleBoilAmount ), StyleLineWidth * 0.7f );
+
+	return max( a * ( 0.6f + 0.4f * style_value_noise( px * 0.5f + seed * 5.f ) ), b * 0.6f * smoothstep( 0.3f, 0.6f, style_value_noise( px / 70.f + seed ) ) );
+}
+
+/**
+ * 筆で塗る : 元の絵を見せず、面の上に置いた筆だけで絵を作る（blue-sky-canvas-3d の drawPolygonHumanTouch の考え方）
+ *
+ * 筆の太さは 2 倍ごとの段で持ち、遠ざかるにつれて細い段の筆を減らす（段の替わり目が見えないように）
+ */
+float3 style_paint( float2 px, float2 seed )
+{
+	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * StyleBoilAmount );	// 形ごとゆらす
+	const StyleSurface s = style_surface_at( q );
+
+	const float lod = log2( max( StyleStrokeSize, 2.f ) * s.PixelSize );
+	const float level = floor( lod );
+	const float fine = exp2( level );
+
+	float3 c = style_region_color( q, StyleRegionRadius, 0.f ) * 0.8f;	// 下塗り（筆の隙間から見える）
+	c = style_stroke_layer( c, s, q, seed, fine * 4.f, 1.f, 0.16f );
+	c = style_stroke_layer( c, s, q, seed, fine * 2.f, 0.95f, 0.2f );
+	c = style_stroke_layer( c, s, q, seed, fine, 0.9f * ( 1.f - ( lod - level ) ), 0.2f );
+	c = style_saturate_color( c, StyleSaturation );
+
+	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
+	c *= 1.f + style_paper_grain( px ) * 0.08f * StylePaperGrain;
+
+	return saturate( lerp( c, c * 0.25f, style_sketch_line( px, seed ) * StyleLineStrength ) );
+}
+
+/**
+ * 描き込みの濃淡 : 面は大きな筆で塗るだけにし、模様（目地など）は、ところどころのかたまりと物の際だけに鉛筆で描き込む
+ *
+ * 全部の模様が同じ濃さで端まで並んでいると「貼った」ように見えるので、描く所と描かない所を作る
+ */
+float3 style_focus( float2 px, float2 seed )
+{
+	const float2 q = px + style_wobble( px, seed, 90.f, 2.f * StyleBoilAmount );
+	const StyleSurface s = style_surface_at( q );
+
+	const float lod = log2( max( StyleStrokeSize, 2.f ) * 2.f * s.PixelSize );
+	const float level = floor( lod );
+	const float fine = exp2( level );
+
+	const float3 region = style_region_color( q, StyleRegionRadius, 0.f );
+	float3 c = style_stroke_layer( region, s, q, seed, fine * 2.f, 1.f, 0.1f );
+	c = style_stroke_layer( c, s, q, seed, fine, 1.f - ( lod - level ), 0.1f );	// 段の替わり目が見えないように、遠ざかるにつれて減らす
+	c = lerp( c, region, 0.45f );
+
+	// 描き込む所 : 面にくっついた大きなむら
+	const float patch_noise = style_fbm( s.Uv / 2.6f + s.Seed * 40.f );
+	const float focus = smoothstep( 0.47f, 0.62f, patch_noise + StyleDetail * 0.2f - 0.1f );
+
+	// 描き込む所では元の絵の色も少し戻し、模様を鉛筆の線で描き起こす
+	c = lerp( c, style_color_at( q ), focus * 0.45f );
+	c = style_saturate_color( c, StyleSaturation );
+	c *= lerp( 0.72f, 1.06f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
+	c *= 1.f + style_paper_grain( px ) * 0.1f * StylePaperGrain;
+
+	const float grain = 0.5f + 0.5f * style_value_noise( px * 0.8f + seed * 5.f );
+	const float pattern = style_color_edge( q ) * StyleColorEdge * lerp( 0.06f, 1.f, focus );
+	const float line_value = saturate( max( style_sketch_line( px, seed ), pattern * grain ) );
+
+	return saturate( lerp( c, c * 0.25f, line_value * StyleLineStrength ) );
+}
+
 float4 ps_post_effect_style( COMMON_POS_UV input ) : SV_Target
 {
 	const float2 px = input.Position.xy;
@@ -398,9 +640,17 @@ float4 ps_post_effect_style( COMMON_POS_UV input ) : SV_Target
 	{
 		c = style_ink( px, seed );
 	}
-	else
+	else if ( StyleMode < 2.5f )
 	{
 		c = style_watercolor( px, seed );
+	}
+	else if ( StyleMode < 3.5f )
+	{
+		c = style_paint( px, seed );
+	}
+	else
+	{
+		c = style_focus( px, seed );
 	}
 
 	return float4( c, 1.f );

@@ -23,6 +23,7 @@
 
 #include <core/ecs/EntityManager.h>
 #include <core/graphics/Direct3D11/Direct3D11.h>
+#include <core/graphics/Direct3D11/GpuTimer.h>
 #include <core/graphics/Direct3D11/BulletDebugDraw.h>
 #include <core/graphics/Direct3D11/Effect.h>
 #include <core/graphics/Shader.h>
@@ -103,7 +104,8 @@ GameMain::GameMain( App& app )
 		get_app()->get_width(),
 		get_app()->get_height(),
 		get_config()->get( "graphics.multisample.count", 4 ), 
-		get_config()->get( "graphics.multisample.quality", 2 )
+		get_config()->get( "graphics.multisample.quality", 2 ),
+		dev_options_.is_low_power_gpu
 	) );
 
 	direct_3d_->get_effect()->load( "media/shader/main.fx" );
@@ -756,6 +758,18 @@ void GameMain::create_dev_tools()
 
 	hooks.request_scene = [this] ( const SceneRequest& r ) { request_scene( r ); };
 	hooks.current_scene_name = [this] { return get_current_scene() ? get_current_scene()->get_name() : string_t(); };
+
+	hooks.begin_gpu_time = [this]
+	{
+		if ( ! gpu_timer_ )
+		{
+			gpu_timer_ = std::make_unique< core::graphics::direct_3d_11::GpuTimer >( direct_3d_.get() );
+		}
+
+		gpu_timer_->begin();
+	};
+	hooks.end_gpu_time = [this] { gpu_timer_->end(); };
+	hooks.take_gpu_times = [this] { return gpu_timer_ ? gpu_timer_->take() : std::vector< double >(); };
 
 	dev_tools_ = std::make_unique< dev::DevTools >( dev_options_, std::move( hooks ) );
 }

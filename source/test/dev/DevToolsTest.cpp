@@ -23,6 +23,7 @@ protected:
 	std::vector< std::wstring > atlases;		///< 保存した文字のアトラスのパス
 	std::vector< std::pair< int, int > > display_changes;
 	std::vector< SceneRequest > requests;
+	int gpu_begin_count = 0, gpu_end_count = 0, gpu_take_count = 0;
 
 	std::unique_ptr< DevTools > make()
 	{
@@ -32,6 +33,9 @@ protected:
 		h.change_display = [this] ( int w, int h ) { display_changes.emplace_back( w, h ); };
 		h.request_scene = [this] ( const SceneRequest& r ) { requests.push_back( r ); };
 		h.current_scene_name = [] { return std::string( "title" ); };
+		h.begin_gpu_time = [this] { ++gpu_begin_count; };
+		h.end_gpu_time = [this] { ++gpu_end_count; };
+		h.take_gpu_times = [this] { ++gpu_take_count; return std::vector< double > { 1.0 }; };
 
 		auto tools = std::make_unique< DevTools >( options, std::move( h ) );
 		tools->setup();
@@ -163,6 +167,11 @@ TEST_F( DevToolsTest, FrameTimeMeasurementIsEnabledByOptions )
 	}
 
 	EXPECT_EQ( tools->get_frame_count(), 6 );
+
+	// GPU の時間は 2・3・4 フレーム目だけ測り、最後に 1 回だけ受け取る
+	EXPECT_EQ( gpu_begin_count, 3 );
+	EXPECT_EQ( gpu_end_count, 3 );
+	EXPECT_EQ( gpu_take_count, 1 );
 }
 
 /// ゲーム中のスクショ（F11）は、頼んだときだけ 1 枚保存し、あるファイルは上書きせず次の番号にする

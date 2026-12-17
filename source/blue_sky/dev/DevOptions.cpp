@@ -71,6 +71,8 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		}
 	}
 
+	o.is_low_power_gpu = get_environment( "BLUE_SKY_DEBUG_GPU" ).value_or( "" ) == "low";
+
 	if ( const auto range = non_empty( get_environment( "BLUE_SKY_DEBUG_FRAME_TIME" ) ) )
 	{
 		int first = 0, last = 0;

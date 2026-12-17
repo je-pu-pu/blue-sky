@@ -418,6 +418,7 @@
     <ClInclude Include="core\graphics\Direct3D11\Texture.h" />
     <ClInclude Include="core\graphics\Direct3D11\TextureReadback.h" />
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
+    <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\Direct3D11\WICTextureLoader.h" />
     <ClInclude Include="core\graphics\DynamicPointList.h" />
     <ClInclude Include="core\graphics\EffectPass.h" />

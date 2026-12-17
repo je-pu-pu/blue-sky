@@ -36,6 +36,8 @@ struct DevOptions
 
 	unsigned long				fixed_step_msec = 0;		///< BLUE_SKY_DEBUG_FIXED_STEP_MSEC : 1 フレームの経過時間をいつもこの値にする（0 なら本当の時間）
 
+	bool						is_low_power_gpu = false;	///< BLUE_SKY_DEBUG_GPU="low" : 省電力の GPU（CPU 内蔵など）で描く（弱い GPU での速さを確かめるため）
+
 	int							frame_time_first = 0;		///< BLUE_SKY_DEBUG_FRAME_TIME="最初,最後" : フレームの時間を測る範囲（0 なら測らない）
 	int							frame_time_last = 0;
 

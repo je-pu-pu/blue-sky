@@ -60,6 +60,7 @@ namespace core
 	namespace graphics::direct_3d_11
 	{
 		class Direct3D11;
+		class GpuTimer;
 		class BulletDebugDraw;
 	}
 
@@ -124,6 +125,7 @@ private:
 	TimeManager								time_manager_;			///< 時間管理
 
 	std::unique_ptr< Direct3D >				direct_3d_;				///< Direct3D
+	std::unique_ptr< core::graphics::direct_3d_11::GpuTimer >	gpu_timer_;	///< GPU の時間を測る（開発用。DevTools が Hooks で使う）
 
 	std::unique_ptr< DirectInput >			direct_input_;			///< DirectInput
 	ScopedCoutToLog							cout_to_log_;			///< std::cout をログ（log/blue-sky.log）にも流す（ログの出口をそろえる）

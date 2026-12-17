@@ -34,6 +34,9 @@ public:
 		std::function< void( int width, int height ) >			change_display;			///< 解像度を変えて適用する
 		std::function< void( const SceneRequest& ) >			request_scene;			///< シーンの切り替えを要求する
 		std::function< string_t() >								current_scene_name;		///< 今のベースシーンの名前（無ければ空）
+		std::function< void() >									begin_gpu_time;			///< GPU の時間を測り始める
+		std::function< void() >									end_gpu_time;			///< GPU の時間を測り終える
+		std::function< std::vector< double >() >				take_gpu_times;			///< 測った GPU の時間（ms）をまとめて受け取る（GPU が終えるまで待つ）
 	};
 
 	/// 解像度の変更の試しをするフレーム
@@ -52,6 +55,7 @@ private:
 
 	int								frame_time_first_ = 0;
 	int								frame_time_last_ = 0;
+	bool							is_measuring_gpu_ = false;			///< このフレームの GPU の時間を測っているか
 	long long						frame_time_start_ = 0;				///< このフレームの update の始まり（QueryPerformanceCounter）
 	long long						frame_time_previous_start_ = 0;		///< 前のフレームの update の始まり
 	std::vector< double >			frame_time_work_ms_;				///< update の始まりから present の前まで（ms）

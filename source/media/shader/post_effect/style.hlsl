@@ -408,11 +408,20 @@ StyleSurface style_surface_at( float2 px )
 	s.NormalDepth = style_normal_depth_at( px );
 
 	const bool is_sky = s.NormalDepth.a >= STYLE_FAR;
-	const float depth = is_sky ? 50.f : s.NormalDepth.a;
+	float depth = is_sky ? 50.f : s.NormalDepth.a;
 	const float2 size = float2( style_size() );
 	const float2 ndc = float2( px.x / size.x * 2.f - 1.f, 1.f - px.y / size.y * 2.f );
 
-	s.ViewPosition = float3( ndc.x * depth / Projection._11, ndc.y * depth / Projection._22, depth );
+	const float3 ray = float3( ndc.x / Projection._11, ndc.y / Projection._22, 1.f );
+
+	if ( is_sky )
+	{
+		// 空の箱の面の上に置く（奥行きを同じにすると、面を斜めに見る所で筆の中心が画素ごとにずれ、色が崩れる）
+		const float3 a = abs( mul( (float3x3)View, ray ) );
+		depth = 50.f / max( a.x, max( a.y, a.z ) );
+	}
+
+	s.ViewPosition = ray * depth;
 	s.PixelSize = depth * 2.f / ( Projection._22 * size.y );
 
 	// 空はカメラと一緒に動く箱に描かれているとみなす（回転だけ）

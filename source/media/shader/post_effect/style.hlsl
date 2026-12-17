@@ -32,6 +32,7 @@ cbuffer StyleConstantBuffer : register( b0 )
 	float StyleSaturation;		// 彩度
 	float StyleToneBias;		// 陰の寄せ方（+ で暗く、- で明るく）
 	float StylePaperGrain;		// 紙の目の濃さ
+	float StylePaperWhite;		// 塗りの隙間に紙の白をどれだけ見せるか（鉛筆。0 なら見せず、筆の跡は同じ色の明暗だけで付ける）
 };
 
 Texture2D style_normal_depth : register( t1 );
@@ -277,7 +278,14 @@ float3 style_pencil( float2 px, float2 seed )
 
 	// 塗り : 紙の上に、面の色を色鉛筆で薄く置く（筆の跡で、濃さにむらを付ける）
 	const float strokes = style_brush_strokes( px, nd, seed, 26.f, 3.f );
-	float3 c = lerp( paper, style_saturate_color( color, StyleSaturation ), saturate( StyleFillStrength * ( 1.f + strokes * 0.35f ) ) );
+	// 筆の跡は、紙の白との差ではなく、同じ色の明暗で付ける（紙の白を混ぜると絵の全体が白っぽくなるため。
+	// strokes は 0 を中心に振れるので、平均の明るさは変わらない）。塗りが薄いほど（StyleFillStrength が小さいほど）むらが大きい
+	const float3 fill = style_saturate_color( color, StyleSaturation );
+	const float grain = 1.f + style_paper_grain( px ) * 0.12f * StylePaperGrain;
+	const float coverage = saturate( StyleFillStrength * ( 1.f + strokes * 0.35f ) );
+	const float unevenness = ( 1.f - StyleFillStrength ) * 1.6f * ( 1.f - 0.8f * style_luma( fill ) );	// 明るい面ほど穏やかに（強いと石のようにごつごつする）
+	float3 c = fill * 1.08f * ( 1.f + strokes * unevenness );	// 1.08 : 斜線と線で暗くなる分を補う
+	c = saturate( lerp( c, paper, ( 1.f - coverage ) * StylePaperWhite ) * grain );
 
 	// 斜線 : 面の色の暗さと、面の向きの陰で濃さを決める（細かい模様では決めない）
 	// （細部を残すとき（detail が大きいとき）は、元の画素の明るさも使う : 目地などの暗い所に斜線が入る）
@@ -288,7 +296,8 @@ float3 style_pencil( float2 px, float2 seed )
 	hatch = max( hatch, style_hatch( px, seed + 11.f, 2.356f, spacing * 1.1f ) * smoothstep( 0.42f, 0.52f, darkness ) );
 	hatch = max( hatch, style_hatch( px, seed + 23.f, 0.26f, spacing * 0.9f ) * smoothstep( 0.68f, 0.78f, darkness ) );
 
-	const float3 graphite = float3( 0.17f, 0.17f, 0.2f );
+	// 鉛筆の色 : その場所の色を暗くした色（固定の灰色だと、暗い所では逆に明るく浮くため）
+	const float3 graphite = min( fill * 0.35f, float3( 0.17f, 0.17f, 0.2f ) );
 	c = lerp( c, graphite, hatch * StyleHatchStrength * 0.6f );
 
 	// 線 : 輪郭・折れ目と、元の模様の線（ゆらして、粒を付ける）

@@ -84,7 +84,7 @@ struct Preset
 const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 {
 	static const std::vector< Preset > pencil = {
-		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.2f }, { "fill_strength", 0.6f },
+		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.2f }, { "fill_strength", 0.7f }, { "paper_white", 0.f },
 		{ "hatch_strength", 1.f }, { "region_radius", 30.f }, { "detail", 0.1f }, { "saturation", 1.f }, { "tone_bias", 0.12f },
 	};
 	static const std::vector< Preset > ink = {
@@ -97,7 +97,7 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 	};
 	// テクスチャの細部を残す版 : 塗りに元の絵をそのまま使い（detail 1）、模様を線として描き起こす（color_edge を強く）
 	static const std::vector< Preset > pencil_detail = {
-		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.75f }, { "fill_strength", 0.55f },
+		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.75f }, { "fill_strength", 0.7f }, { "paper_white", 0.f },
 		{ "hatch_strength", 0.9f }, { "region_radius", 30.f }, { "detail", 1.f }, { "saturation", 0.9f }, { "tone_bias", 0.05f },
 	};
 	static const std::vector< Preset > ink_detail = {

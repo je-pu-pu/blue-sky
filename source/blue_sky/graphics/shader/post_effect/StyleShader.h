@@ -9,7 +9,7 @@ namespace blue_sky::graphics::shader::post_effect
  * 手描き風の表現の実験（鉛筆・インク・水彩）のポストエフェクト用シェーダー（post_effect/style.hlsl）
  *
  * t0 に色、t1 に法線と深度（set_texture_at( 1, … )）を入れて使う。
- * 並びは style.hlsl の StyleConstantBuffer と同じにする（float 20 個 = 80 バイト）。
+ * 並びは style.hlsl の StyleConstantBuffer と同じにする（float 21 個）。
  * 既定の値は鉛筆のもの。表現ごとの値は StyleLab::set_mode が入れる
  */
 class StyleShader : public Shader< StyleShader, 0 >
@@ -36,6 +36,7 @@ public:
 		{ ParameterType::FLOAT, "saturation",       0.8f,  0.f,   2.f  },	// 彩度
 		{ ParameterType::FLOAT, "tone_bias",        0.f,   -0.5f, 0.5f },	// 陰の寄せ方（+ で暗く、- で明るく）
 		{ ParameterType::FLOAT, "paper_grain",      1.f,   0.f,   3.f  },	// 紙の目の濃さ
+		{ ParameterType::FLOAT, "paper_white",      0.f,   0.f,   1.f  },	// 塗りの隙間に紙の白をどれだけ見せるか（鉛筆）
 	};
 
 public:

@@ -29,7 +29,7 @@ cbuffer StrokeConstantBuffer : register( b7 )
 	float StrokeGrass;			// 上を向いた緑の面の筆のうち、草として立てる割合
 	float StrokeOvershoot;		// 輪郭の線のうち、終点を通り過ぎて走りすぎる割合
 	float StrokeOvershootSize;	// 走りすぎて描く弧の大きさ（画素）
-	float StrokePadding;
+	float StrokeFillOvershoot;	// 面を塗る筆の走りすぎ（走りすぎる筆のうち、描く割合）
 };
 
 struct VS_STROKE_INPUT
@@ -44,7 +44,7 @@ struct GS_STROKE_INPUT
 {
 	float3 Center : POSITION0;		// ビュー空間（今の視点）
 	float3 Along  : POSITION1;		// 筆を動かす向き × 長さの半分
-	float4 Side   : POSITION2;		// 横 × 幅の半分。w : 近くて太すぎる筆を、縦横いくつに分けるか（0 なら分けない、-1 なら草）
+	float4 Side   : POSITION2;		// 横 × 幅の半分。w : 近くて太すぎる筆を、縦横いくつに分けるか（0 なら分けない、-1 なら草、-2 なら走りすぎる筆）
 	float4 Color  : COLOR0;			// a : 輪郭の線なら 1
 	float4 Params : TEXCOORD0;		// 種・出す度合い（0 なら描かない）・手の番号・重なりの順
 };
@@ -108,7 +108,8 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	GS_STROKE_INPUT output = ( GS_STROKE_INPUT ) 0;
 
 	const float seed = input.Params.z;
-	const bool is_line = input.Params.w > 5.f;
+	const bool is_run = input.Params.w > 15.f;			// 面を塗る筆のうち、走りすぎるもの
+	const bool is_line = input.Params.w > 5.f && ! is_run;
 	const int kind = int( input.Params.w + 0.5f );
 	const float2 size = StrokeScreen;
 
@@ -118,6 +119,11 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	const float scale = length( direction );
 	float3 along = direction * input.Params.x;
 	float3 side = normalize( cross( normal, direction ) ) * ( input.Params.y * scale );
+
+	if ( is_run && frac( seed * 61.7f ) >= StrokeFillOvershoot )
+	{
+		return output;
+	}
 
 	if ( center.z < 0.15f || ( ! is_line && dot( normal, center ) > 0.f ) )
 	{
@@ -149,7 +155,7 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 		const float width = exp2( input.Normal.w * 127.f / 12.f ) * scale;
 		const float t = log2( width * pixels_per_length / StrokeWidth ) + ( seed - 0.5f ) * 0.5f;
 		const bool is_finest = ( kind & 1 ) != 0;
-		is_finest_split = is_finest;
+		is_finest_split = is_finest && ! is_run;
 		const bool is_coarsest = ( kind & 2 ) != 0;
 
 		presence = ( is_coarsest ? 1.f : smoothstep( -0.5f, 0.2f, t ) ) * ( is_finest ? 1.f : 1.f - smoothstep( 1.8f, 2.4f, t ) );
@@ -160,6 +166,28 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 	if ( presence < 0.08f )
 	{
 		return output;
+	}
+
+	// 輪郭の線は、すぐ脇に自分の面が見えている所だけに引く。
+	// 裏を向いた面は塗らないので、これが無いと輪郭だけが浮いて見える（カメラが頭の中にある、自分の体など）
+	if ( is_line )
+	{
+		const float2 line_vector = stroke_to_pixel( center + along * 0.1f ) - px;
+		const float2 across = float2( -line_vector.y, line_vector.x ) / max( length( line_vector ), 0.0001f );
+		bool has_own_face = false;
+
+		[unroll]
+		for ( int k = 0; k < 4; ++k )
+		{
+			const float depth = style_normal_depth_at( px + across * ( ( k & 1 ) * 2.f - 1.f ) * ( k < 2 ? 2.f : 5.f ) ).a;
+
+			has_own_face = has_own_face || abs( depth - center.z ) < center.z * 0.1f + 0.05f;
+		}
+
+		if ( ! has_own_face )
+		{
+			return output;
+		}
 	}
 
 	// 見えている所の色を、筆の前後と真ん中の 3 か所から拾う。どこも隠れていれば描かない。
@@ -240,6 +268,11 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 
 	if ( ! is_line && world_normal.y > 0.7f && greenness > 0.12f + frac( seed * 53.1f ) * 0.15f && frac( seed * 29.7f ) < StrokeGrass )
 	{
+		if ( is_run )
+		{
+			return output;		// 草の上では走らせない
+		}
+
 		const float2 lean = stroke_random2( float2( seed, input.Position.z ) ) - 0.5f;
 		const float3 up = mul( normalize( float3( lean.x * 0.9f, 1.f, lean.y * 0.9f ) ), (float3x3)View );
 		const float half_length = min( length( along ) * 0.8f, 0.22f );
@@ -254,7 +287,7 @@ GS_STROKE_INPUT vs_stroke( VS_STROKE_INPUT input )
 
 	output.Center = center;
 	output.Along = along;
-	output.Side = float4( side, is_grass ? -1.f : ( is_finest_split ? split : 0.f ) );
+	output.Side = float4( side, is_run ? -2.f : ( is_grass ? -1.f : ( is_finest_split ? split : 0.f ) ) );
 	output.Color = float4( saturate( c ), is_line ? 1.f : 0.f );
 	output.Params = float4( seed, presence, floor( frac( seed * 37.7f ) * 3.999f ), order );
 
@@ -403,7 +436,7 @@ static const int STROKE_RUN_BODY_COUNT = 5;		// 走りすぎる線 : 終点ま�
 static const int STROKE_RUN_ARC_COUNT = 15;		// 走りすぎた弧の節の数
 
 /**
- * 輪郭の線。一部の線は、終点を通り過ぎて弧を描き、戻ろうとする（2012 年の blue-sky-canvas-3d の筆。human_touch と同じ考え方）
+ * 輪郭の線と、面を塗る筆のうち走りすぎるもの。輪郭の線は一部だけが、終点を通り過ぎて弧を描き、戻ろうとする（2012 年の blue-sky-canvas-3d の筆。human_touch と同じ考え方）
  *
  * 当時は、向きを少しずつ直しながら終点へ歩き、終点をうまく通れないと走り続けた。歩くほど太くなるのも当時のまま。
  * ここでは 1 歩ずつ歩かず、向きをずらして出た線と、だんだん小さくなる弧で、その跡を作る
@@ -424,8 +457,15 @@ void gs_stroke_line( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS_
 	const float2 b = stroke_to_pixel( to );
 	const float l = length( b - a );
 
+	const bool is_run = s.Side.w < -1.5f;
+
+	if ( is_run && ( presence < 0.01f || l < StrokeOvershootSize * 0.8f ) )
+	{
+		return;
+	}
+
 	// 短い線は走りすぎない（小さな物が弧だらけになる）
-	if ( presence < 0.01f || frac( seed * 61.7f ) >= StrokeOvershoot || l < StrokeOvershootSize * 1.5f )
+	if ( ! is_run && ( presence < 0.01f || frac( seed * 61.7f ) >= StrokeOvershoot || l < StrokeOvershootSize * 1.5f ) )
 	{
 		stroke_emit( s, 0, stream );
 		return;
@@ -440,11 +480,12 @@ void gs_stroke_line( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS_
 	const float turn_sign = frac( seed * 23.9f ) < 0.5f ? -1.f : 1.f;
 	// 弧 : 1 節の長さは同じで、曲がる角度が先へ行くほど増える（勢いで通り過ぎてから、急に曲がって戻る）
 	const float total_turn = lerp( 0.7f, 4.6f, frac( seed * 143.1f ) );					// 弧で曲がる角度（ラジアン）
-	const bool is_paint = frac( seed * 301.7f ) < 0.65f;									// 黒い線ではなく、面の色の太い筆で縁をなぞる
+	const bool is_paint = is_run || frac( seed * 301.7f ) < 0.65f;									// 黒い線ではなく、面の色の太い筆で縁をなぞる
 	const float radius = ( is_paint ? 1.5f : 1.f ) * min( StrokeOvershootSize * lerp( 0.5f, 1.8f, frac( seed * 77.3f ) * frac( seed * 77.3f ) ), l * 0.4f );
 	const float start_angle = -lerp( 0.08f, 0.3f, frac( seed * 39.1f ) ) * turn_sign;										// 終点を、外へそれながら通り過ぎる
-	const float half_width = ( is_paint ? StrokeWidth * lerp( 0.35f, 0.6f, frac( seed * 211.3f ) ) : StrokeLineSize * 0.5f ) * presence;
-	const float4 color = is_paint ? float4( saturate( s.Color.rgb / max( 1.f - StrokeLineDarkness, 0.05f ) ), 0.f ) : s.Color;	// 頂点シェーダーが線として暗くした分を戻す
+	const float run_width = clamp( length( stroke_to_pixel( s.Center + s.Side.xyz ) - stroke_to_pixel( s.Center ) ), StrokeWidth * 0.35f, StrokeWidth * 0.8f );
+	const float half_width = ( is_run ? run_width : is_paint ? StrokeWidth * lerp( 0.35f, 0.6f, frac( seed * 211.3f ) ) : StrokeLineSize * 0.5f ) * presence;
+	const float4 color = is_run ? s.Color : is_paint ? float4( saturate( s.Color.rgb / max( 1.f - StrokeLineDarkness, 0.05f ) ), 0.f ) : s.Color;	// 頂点シェーダーが線として暗くした分を戻す
 
 	float2 position = a;
 	float angle = start_angle;
@@ -686,12 +727,13 @@ float3 stroke_tile_layer( float3 under, StyleSurface s, float2 px, float variant
 /**
  * 下塗り用の、軽い「筆で塗る」（style_paint と同じ作り）
  *
- * 空と地面はこれがそのまま絵になるので 3 層重ねる。物体の所は上の筆でほとんど隠れるので 1 層だけにする
+ * 空と地面と、骨で動く物（筆のデータが無い）はこれがそのまま絵になるので 3 層重ねる。物体の所は上の筆でほとんど隠れるので 1 層だけにする
  */
 float3 stroke_under_paint( float2 px, float2 seed )
 {
 	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * StyleBoilAmount );
 	const StyleSurface s = style_surface_at( q );
+	const bool is_skin = style_normal_depth.Load( int3( clamp( int2( q ), int2( 0, 0 ), style_size() - 1 ), 0 ) ).a < 0.f;		// 骨で動く物（筆のデータが無い）
 	const float variant = StyleBoilAmount > 0.f ? floor( frac( seed.x ) * STROKE_TILE_VARIANT_COUNT ) : 0.f;
 
 	const float lod = log2( max( StyleStrokeSize, 2.f ) * s.PixelSize );
@@ -702,7 +744,7 @@ float3 stroke_under_paint( float2 px, float2 seed )
 	c = stroke_tile_layer( c, s, q, variant, fine * 4.f, 1.f, 0.16f );
 
 	[branch]
-	if ( s.NormalDepth.a >= STYLE_FAR )
+	if ( s.NormalDepth.a >= STYLE_FAR || is_skin )
 	{
 		c = stroke_tile_layer( c, s, q, variant, fine * 2.f, 0.95f, 0.2f );
 		c = stroke_tile_layer( c, s, q, variant, fine, 0.9f * ( 1.f - ( lod - level ) ), 0.2f );
@@ -710,6 +752,13 @@ float3 stroke_under_paint( float2 px, float2 seed )
 
 	c = style_saturate_color( c, StyleSaturation );
 	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
+
+	[branch]
+	if ( is_skin )
+	{
+		c = lerp( c, c * 0.25f, style_geometry_edge( q, StyleLineWidth ) * StyleLineStrength );
+	}
+
 	c *= 1.f + ( style_value_noise( px * 0.9f ) - 0.5f ) * 0.08f * StylePaperGrain;
 
 	return saturate( c );

@@ -468,6 +468,37 @@ float4 ps_normal_depth( PS_NORMAL_DEPTH_INPUT input ) : SV_Target
 	return float4( normalize( input.Normal ), input.Depth );
 }
 
+/// 骨で動く物。深度を負で書き、印にする（筆のデータを持たないので、stroke.hlsl の下塗りが細かく描く。ほかは絶対値で読む）
+PS_NORMAL_DEPTH_INPUT vs_normal_depth_skin( VS_SKIN_INPUT input )
+{
+	PS_NORMAL_DEPTH_INPUT output;
+
+	const float4 view_position = mul( mul( common_skinning_pos( input.Position, input.Bone, input.Weight ), World ), View );
+
+	output.Position = mul( view_position, Projection );
+	output.Normal = mul( mul( float4( common_skinning_norm( input.Normal, input.Bone, input.Weight ), 0.f ), World ), View ).xyz;
+	output.Depth = -view_position.z;
+
+	return output;
+}
+
+technique11 normal_depth_skin
+{
+	pass main
+	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( VelocityDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_4_0, vs_normal_depth_skin() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_normal_depth() ) );
+
+		RASTERIZERSTATE = Default;
+	}
+}
+
 technique11 normal_depth
 {
 	pass main

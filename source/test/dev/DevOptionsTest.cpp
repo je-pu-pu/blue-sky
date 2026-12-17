@@ -104,6 +104,8 @@ TEST( DevOptionsTest, CameraWalk )
 	EXPECT_FLOAT_EQ( o.camera_walk_seconds, 8.f );
 
 	// 秒が 0・値が 1 つだけなら動かさない
+	EXPECT_FLOAT_EQ( o.camera_walk_pitch, 0.f );
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,8,60" } } ).camera_walk_pitch, 60.f );
 	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,0" } } ).camera_walk_seconds, 0.f );
 	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5" } } ).camera_walk_seconds, 0.f );
 }

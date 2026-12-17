@@ -86,12 +86,13 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 
 	if ( const auto walk = non_empty( get_environment( "BLUE_SKY_DEBUG_CAMERA_WALK" ) ) )
 	{
-		float_t distance = 0.f, seconds = 0.f;
+		float_t distance = 0.f, seconds = 0.f, pitch = 0.f;
 
-		if ( sscanf_s( walk->c_str(), "%f,%f", & distance, & seconds ) == 2 && seconds > 0.f )
+		if ( sscanf_s( walk->c_str(), "%f,%f,%f", & distance, & seconds, & pitch ) >= 2 && seconds > 0.f )
 		{
 			o.camera_walk_distance = distance;
 			o.camera_walk_seconds = seconds;
+			o.camera_walk_pitch = pitch;
 		}
 	}
 

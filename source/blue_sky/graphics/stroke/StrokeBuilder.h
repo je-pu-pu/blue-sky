@@ -40,6 +40,7 @@ enum Kind : int
 	KIND_FILL_COARSEST = 2,
 	KIND_FILL_ONLY = 3,			///< 段が 1 つだけ
 	KIND_LINE = 10,				///< 輪郭・折れ目の線
+	KIND_RUN = 20,				///< 面を塗る筆のうち、終点を通り過ぎて走りすぎるもの（塗りと同じ段の印を足す。20〜23）
 };
 
 struct StrokeOptions
@@ -50,6 +51,8 @@ struct StrokeOptions
 	float coverage = 1.7f;				///< 1 つの段で面を何重に塗るか（いちばん細い段は、近くではそれだけで塗るので 1.5 倍）
 	float overhang = 0.6f;				///< 面の端からはみ出してよい長さ（幅に対する割合）
 	float line_segment = 1.6f;			///< 輪郭の線 1 本の長さの上限
+	float run_density = 0.02f;			///< 走りすぎる筆の数（同じ段の塗りの筆に対する割合。面の端の近くには、これとは別に置く）
+	float run_edge_interval = 14.f;		///< 面の端に置く走りすぎる筆の間隔（幅に対する割合）
 	std::size_t max_stroke_count = 1500000;	///< 塗りの筆の数の上限（越えるなら、いちばん細い筆を太くする）
 };
 
@@ -58,7 +61,7 @@ struct StrokeOptions
  *
  * つながった同じ向きの三角形を 1 つの面とみなし、面ごとに形から向きを決めて（広い壁は横・細い柱は縦・床は長い辺・端の近くは端に沿わせる）、太さの段（2 倍ごと）ごとに筆を敷き詰める。
  * 面の端を越える筆は短くする（少しだけはみ出させる）。面の端と折れ目には輪郭の線を引く。
- * 同じ形からはいつも同じ筆ができる（乱数の種は固定）。並びは、輪郭の線 → 太い段 → 細い段
+ * 同じ形からはいつも同じ筆ができる（乱数の種は固定）。並びは、輪郭の線 → 太い段 → 細い段 → 走りすぎる筆
  */
 std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& triangles, const StrokeOptions& options = StrokeOptions() );
 
@@ -76,6 +79,7 @@ struct StrokeCell
 	float width = 0.f;						///< 塗りの筆の幅（輪郭の線なら 0）
 	bool is_finest = false;					///< これより細い段が無い
 	bool is_coarsest = false;				///< これより太い段が無い
+	bool is_run = false;					///< 走りすぎる筆の区画
 };
 
 /// 筆を区画ごとに並べ替え、区画の一覧を返す

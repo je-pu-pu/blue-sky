@@ -36,7 +36,8 @@ std::vector< SurfaceTriangle > make_floor( float size )
 }
 
 float half( std::uint16_t v ) { return DirectX::PackedVector::XMConvertHalfToFloat( v ); }
-bool is_line( const Stroke& s ) { return half( s.params[ 3 ] ) > 5.f; }
+bool is_run( const Stroke& s ) { return half( s.params[ 3 ] ) > 15.f; }
+bool is_line( const Stroke& s ) { return half( s.params[ 3 ] ) > 5.f && ! is_run( s ); }
 
 } // namespace
 
@@ -232,6 +233,48 @@ TEST( HandCameraTest, 遠くへ飛んだら追いかけずに移る )
 	hand.update( Vector( 50.f, 0.f, 0.f, 1.f ), front, up, 1.f / 60.f );
 
 	EXPECT_NEAR( hand.get_eye( 0 ).x(), 50.f, 1e-4f );
+}
+
+/// 走りすぎる筆は、塗りの筆より少なく、面の中から始まって面の端を越えない所を終点にする（越えるのは描くとき）。自分の区画に分かれる
+TEST( StrokeBuilderTest, RunStrokesStayOnFaceAndHaveOwnCells )
+{
+	auto strokes = build_strokes( make_floor( 4.f ) );
+	std::size_t run_count = 0, end_at_edge = 0;
+
+	for ( const auto& s : strokes )
+	{
+		if ( ! is_run( s ) )
+		{
+			continue;
+		}
+
+		++run_count;
+		const float length = half( s.params[ 0 ] );
+
+		for ( const float sign : { -1.f, 1.f } )
+		{
+			const float x = s.position[ 0 ] + s.direction[ 0 ] / 127.f * length * sign;
+			const float z = s.position[ 2 ] + s.direction[ 2 ] / 127.f * length * sign;
+
+			EXPECT_GT( std::min( x, z ), -0.05f );
+			EXPECT_LT( std::max( x, z ), 4.05f );
+			end_at_edge += sign > 0.f && ( std::min( x, z ) < 0.05f || std::max( x, z ) > 3.95f );
+		}
+	}
+
+	EXPECT_GT( run_count, 20u );
+	EXPECT_LT( run_count, strokes.size() / 10 );
+	EXPECT_GT( end_at_edge, run_count / 5 );
+
+	const auto cells = sort_into_cells( strokes );
+
+	for ( const auto& cell : cells )
+	{
+		for ( std::size_t n = cell.first; n < cell.first + cell.count; ++n )
+		{
+			ASSERT_EQ( is_run( strokes[ n ] ), cell.is_run );
+		}
+	}
 }
 
 /// 下塗りの筆の跡 : ほとんどの所が筆で覆われ、指しているます目が正しく、継ぎ目をまたいでもつながる

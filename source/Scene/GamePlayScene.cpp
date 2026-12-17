@@ -1237,7 +1237,7 @@ void GamePlayScene::update_debug_camera_walk()
 	camera_->position().set_y( camera_->position().y() + std::sin( phase * 8.f ) * 0.03f );	// 歩く揺れ
 	camera_->position().set_z( camera_->position().z() + front.z() * walk );
 
-	camera_->rotate_degree_target().set_x( std::sin( phase * 2.f ) * -5.f );
+	camera_->rotate_degree_target().set_x( std::sin( phase * 2.f ) * -5.f + options.camera_walk_pitch );
 	camera_->rotate_degree_target().set_y( get_player_object().get_direction_degree() + std::sin( phase ) * 35.f );
 }
 

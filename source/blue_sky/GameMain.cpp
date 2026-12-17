@@ -150,7 +150,11 @@ GameMain::GameMain( App& app )
 
 	ImGuiIO& io = ImGui::GetIO();
 	// io.Fonts->AddFontFromFileTTF( "media/font/uzura.ttf", 22 );
-	io.Fonts->AddFontFromFileTTF( "media/font/rounded-mplus-1p-regular.ttf", 28 );
+
+	// 日本語の字形も読む（渡さないと英数字だけになり、日本語の項目が「?」で出る）。字が多いので、横に細かく作るのはやめて絵を小さくする
+	ImFontConfig font_config;
+	font_config.OversampleH = 1;
+	io.Fonts->AddFontFromFileTTF( "media/font/rounded-mplus-1p-regular.ttf", 28, & font_config, io.Fonts->GetGlyphRangesJapanese() );
 
 
 	// DirectInput のマウスは、Raw Input を登録できなかったときだけ作る。

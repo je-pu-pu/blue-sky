@@ -149,6 +149,38 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 	}
 }
 
+/// 調整の窓に出す、style.hlsl の値の名前（窓の中の筆の項目と同じ名前があるので、## の後ろで区別する）
+struct ParameterLabel
+{
+	const char_t* name;
+	const char_t* label;
+	bool is_used_by_stroke;		///< 「筆を 1 本ずつ」の下塗り（stroke.hlsl の stroke_under_paint）でも使うか
+};
+
+constexpr ParameterLabel PARAMETER_LABELS[] = {
+	{ "stroke_size",		"筆の幅（画素）##style",				true },
+	{ "region_radius",		"面の色をぼかす範囲（画素）##style",	true },
+	{ "line_width",			"線の太さ（画素）##style",				true },
+	{ "line_strength",		"線の濃さ##style",						true },
+	{ "color_edge",			"模様から拾う線の濃さ##style",			false },
+	{ "depth_threshold",	"輪郭とみなす奥行きの差##style",		true },
+	{ "normal_threshold",	"折れ目とみなす向きの差##style",		true },
+	{ "fill_strength",		"塗りの濃さ##style",					false },
+	{ "hatch_spacing",		"斜線の間隔（画素）##style",			false },
+	{ "hatch_strength",		"斜線の濃さ##style",					false },
+	{ "levels",				"陰の段の数（インク）##style",			false },
+	{ "bleed",				"にじみ（水彩）##style",				false },
+	{ "edge_darken",		"縁にたまる濃さ（水彩）##style",		false },
+	{ "granulation",		"絵の具の粒（水彩）##style",			false },
+	{ "detail",				"細かい模様を残す量##style",			false },
+	{ "saturation",			"彩度##style",							true },
+	{ "tone_bias",			"陰の寄せ方（+ で暗く）##style",		true },
+	{ "paper_grain",		"紙の目の濃さ##style",					true },
+	{ "paper_white",		"紙の白を見せる量（鉛筆）##style",		false },
+	{ "boil_amount",		"揺れの大きさ##style",					true },
+	{ "boil_fps",			"1 秒に描き直す回数##style",			true },
+};
+
 /// style.hlsl の表現の番号（StyleMode）。細部を残す版は、同じ表現を値だけ替えて使う
 int get_shader_mode( StyleLab::Mode mode )
 {
@@ -303,7 +335,9 @@ void StyleLab::render_gui()
 		return;
 	}
 
-	ImGui::Begin( "手描き風の表現（F6 : 切り替え・F7 : この窓）" );
+	ImGui::SetNextWindowSize( ImVec2( 860.f, 900.f ), ImGuiCond_FirstUseEver );
+	ImGui::Begin( "手描き風の表現（F6 : 切り替え・F7 : この窓）###style_lab" );
+	ImGui::PushItemWidth( 360.f );
 
 	int mode = static_cast< int >( mode_ );
 
@@ -337,6 +371,7 @@ void StyleLab::render_gui()
 		ImGui::SliderFloat( "輪郭の線の太さ（画素）", & d.line_width, 0.f, 8.f );
 		ImGui::SliderFloat( "輪郭の線の濃さ", & d.line_darkness, 0.f, 1.f );
 		ImGui::SliderFloat( "輪郭の線の走りすぎ（割合）", & d.overshoot, 0.f, 1.f );
+		ImGui::SliderFloat( "面を塗る筆の走りすぎ", & d.fill_overshoot, 0.f, 1.f );
 		ImGui::SliderFloat( "走りすぎの弧の大きさ（画素）", & d.overshoot_size, 5.f, 80.f );
 		ImGui::SliderFloat( "かすれ", & d.dry, 0.f, 1.f );
 		ImGui::SliderFloat( "筆ごとの色のむら", & d.color_jitter, 0.f, 1.f );
@@ -348,9 +383,27 @@ void StyleLab::render_gui()
 
 	if ( auto* shader = get_style_shader() )
 	{
-		shader->render_parameter_gui();
+		// シェーダーの共通の窓（Shader::render_parameter_gui）は、名前が英語で、別の窓がこの窓に重なるので使わない
+		for ( const auto& label : PARAMETER_LABELS )
+		{
+			if ( is_stroke_mode() && ! label.is_used_by_stroke )
+			{
+				continue;
+			}
+
+			for ( const auto& info : * shader->get_parameter_info_list() )
+			{
+				float_t value = shader->get_float( label.name );
+
+				if ( info.name == label.name && ImGui::SliderFloat( label.label, & value, info.min, info.max ) )
+				{
+					shader->set_float( label.name, value );
+				}
+			}
+		}
 	}
 
+	ImGui::PopItemWidth();
 	ImGui::End();
 }
 

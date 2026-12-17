@@ -84,6 +84,11 @@ bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const Matrix& worl
 		return false;
 	}
 
+	if ( cell.is_run && data_.fill_overshoot <= 0.f )
+	{
+		return false;
+	}
+
 	if ( cell.width <= 0.f )
 	{
 		return true;
@@ -178,7 +183,7 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 				continue;
 			}
 
-			auto& list = items[ cell.width <= 0.f ? 2 : ( needs_split ? 1 : 0 ) ];
+			auto& list = items[ cell.width <= 0.f || cell.is_run ? 2 : ( needs_split ? 1 : 0 ) ];
 
 			// 続いている区画は 1 回で描く
 			if ( ! list.empty() && list.back().object_constant_buffer == object_constant_buffer && list.back().first + list.back().count == cell.first )

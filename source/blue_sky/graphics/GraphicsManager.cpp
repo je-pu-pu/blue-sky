@@ -461,6 +461,7 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::UnicolorShader >( "unicolor", "main", "unicolor" );
 	create_named_shader< shader::UnicolorShader >( "lit_unicolor", "main", "lit_unicolor" );	// 単色＋面陰影
 	create_named_shader< shader::VelocityShader >( "velocity", "main", "velocity" );	// モーションベクトル ( 案B / 段階0b )
+	create_named_shader< shader::NormalDepthShader >( "normal_depth_skin", "skin", "normal_depth_skin" );	// 法線と深度（骨で動く物）
 	create_named_shader< shader::NormalDepthShader >( "normal_depth", "main", "normal_depth" );	// 法線と深度（手描き風の表現の実験）
 
 	// ポストエフェクトは 2D の入力レイアウト（法線なし）で描く
@@ -1018,7 +1019,17 @@ void GraphicsManager::render_objects_velocity() const
  */
 void GraphicsManager::render_objects_normal_depth() const
 {
-	render_objects_with_shader( const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth" ) );
+	// 骨で動く物は、頂点の並びも位置の求め方も違うので、別のシェーダーで描く（同じもので描くと形が崩れる）
+	const auto* shader = const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth" );
+	const auto* skin_shader = const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth_skin" );
+
+	render_objects_with( [shader, skin_shader] ( const Model* model, const core::Transform& )
+	{
+		if ( const auto* s = model->is_skin_mesh() ? skin_shader : shader )
+		{
+			s->render_model( model );
+		}
+	} );
 }
 
 /// 見えている物体を、物体ごとの定数を結んで、指定したシェーダーで 1 個ずつ描く（速度・法線と深度のパス）
@@ -1049,8 +1060,9 @@ void GraphicsManager::render_objects_with( const std::function< void ( const Mod
 	{
 		const Model* model = target.model;
 
-		// カメラの視錐台の外の物は描かない（定数を書いていないことがある）。線だけで面の無い模型も描かない（以前はここで落ちた）
-		if ( ! model || ! model->get_mesh() || ! system->is_visible( target, ecs::ObjectRenderDataSystem::VisibleInCamera ) )
+		// カメラの視錐台の外の物は描かない（定数を書いていないことがある）。線だけで面の無い模型も描かない（以前はここで落ちた）。
+		// 面を隠している物（一人称のときの自分の体など）も、本体のパスと同じく描かない
+		if ( ! model || ! model->get_mesh() || ! target.render->should_draw_mesh() || ! system->is_visible( target, ecs::ObjectRenderDataSystem::VisibleInCamera ) )
 		{
 			continue;
 		}

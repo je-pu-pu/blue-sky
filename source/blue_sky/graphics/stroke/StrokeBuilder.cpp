@@ -94,6 +94,12 @@ Stroke make_stroke( const Float3& center, const Float3& normal, const Float3& di
 	return s;
 }
 
+/// 筆の太さの段（Stroke::normal の 4 つ目）
+std::int8_t pack_width( float width )
+{
+	return static_cast< std::int8_t >( std::lround( std::clamp( std::log2( width ) * 12.f, -127.f, 127.f ) ) );
+}
+
 /// 面の上の座標の軸（横向き。上や下を向いた面なら X）
 Float3 get_tangent( const Float3& normal )
 {
@@ -439,7 +445,85 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 				center = center + direction * ( ( reach[ 0 ] - reach[ 1 ] ) * 0.5f ) + side * ( ( reach[ 2 ] - reach[ 3 ] ) * 0.5f );
 
 				strokes.push_back( make_stroke( center, t.normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, ( reach[ 2 ] + reach[ 3 ] ) * 0.5f, unit( random ), kind ) );
-				strokes.back().normal[ 3 ] = static_cast< std::int8_t >( std::lround( std::clamp( std::log2( width ) * 12.f, -127.f, 127.f ) ) );
+				strokes.back().normal[ 3 ] = pack_width( width );
+			}
+		}
+	}
+
+	// 走りすぎる筆 : 塗りの筆より長く、面の端まで来たらそこを終点にする（そこから先へ走りすぎるのは stroke.hlsl の gs_stroke_line）。
+	// 乱数を分けて、塗りの筆の置き方を変えない
+	std::mt19937 run_random( 20121225 );
+
+	for ( int level = level_count - 1; level >= 0; --level )
+	{
+		const float width = finest * std::exp2( static_cast< float >( level ) );
+		const Kind kind = static_cast< Kind >( KIND_RUN | ( level == 0 ? KIND_FILL_FINEST : 0 ) | ( level == level_count - 1 ? KIND_FILL_COARSEST : 0 ) );
+
+		const auto add_run = [&] ( const Face& face, const Float3& normal, const Float3& center, const Float3& direction )
+		{
+			const float half_length = width * options.aspect * ( 1.f + unit( run_random ) );
+			float reach[ 4 ] = { half_length, half_length, width, width };
+			limit_by_edges( face, center, direction, cross( normal, direction ), reach );
+
+			if ( reach[ 0 ] + reach[ 1 ] < width * 2.f )
+			{
+				return;		// 面が狭くて、筆を走らせられない
+			}
+
+			strokes.push_back( make_stroke( center + direction * ( ( reach[ 0 ] - reach[ 1 ] ) * 0.5f ), normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, width * 0.5f, unit( run_random ), kind ) );
+			strokes.back().normal[ 3 ] = pack_width( width );
+		};
+
+		float carry = 0.f;
+
+		for ( const auto& t : triangles )
+		{
+			const Face& face = faces[ t.face ];
+			const Float3 u = get_tangent( t.normal );
+			const Float3 v = cross( t.normal, u );
+
+			carry += t.area / ( stroke_area * width * width ) * options.run_density;
+
+			for ( ; carry >= 1.f; carry -= 1.f )
+			{
+				float r1 = unit( run_random ), r2 = unit( run_random );
+				if ( r1 + r2 > 1.f ) { r1 = 1.f - r1; r2 = 1.f - r2; }
+
+				const float angle = face.angle + ( unit( run_random ) - 0.5f ) * 0.6f + ( unit( run_random ) < 0.5f ? 3.14159265f : 0.f );
+				add_run( face, t.normal, t.p[ 0 ] + ( t.p[ 1 ] - t.p[ 0 ] ) * r1 + ( t.p[ 2 ] - t.p[ 0 ] ) * r2, u * std::cos( angle ) + v * std::sin( angle ) );
+			}
+
+			// 面の端 : 内側から外へ向かって渡す
+			for ( int n = 0; n < 3; ++n )
+			{
+				const auto& users = edge_map[ std::minmax( t.vertex[ n ], t.vertex[ ( n + 1 ) % 3 ] ) ];
+
+				if ( std::count_if( users.begin(), users.end(), [&] ( int j ) { return triangles[ j ].face == t.face; } ) != 1 )
+				{
+					continue;
+				}
+
+				const Float3& a = t.p[ n ];
+				const Float3 edge = t.p[ ( n + 1 ) % 3 ] - a;
+				const float edge_length = length( edge );
+				const Float3 along = normalize( edge );
+				Float3 outward = cross( along, t.normal );
+
+				if ( dot( outward, t.p[ ( n + 2 ) % 3 ] - a ) > 0.f )
+				{
+					outward = outward * -1.f;
+				}
+
+				// 面の筆の向きが端を横切るならその向き、端に沿うなら外へ向ける
+				Float3 base = u * std::cos( face.angle ) + v * std::sin( face.angle );
+				base = std::abs( dot( base, outward ) ) > 0.5f ? base * ( dot( base, outward ) > 0.f ? 1.f : -1.f ) : outward;
+
+				for ( float x = unit( run_random ) * width * options.run_edge_interval; x < edge_length; x += width * options.run_edge_interval * ( 0.5f + unit( run_random ) ) )
+				{
+					const float tilt = ( unit( run_random ) - 0.5f ) * 0.7f;
+					const Float3 direction = base * std::cos( tilt ) + cross( t.normal, base ) * std::sin( tilt );
+					add_run( face, t.normal, a + along * x - outward * std::min( width * 0.5f, t.area / edge_length ), direction );
+				}
 			}
 		}
 	}
@@ -476,8 +560,9 @@ std::vector< StrokeCell > sort_into_cells( std::vector< Stroke >& strokes )
 		cell.first = strokes.size();
 		cell.count = list.size();
 		cell.width = kind == KIND_LINE ? 0.f : std::exp2( std::get< 1 >( key ) / 12.f );
-		cell.is_finest = kind == KIND_FILL_FINEST || kind == KIND_FILL_ONLY;
-		cell.is_coarsest = kind == KIND_FILL_COARSEST || kind == KIND_FILL_ONLY;
+		cell.is_finest = kind != KIND_LINE && ( kind & KIND_FILL_FINEST ) != 0;
+		cell.is_coarsest = kind != KIND_LINE && ( kind & KIND_FILL_COARSEST ) != 0;
+		cell.is_run = kind >= KIND_RUN;
 
 		Float3 lower { 1e30f, 1e30f, 1e30f }, upper { -1e30f, -1e30f, -1e30f };
 

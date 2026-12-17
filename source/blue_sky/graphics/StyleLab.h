@@ -33,15 +33,18 @@ public:
 		Pencil = 0,		///< 鉛筆・ペンの線画に薄い塗り
 		Ink = 1,		///< インクの線と平らな塗り
 		Watercolor = 2,	///< 水彩
+		PencilDetail = 3,		///< 鉛筆（テクスチャの細部を残す : 塗りに元の絵を使い、模様を線として描き起こす）
+		InkDetail = 4,			///< インク（同上。明るさを段にする）
+		WatercolorDetail = 5,	///< 水彩（同上）
 	};
 
-	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor）から。知らない名前なら nullopt
+	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail）から。知らない名前なら nullopt
 	static std::optional< Mode > parse_mode( const string_t& name );
 
 	/// 表示用の名前
 	static const char_t* get_mode_name( Mode );
 
-	/// 次の表現（なし → 鉛筆 → インク → 水彩 → なし）
+	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → なし）
 	static Mode get_next_mode( Mode );
 
 private:

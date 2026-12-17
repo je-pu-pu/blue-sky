@@ -280,7 +280,8 @@ float3 style_pencil( float2 px, float2 seed )
 	float3 c = lerp( paper, style_saturate_color( color, StyleSaturation ), saturate( StyleFillStrength * ( 1.f + strokes * 0.35f ) ) );
 
 	// 斜線 : 面の色の暗さと、面の向きの陰で濃さを決める（細かい模様では決めない）
-	const float darkness = saturate( ( 1.f - style_luma( region ) ) * 0.8f + ( 1.f - style_light( nd ) ) * 0.7f - 0.45f + StyleToneBias );
+	// （細部を残すとき（detail が大きいとき）は、元の画素の明るさも使う : 目地などの暗い所に斜線が入る）
+	const float darkness = saturate( ( 1.f - style_luma( color ) ) * 0.8f + ( 1.f - style_light( nd ) ) * 0.7f - 0.45f + StyleToneBias );
 
 	const float spacing = max( StyleHatchSpacing, 2.f );
 	float hatch = style_hatch( px, seed, 0.785f, spacing ) * smoothstep( 0.15f, 0.25f, darkness );
@@ -308,6 +309,11 @@ float3 style_ink( float2 px, float2 seed )
 	flat = lerp( flat, style_color_at( px ), StyleDetail );
 	flat = style_saturate_color( flat * 1.15f, StyleSaturation );
 
+	// 細部を残すときは、元の模様の明るさを段にして（漫画の色の付け方）、写真らしさを消す
+	const float flat_luma = style_luma( flat );
+	const float stepped_luma = ( floor( flat_luma * 5.f ) + 0.6f ) / 5.f;
+	flat *= lerp( 1.f, stepped_luma / max( flat_luma, 0.02f ), StyleDetail );
+
 	const float levels = max( StyleLevels, 2.f );
 	const float light = saturate( style_light( nd ) - StyleToneBias );
 	const float band = ( floor( light * levels ) + 1.f ) / levels;
@@ -334,7 +340,7 @@ float3 style_watercolor( float2 px, float2 seed )
 	const float4 nd = style_normal_depth_at( q );
 
 	float3 pigment = style_region_color( q, StyleRegionRadius, seed.y );
-	pigment = lerp( pigment, style_color_at( q ), StyleDetail * 0.5f );
+	pigment = lerp( pigment, style_color_at( q ), StyleDetail );
 	pigment = style_saturate_color( pigment, StyleSaturation );
 
 	// 面の向きの陰を、薄い重ね塗りとして

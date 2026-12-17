@@ -19,6 +19,9 @@ std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 	if ( name == "pencil" ) { return Mode::Pencil; }
 	if ( name == "ink" ) { return Mode::Ink; }
 	if ( name == "watercolor" ) { return Mode::Watercolor; }
+	if ( name == "pencil_detail" ) { return Mode::PencilDetail; }
+	if ( name == "ink_detail" ) { return Mode::InkDetail; }
+	if ( name == "watercolor_detail" ) { return Mode::WatercolorDetail; }
 	if ( name == "none" ) { return Mode::None; }
 
 	return std::nullopt;
@@ -31,6 +34,9 @@ const char_t* StyleLab::get_mode_name( Mode mode )
 		case Mode::Pencil:		return "鉛筆・ペンの線画に薄い塗り";
 		case Mode::Ink:			return "インクの線と平らな塗り";
 		case Mode::Watercolor:	return "水彩";
+		case Mode::PencilDetail:		return "鉛筆（テクスチャの細部を残す）";
+		case Mode::InkDetail:			return "インク（テクスチャの細部を残す）";
+		case Mode::WatercolorDetail:	return "水彩（テクスチャの細部を残す）";
 		default:				return "なし";
 	}
 }
@@ -39,10 +45,13 @@ StyleLab::Mode StyleLab::get_next_mode( Mode mode )
 {
 	switch ( mode )
 	{
-		case Mode::None:		return Mode::Pencil;
-		case Mode::Pencil:		return Mode::Ink;
-		case Mode::Ink:			return Mode::Watercolor;
-		default:				return Mode::None;
+		case Mode::None:				return Mode::Pencil;
+		case Mode::Pencil:				return Mode::PencilDetail;
+		case Mode::PencilDetail:		return Mode::Ink;
+		case Mode::Ink:					return Mode::InkDetail;
+		case Mode::InkDetail:			return Mode::Watercolor;
+		case Mode::Watercolor:			return Mode::WatercolorDetail;
+		default:						return Mode::None;
 	}
 }
 
@@ -86,6 +95,19 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		{ "line_strength", 0.7f }, { "color_edge", 0.1f }, { "fill_strength", 0.8f }, { "region_radius", 36.f },
 		{ "bleed", 7.f }, { "edge_darken", 0.8f }, { "granulation", 0.5f }, { "detail", 0.05f }, { "saturation", 1.4f }, { "tone_bias", 0.f },
 	};
+	// テクスチャの細部を残す版 : 塗りに元の絵をそのまま使い（detail 1）、模様を線として描き起こす（color_edge を強く）
+	static const std::vector< Preset > pencil_detail = {
+		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.75f }, { "fill_strength", 0.55f },
+		{ "hatch_strength", 0.9f }, { "region_radius", 30.f }, { "detail", 1.f }, { "saturation", 0.9f }, { "tone_bias", 0.05f },
+	};
+	static const std::vector< Preset > ink_detail = {
+		{ "line_width", 2.f }, { "line_strength", 1.f }, { "color_edge", 0.8f }, { "region_radius", 45.f },
+		{ "levels", 3.f }, { "detail", 1.f }, { "saturation", 1.3f }, { "tone_bias", 0.f },
+	};
+	static const std::vector< Preset > watercolor_detail = {
+		{ "line_strength", 0.7f }, { "color_edge", 0.5f }, { "fill_strength", 0.8f }, { "region_radius", 36.f },
+		{ "bleed", 3.f }, { "edge_darken", 0.8f }, { "granulation", 0.5f }, { "detail", 0.75f }, { "saturation", 1.3f }, { "tone_bias", 0.f },
+	};
 	static const std::vector< Preset > none;
 
 	switch ( mode )
@@ -93,6 +115,9 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		case StyleLab::Mode::Pencil:		return pencil;
 		case StyleLab::Mode::Ink:			return ink;
 		case StyleLab::Mode::Watercolor:	return watercolor;
+		case StyleLab::Mode::PencilDetail:		return pencil_detail;
+		case StyleLab::Mode::InkDetail:			return ink_detail;
+		case StyleLab::Mode::WatercolorDetail:	return watercolor_detail;
 		default:							return none;
 	}
 }
@@ -105,7 +130,8 @@ void StyleLab::set_mode( Mode mode )
 
 	if ( auto* shader = get_style_shader() )
 	{
-		shader->set_float( "mode", static_cast< float_t >( mode_ == Mode::None ? 0 : static_cast< int >( mode_ ) ) );
+		// シェーダーの表現は 3 つ（細部を残す版は、同じ表現を値だけ替えて使う）
+		shader->set_float( "mode", static_cast< float_t >( mode_ == Mode::None ? 0 : static_cast< int >( mode_ ) % 3 ) );
 
 		for ( const auto& preset : get_presets( mode_ ) )
 		{
@@ -186,6 +212,10 @@ void StyleLab::render_gui()
 	ImGui::RadioButton( "鉛筆", & mode, 0 ); ImGui::SameLine();
 	ImGui::RadioButton( "インク", & mode, 1 ); ImGui::SameLine();
 	ImGui::RadioButton( "水彩", & mode, 2 );
+	ImGui::Text( "テクスチャの細部を残す :" ); ImGui::SameLine();
+	ImGui::RadioButton( "鉛筆##detail", & mode, 3 ); ImGui::SameLine();
+	ImGui::RadioButton( "インク##detail", & mode, 4 ); ImGui::SameLine();
+	ImGui::RadioButton( "水彩##detail", & mode, 5 );
 
 	if ( mode != static_cast< int >( mode_ ) )
 	{

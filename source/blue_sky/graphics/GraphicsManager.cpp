@@ -821,6 +821,9 @@ void GraphicsManager::render_shadow_map_instances( const BaseShadowMapShader* sh
 			const auto& batch = list.batches[ item.batch ];
 			const Mesh* mesh = batch.model->get_mesh();
 
+			set_current_object_constant_buffer( nullptr );		// 前に描いた物の定数を残さない（render_object_meshes と同じ理由）
+			set_current_skinning_constant_buffer( nullptr );
+
 			instances.bind_to_vs( batch.first );
 
 			mesh->bind();
@@ -902,6 +905,11 @@ void GraphicsManager::render_object_meshes() const
 			else
 			{
 				const auto& batch = list.batches[ item.batch ];
+
+				// まとめて描く物は、物体ごとの定数も骨の定数も使わない。前に描いたスキンメッシュの骨の定数を残すと、
+				// シーンを替えた後に、解放済みのバッファを結ぼうとして落ちる（FlatShader::bind_common など）
+				set_current_object_constant_buffer( nullptr );
+				set_current_skinning_constant_buffer( nullptr );
 
 				instances->bind_to_vs( batch.first );
 				batch.model->render_object_instances( batch.count );
@@ -1135,6 +1143,7 @@ void GraphicsManager::render_screen_color( const Color& color ) const
 
 	get_shared_object_render_data()->update( & shader_data );
 	set_current_object_constant_buffer( get_shared_object_render_data() );
+	set_current_skinning_constant_buffer( nullptr );	// 前に描いた物の骨の定数を残さない
 
 	screen_color_rectangle_->render();
 }

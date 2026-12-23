@@ -30,7 +30,40 @@ cbuffer StrokeConstantBuffer : register( b7 )
 	float StrokeOvershoot;		// 輪郭の線のうち、終点を通り過ぎて走りすぎる割合
 	float StrokeOvershootSize;	// 走りすぎて描く弧の大きさ（画素）
 	float StrokeFillOvershoot;	// 面を塗る筆の走りすぎ（走りすぎる筆のうち、描く割合）
+	float StrokeBeatStrength;	// 曲の拍に反応する強さ（0 なら反応しない。拍の進み具合は BeatProgress : 拍の頭で 1、次の拍へ向けて 0）
+	float StrokeBeatCount;		// これまでに来た拍の数
+	float StrokeDrawing;		// コマの番号（輪郭の線と丸まる筆を、コマごとに描き直す。拍が来た瞬間にも進む）
+	float StrokeWild;			// そのコマを描く荒さ（コマが始まったときの拍の強さ。コマの間は変えない）
 };
+
+/**
+ * そのコマを描く荒さ。拍の頭で始まったコマほど大きい。コマの間は変えない
+ *
+ * 手で描くアニメーションは、コマごとに描き直すので形は毎回別物になる。同じ形を少しずつ縮めると計算で動かしているのが見えるので、
+ * 拍は「そのコマをどれだけ大きく荒く描くか」にだけ使い、形そのものはコマごとに選び直す（stroke_drawing）
+ */
+float stroke_beat_wild()
+{
+	return StrokeWild * StrokeBeatStrength;
+}
+
+/// コマの番号（輪郭の線と丸まる筆の描き直し）。1 秒に StrokeBoilRate コマ進み、拍が来た瞬間にも次のコマへ進む
+float stroke_drawing()
+{
+	return StrokeDrawing;
+}
+
+/// 描き直しの番号。時間で 1 秒に StrokeBoilRate 回進む
+float stroke_boil_frame()
+{
+	return floor( Time * StrokeBoilRate );
+}
+
+/// 丸まる筆の形を決める種。コマごとに変わる（曲がる向き・角度・弧の大きさを、コマごとに描き直す）
+float stroke_curl_seed( float seed )
+{
+	return StrokeBeatStrength > 0.f ? frac( seed + stroke_drawing() * 0.6180339f ) : seed;
+}
 
 struct VS_STROKE_INPUT
 {
@@ -93,6 +126,12 @@ float2 stroke_lag_shift( float3 v, int hand )
 float2 stroke_random2( float2 seed )
 {
 	return float2( style_hash12( seed * 431.7f + 3.1f ), style_hash12( seed * 293.3f + 17.9f ) );
+}
+
+/// 輪郭の線と走りすぎる筆の太さの倍率。拍の頭のコマほど太く描く筆が出る（太さは筆ごと・コマごとにばらつく）
+float stroke_line_accent( float seed )
+{
+	return 1.f + stroke_beat_wild() * 1.6f * stroke_random2( float2( seed * 1.37f, stroke_drawing() * 0.173f + 0.41f ) ).x;
 }
 
 /// 周りより暗すぎる色を、周りの色へ寄せて、周りの明るさの 7 割までにする（ひび・目地の黒を拾った筆が 1 本だけ浮くのを防ぐ）
@@ -345,10 +384,13 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 	const float2 size = StrokeScreen;
 
 	// コマごとに、両端を別々に少しずらす（描き直した線）
-	const float frame = floor( Time * StrokeBoilRate );
+	// 拍に反応するのは輪郭の線だけ（面を塗る筆は落ち着かせる）
+	const bool on_beat = s.Color.a > 0.5f;
+	const float frame = on_beat ? stroke_drawing() : stroke_boil_frame();
+	const float boil_amount = StrokeBoil * ( on_beat ? 1.f + stroke_beat_wild() * 5.f : 1.f );	// 拍の頭のコマは、大きくずらして描く
 	const float2 boil_seed = float2( seed, frame * 0.137f + seed );
-	const float2 boil_a = ( stroke_random2( boil_seed ) - 0.5f ) * 2.f * StrokeBoil;
-	const float2 boil_b = ( stroke_random2( boil_seed + 5.3f ) - 0.5f ) * 2.f * StrokeBoil;
+	const float2 boil_a = ( stroke_random2( boil_seed ) - 0.5f ) * 2.f * boil_amount;
+	const float2 boil_b = ( stroke_random2( boil_seed + 5.3f ) - 0.5f ) * 2.f * boil_amount;
 	const float bend = ( frac( seed * 91.3f ) - 0.5f ) * ( is_line ? 1.f : 2.2f );
 
 	// 遅れは両端で違える（先は手について行き、根元は残る）
@@ -374,7 +416,7 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 
 	// 面をほぼ真横から見ているときに帯が糸のようにならないよう、幅の下限を決める
 	const float2 side_pixel = stroke_to_pixel( s.Center + s.Side.xyz ) - stroke_to_pixel( s.Center );
-	const float half_width = is_line ? StrokeLineSize * 0.5f * ( 0.6f + 0.8f * frac( seed * 17.3f ) ) : max( length( side_pixel ), 0.8f );
+	const float half_width = is_line ? StrokeLineSize * stroke_line_accent( seed ) * 0.5f * ( 0.6f + 0.8f * frac( seed * 17.3f ) ) : max( length( side_pixel ), 0.8f );
 	const float2 side = ( is_line || dot( side_pixel, side_pixel ) < 0.64f ) ? screen_side * half_width : side_pixel;
 
 	// 重なりの順 : 細い筆ほど、種の大きい筆ほど手前に置く（輪郭の線がいちばん手前）
@@ -471,20 +513,22 @@ void gs_stroke_line( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS_
 		return;
 	}
 
-	const float frame = floor( Time * StrokeBoilRate );
-	const float2 boil = ( stroke_random2( float2( seed, frame * 0.137f + seed ) ) - 0.5f ) * 2.f * StrokeBoil;
+	const float frame = stroke_drawing();
+	const float wild = saturate( stroke_beat_wild() );
+	const float2 boil = ( stroke_random2( float2( seed, frame * 0.137f + seed ) ) - 0.5f ) * 2.f * StrokeBoil * ( 1.f + wild * 5.f );
+	const float curl = stroke_curl_seed( seed );	// 形はコマごとに選び直す。どの筆が丸まるか・色の種類は seed のまま
 	const float2 shift = ( StrokeLag > 0.f ? stroke_lag_shift( s.Center, int( s.Params.z ) ) : float2( 0.f, 0.f ) ) + boil;
 
 	const float2 along = ( b - a ) / l;
 	const float2 side = float2( -along.y, along.x );
-	const float turn_sign = frac( seed * 23.9f ) < 0.5f ? -1.f : 1.f;
+	const float turn_sign = frac( curl * 23.9f ) < 0.5f ? -1.f : 1.f;
 	// 弧 : 1 節の長さは同じで、曲がる角度が先へ行くほど増える（勢いで通り過ぎてから、急に曲がって戻る）
-	const float total_turn = lerp( 0.7f, 4.6f, frac( seed * 143.1f ) );					// 弧で曲がる角度（ラジアン）
+	const float total_turn = lerp( 0.7f, lerp( 3.2f, 5.6f, wild ), frac( curl * 143.1f ) );		// 拍の頭のコマほど、深く巻く形が出る					// 弧で曲がる角度（ラジアン）
 	const bool is_paint = is_run || frac( seed * 301.7f ) < 0.65f;									// 黒い線ではなく、面の色の太い筆で縁をなぞる
-	const float radius = ( is_paint ? 1.5f : 1.f ) * min( StrokeOvershootSize * lerp( 0.5f, 1.8f, frac( seed * 77.3f ) * frac( seed * 77.3f ) ), l * 0.4f );
-	const float start_angle = -lerp( 0.08f, 0.3f, frac( seed * 39.1f ) ) * turn_sign;										// 終点を、外へそれながら通り過ぎる
+	const float radius = ( is_paint ? 1.5f : 1.f ) * min( StrokeOvershootSize * lerp( 0.5f, lerp( 1.6f, 2.6f, wild ), frac( curl * 77.3f ) * frac( curl * 77.3f ) ), l * ( 0.4f + 0.2f * wild ) );
+	const float start_angle = -lerp( 0.08f, 0.3f, frac( curl * 39.1f ) ) * turn_sign;										// 終点を、外へそれながら通り過ぎる
 	const float run_width = clamp( length( stroke_to_pixel( s.Center + s.Side.xyz ) - stroke_to_pixel( s.Center ) ), StrokeWidth * 0.35f, StrokeWidth * 0.8f );
-	const float half_width = ( is_run ? run_width : is_paint ? StrokeWidth * lerp( 0.35f, 0.6f, frac( seed * 211.3f ) ) : StrokeLineSize * 0.5f ) * presence;
+	const float half_width = ( is_run ? run_width : is_paint ? StrokeWidth * lerp( 0.35f, 0.6f, frac( seed * 211.3f ) ) * stroke_line_accent( seed ) : StrokeLineSize * stroke_line_accent( seed ) * 0.5f ) * presence;
 	const float4 color = is_run ? s.Color : is_paint ? float4( saturate( s.Color.rgb / max( 1.f - StrokeLineDarkness, 0.05f ) ), 0.f ) : s.Color;	// 頂点シェーダーが線として暗くした分を戻す
 
 	float2 position = a;

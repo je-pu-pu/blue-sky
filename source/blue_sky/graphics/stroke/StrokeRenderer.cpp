@@ -123,6 +123,24 @@ void StrokeRenderer::update()
 
 	hand_camera_.update( eye, front, up, elapsed_time );
 
+	// 拍の数を数える（拍の頭で BeatProgress が 1 に戻る。拍を見つけるのはシーン : 本編は BGM の音から blue_sky::BeatTracker で）
+	if ( frame.beat_progress > last_beat_progress_ + 0.5f )
+	{
+		data_.beat_count += 1.f;
+	}
+
+	last_beat_progress_ = frame.beat_progress;
+
+	// コマ : 手で描くアニメーションのように、コマごとに描き直す。荒さはコマが始まったときに決め、コマの間は変えない
+	// （同じ形を少しずつ縮めると、計算で動かしているのが見えてしまう）
+	const float_t drawing = std::floor( frame.time * data_.boil_rate ) + data_.beat_count * 101.f;
+
+	if ( drawing != data_.drawing )
+	{
+		data_.drawing = drawing;
+		data_.wild = frame.beat_progress * frame.beat_progress;
+	}
+
 	for ( int n = 0; n < HandCamera::HAND_COUNT; ++n )
 	{
 		data_.hand_view[ n ] = hand_camera_.get_view( n );
@@ -200,6 +218,7 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 	for ( std::size_t n = 0; n < std::size( TECHNIQUES ); ++n ) graphics_manager_->render_technique( TECHNIQUES[ n ], [&]
 	{
 		constant_buffer_->bind_to_all();
+		graphics_manager_->get_frame_drawing_render_data()->bind_to_all();	// 音の強さ（DrawingAccent）を読む
 
 		color->bind_to_vs( 0 );
 		color->bind_to_ps( 0 );

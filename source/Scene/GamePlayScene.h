@@ -5,6 +5,7 @@
 #include <blue_sky/ecs/component/PlayerInputComponent.h>
 #include <blue_sky/stage/StageLook.h>
 #include <blue_sky/FrameStageTimer.h>
+#include <blue_sky/BeatTracker.h>
 #include <blue_sky/graphics/StyleLab.h>
 
 #include <common/chase_value.h>
@@ -133,6 +134,7 @@ private:
 	float_t								action_bgm_after_timer_;
 
 	float_t								bpm_;
+	BeatTracker							beat_tracker_;			///< BGM の音の強さから拍を見つける（描画の BeatProgress に渡す）
 
 	stage::StageLook					look_;					///< ステージの見た目（光の位置・色・線の揺れ。ステージの set・fade が変える）
 

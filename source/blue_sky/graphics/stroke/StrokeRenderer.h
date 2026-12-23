@@ -46,7 +46,13 @@ struct StrokeConstantBufferData
 	float_t overshoot = 0.4f;		///< 輪郭の線のうち、終点を通り過ぎて走りすぎる割合
 	float_t overshoot_size = 36.f;	///< 走りすぎて描く弧の大きさ（画素）
 	float_t fill_overshoot = 0.5f;	///< 面を塗る筆の走りすぎ（走りすぎる筆のうち、描く割合）
+	float_t beat_strength = 1.f;	///< 曲の拍に反応する強さ（0 なら反応しない。拍の進み具合はフレームの定数の BeatProgress）
+	float_t beat_count = 0.f;		///< これまでに来た拍の数（StrokeRenderer::update が BeatProgress から数える）
+	float_t drawing = 0.f;			///< コマの番号（輪郭の線と丸まる筆を、コマごとに描き直す。1 秒に boil_rate コマ進み、拍が来た瞬間にも進む）
+	float_t wild = 0.f;				///< そのコマを描く荒さ（コマが始まったときの拍の強さ。コマの間は変えない）
 };
+
+static_assert( sizeof( StrokeConstantBufferData ) % 16 == 0, "定数バッファの大きさは 16 バイトの倍数にする" );
 
 /**
  * 見えている物体を、筆 1 本ずつの帯で描く
@@ -68,6 +74,7 @@ private:
 	std::unique_ptr< ConstantBufferTyped< StrokeConstantBufferData, 7 > > constant_buffer_;
 
 	StrokeConstantBufferData data_;
+	float_t last_beat_progress_ = 0.f;	///< 前のフレームの BeatProgress（大きく増えたら、拍が来た）
 	HandCamera hand_camera_;
 	float_t last_time_ = 0.f;
 

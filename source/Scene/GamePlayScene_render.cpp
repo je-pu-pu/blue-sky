@@ -309,6 +309,7 @@ void GamePlayScene::update_frame_constant_buffer_data_sub( FrameConstantBufferDa
 	frame_constant_buffer_data.light.normalize();
 	frame_constant_buffer_data.time = get_total_elapsed_time();
 	frame_constant_buffer_data.time_beat = static_cast< uint_t >( get_total_elapsed_time() * ( get_bpm() / 60.f ) );
+	frame_constant_buffer_data.beat_progress = beat_tracker_.get_progress();	// 拍の頭で 1、次の拍へ向けて 0（BGM の音から見つけた拍）
 }
 /**
  * フレーム毎に更新する必要のある描画用の定数バッファのうち、手書き風描画に関する定数バッファ更新する

@@ -372,6 +372,8 @@ void StyleLab::render_gui()
 		ImGui::SliderFloat( "輪郭の線の濃さ", & d.line_darkness, 0.f, 1.f );
 		ImGui::SliderFloat( "輪郭の線の走りすぎ（割合）", & d.overshoot, 0.f, 1.f );
 		ImGui::SliderFloat( "面を塗る筆の走りすぎ", & d.fill_overshoot, 0.f, 1.f );
+		ImGui::SliderFloat( "曲の拍に反応する強さ", & d.beat_strength, 0.f, 3.f );
+		ImGui::Text( "今の音の強さ : %.2f・拍の進み具合 : %.2f・拍の数 : %.0f（ステージの倍率が 0 なら反応しない）", graphics_manager_->get_frame_drawing_render_data()->data().accent, graphics_manager_->get_frame_render_data()->data().beat_progress, d.beat_count );
 		ImGui::SliderFloat( "走りすぎの弧の大きさ（画素）", & d.overshoot_size, 5.f, 80.f );
 		ImGui::SliderFloat( "かすれ", & d.dry, 0.f, 1.f );
 		ImGui::SliderFloat( "筆ごとの色のむら", & d.color_jitter, 0.f, 1.f );

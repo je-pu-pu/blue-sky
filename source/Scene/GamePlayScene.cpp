@@ -351,6 +351,12 @@ void GamePlayScene::update()
 
 	Scene::update();
 
+	// BGM の音の強さ × ステージの drawing_accent_scale から拍を見つける（倍率が 0 のステージでは拍が来ない）
+	{
+		const Sound* bgm = resolve( bgm_, "bgm" );
+		beat_tracker_.update( bgm ? bgm->get_current_peak_level() * look_.get_drawing_accent_scale() : 0.f, get_elapsed_time() );
+	}
+
 	style_lab_->render_gui();
 
 	if ( is_blackout_ )

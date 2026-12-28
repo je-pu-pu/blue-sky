@@ -919,7 +919,15 @@ void Direct3D11::present()
 	// デバイスロストは専用の例外で知らせる（WinMain が受け取り、ゲームを起動し直して復旧する）
 	throw_if_device_lost( hr, device_.get(), "Present", __FILE__, __LINE__ );
 
-	// DXGI_STATUS_OCCLUDED（最小化中など）は成功の扱い
+	// DXGI_STATUS_OCCLUDED（ロック中・最小化中など）は成功の扱い。隠れ始め・隠れ終わりはログに残す（表示されない不具合を調べるため）
+	const bool is_occluded = hr == DXGI_STATUS_OCCLUDED;
+
+	if ( is_occluded != is_occluded_ )
+	{
+		std::cout << ( is_occluded ? "[Display] 画面が隠れています（Present : DXGI_STATUS_OCCLUDED）" : "[Display] 画面が隠れなくなりました（Present）" ) << '\n';
+		is_occluded_ = is_occluded;
+	}
+
 	DIRECT_X_FAIL_CHECK( hr );
 }
 

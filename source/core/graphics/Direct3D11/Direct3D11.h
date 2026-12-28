@@ -64,6 +64,7 @@ private:
 
 	DXGI_SWAP_CHAIN_DESC		swap_chain_desc_;		///< 画面の大きさ・形式と、画面への描画の MSAA（スワップチェーン自体は MSAA なし）
 	UINT						swap_chain_buffer_count_ = 1;	///< スワップチェーンのバッファの枚数
+	bool						is_occluded_ = false;			///< 前の Present で、画面が隠れていた（DXGI_STATUS_OCCLUDED。ロック中・最小化中など）
 
 	std::unique_ptr< BackBufferTexture >	back_buffer_texture_;		///< バックバッファへの描画用テクスチャ
 

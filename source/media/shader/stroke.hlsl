@@ -15,6 +15,7 @@ static const int STROKE_HAND_COUNT = 4;
 cbuffer StrokeConstantBuffer : register( b7 )
 {
 	row_major matrix StrokeHandView[ STROKE_HAND_COUNT ];
+	row_major matrix StrokeReproject;	// 今の視点のビュー空間 → 前のフレームの視点のビュー空間（水彩 : 前のフレームの絵の具を引き寄せる）
 	float StrokeWidth;			// 細かい方の筆の幅（画素）
 	float StrokeLag;			// 手の遅れの強さ（0 なら遅れない、1 で手の視点どおり）
 	float StrokeMaxShift;		// 遅れでずれる長さの上限（画素）
@@ -34,6 +35,22 @@ cbuffer StrokeConstantBuffer : register( b7 )
 	float StrokeBeatCount;		// これまでに来た拍の数
 	float StrokeDrawing;		// コマの番号（輪郭の線と丸まる筆を、コマごとに描き直す。拍が来た瞬間にも進む）
 	float StrokeWild;			// そのコマを描く荒さ（コマが始まったときの拍の強さ。コマの間は変えない）
+	float StrokeMedium;			// 絵の具（0 : 不透明に塗り重ねる、1 : 水彩のように半透明に重ね、にじませる）
+	float StrokeWatercolorOpacity;	// 水彩 : 筆 1 本の濃さ
+	float StrokeWatercolorBleed;	// 水彩 : にじみの強さ
+	float StrokeWatercolorWash;		// 水彩 : 下塗りの濃さ
+	float StrokeWatercolorDetail;	// 水彩 : 細かい書き込み（元の絵の模様の線・暗い所の斜線）の強さ
+	float StrokeWatercolorFlow;		// 水彩 : にじみで色が混ざる強さ（0 なら混ざらない）
+	float StrokeWatercolorPool;		// 水彩 : にじみの先に絵の具がたまって濃くなる強さ
+	float StrokeWatercolorFillRatio;	// 水彩 : 面を塗る筆のうち、描く割合（少ないほど 1 本を大きく描く）
+	float StrokeRepaint;			// 水彩 : このフレームに絵の具を置き直すか（0 : 流すだけ、1 : 拍が来た（いくつかの場所で一斉に置き足す）、2 : 一から置く）
+	float StrokeDeltaTime;			// 水彩 : 前のフレームからの秒数
+	float StrokeFlowSpeed;			// 水彩 : 絵の具が流れる速さ（画素 / 1 回の計算）
+	float StrokeBleedDuration;		// 水彩 : 置いてから乾くまでの秒数
+	float StrokeBleedPeriod;		// 水彩 : 場所ごとに絵の具を置き足す周期（秒。始まる時刻は場所ごとにずらす）
+	float StrokeDryness;			// 水彩 : 置いてからの乾き具合（表示用）
+	float StrokeFlowStep;			// 水彩 : 1 フレームの中の何回目の計算か
+	float StrokeFlowPadding;
 };
 
 /**
@@ -346,6 +363,20 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 		return;
 	}
 
+	// 水彩 : 大きな面は下塗りの一度の塗りで見せるので、面を塗る筆は少しだけ描き、その分大きく描く（意味なく筆が多く見えないように）
+	if ( StrokeMedium > 0.5f && s.Color.a < 0.5f && ! is_grass )
+	{
+		if ( frac( s.Params.x * 91.7f + instance_id * 0.37f ) > StrokeWatercolorFillRatio )
+		{
+			return;
+		}
+
+		const float grow = clamp( 0.45f / sqrt( max( StrokeWatercolorFillRatio, 0.01f ) ), 1.f, 2.5f );
+
+		s.Along *= grow;
+		s.Side.xyz *= grow;
+	}
+
 	// 0 本目は元の筆。近くて太すぎるときは、その上に、縦横に分けた細い筆を重ねる（色はそれぞれの場所から拾い直す）
 	float4 pick = float4( -1.f, -1.f, -1.f, -1.f );
 
@@ -444,13 +475,13 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 		[unroll]
 		for ( int e = -1; e <= 1; e += 2 )
 		{
-			const float2 pixel = q[ n ] + moved + side * ( e * pressure * presence );
+			const float2 pixel = q[ n ] + moved + side * ( e * pressure * presence * ( is_line || is_grass ? 1.f : 1.f + StrokeMedium * ( 0.5f + 0.4f * StrokeWatercolorBleed ) ) );
 			const float2 ndc = float2( pixel.x / size.x * 2.f - 1.f, 1.f - pixel.y / size.y * 2.f );
 
 			PS_STROKE_INPUT output;
 
 			output.Position = float4( ndc, ( Projection._33 * depth + Projection._43 ) / depth, 1.f );
-			output.Color = s.Color;
+			output.Color = float4( s.Color.rgb, is_grass ? 0.5f : s.Color.a );	// a : 輪郭の線なら 1、草なら 0.5（水彩で、草だけ濃くくっきり描く）
 			output.Uv = float4( t, e, length( s.Along ) / max( length( s.Side.xyz ), 0.0001f ), seed );
 			output.Pick = pick;
 			output.Shift = float4( moved, 1.f / p[ n ].z, half_width );
@@ -595,6 +626,39 @@ void gs_stroke_line( point GS_STROKE_INPUT input[ 1 ], inout TriangleStream< PS_
 	}
 }
 
+/// 水彩の紙の色
+static const float3 STROKE_PAPER_COLOR = float3( 0.97f, 0.95f, 0.9f );
+
+/// 水彩 : 絵の具の色。掛け合わせて重ねるので、少し明るく鮮やかにしておく（重ねると濃くなる）
+float3 stroke_watercolor_pigment( float3 c )
+{
+	return saturate( style_saturate_color( c, 1.15f ) * 1.08f );
+}
+
+/**
+ * 水彩 : 筆 1 本の濃さの形
+ *
+ * にじみ : 端は大きなむらでゆらぎながら、ぼけて消える。縁 : 乾くときに絵の具が端へ寄るので、縁が少し濃い。
+ * 粒 : 紙の目に絵の具がたまり、ざらつく。筆の中の毛の筋は弱く残す
+ */
+float stroke_watercolor_alpha( float2 px, float t, float v, float seed, float bristle )
+{
+	const float flow = style_value_noise( px * 0.045f + seed * 7.3f ) * 0.65f + style_value_noise( px * 0.15f + seed * 3.1f ) * 0.35f;
+	const float bleed = StrokeWatercolorBleed;
+	const float across = abs( v ) + ( flow - 0.5f ) * 0.7f * bleed;
+	const float along = abs( t ) + ( flow - 0.5f ) * 0.5f * bleed;
+	const float soft = lerp( 0.08f, 0.45f, bleed );
+
+	// 中はにじんで薄く、乾いた縁は細く濃い（縁の手前で絵の具がたまる）
+	const float edge = max( across, along * 0.95f );
+	const float body = ( 1.f - smoothstep( 0.9f - soft * 0.35f, 0.97f, across ) ) * ( 1.f - smoothstep( 0.9f - soft * 0.3f, 0.99f, along ) );
+	const float inside = lerp( 1.f, 0.88f + 0.12f * ( 1.f - smoothstep( 0.f, 0.8f, edge ) ), bleed );
+	const float rim = smoothstep( 0.7f, 0.9f, edge ) * body;
+	const float grain = style_value_noise( px * 0.55f ) * 0.6f + style_value_noise( px * 1.3f + 17.f ) * 0.4f;
+
+	return body * ( inside * 0.92f + 0.12f * rim ) * ( 0.93f + 0.14f * grain ) * ( 0.96f + 0.04f * bristle );	// 濃さのむらは小さく（同じ色の面が、塗りむらに見えないように）
+}
+
 float4 ps_stroke( PS_STROKE_INPUT input ) : SV_Target
 {
 	const float2 px = input.Position.xy;
@@ -645,6 +709,26 @@ float4 ps_stroke( PS_STROKE_INPUT input ) : SV_Target
 
 		alpha = edge * start * finish * dry;
 		c *= 0.92f + 0.16f * bristle;
+
+		[branch]
+		if ( StrokeMedium > 0.5f && abs( input.Color.a - 0.5f ) > 0.1f )
+		{
+			alpha = stroke_watercolor_alpha( px, t, v, seed, bristle );	// 草は、立っているのが分かるよう、不透明のときの形のまま
+		}
+	}
+
+	[branch]
+	if ( StrokeMedium > 0.5f )
+	{
+		// 水彩 : 紙の上の色として出し、下と暗い方を残す（StrokeWatercolorBlend）。筆の薄い所からは、下の色と紙が透ける
+		clip( alpha - 0.01f );
+		// a : 濡れ具合（にじみの計算で、濡れている所ほど色が流れる）。筆ごとに、濡れた上に置いたか乾いた上に置いたかを変える
+		const bool is_grass = abs( input.Color.a - 0.5f ) < 0.1f;
+		// 3 割ほどが濡れた筆（残りは乾いた筆で、形と縁がくっきり残る）。輪郭の線と草は濡らさない
+		const float wet = input.Color.a > 0.4f || frac( seed * 47.3f ) > 0.3f ? 0.f : alpha * lerp( 0.6f, 1.f, frac( seed * 13.9f ) );
+		const float opacity = input.Color.a > 0.5f ? 0.85f : is_grass ? 0.8f : StrokeWatercolorOpacity;	// 草は濃く（立っているのが分かるように）
+
+		return float4( lerp( STROKE_PAPER_COLOR, stroke_watercolor_pigment( is_grass ? c * 0.8f : c ) * STROKE_PAPER_COLOR, saturate( alpha * opacity ) ), wet );
 	}
 
 	clip( alpha - 0.1f );
@@ -658,12 +742,43 @@ BlendState StrokeBlend
 	BlendEnable[ 0 ] = False;
 };
 
+/// 水彩 : 下の色に掛け合わせる（結果 = 下の色 × 筆の出す色）。掛け算なので、重なりの順によらない
+BlendState StrokeWatercolorBlend
+{
+	AlphaToCoverageEnable = False;
+	BlendEnable[ 0 ] = True;
+	SrcBlend = ONE;
+	DestBlend = ONE;
+	BlendOp = MIN;			// 暗い方を残す。同じ色の筆は何本重ねても 1 本の濃さで止まり、塗りむらにならない（違う色は暗い方が見える）
+	SrcBlendAlpha = ONE;
+	DestBlendAlpha = ONE;
+	BlendOpAlpha = MAX;		// a は濡れ具合。いちばん濡れた筆の値を残す
+};
+
 technique11 stroke
 {
 	pass main
 	{
 		SetBlendState( StrokeBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
 		SetDepthStencilState( WriteDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( CompileShader( gs_5_0, gs_stroke() ) );
+		SetPixelShader( CompileShader( ps_5_0, ps_stroke() ) );
+
+		RASTERIZERSTATE = Debug;
+	}
+}
+
+/// 水彩の版 : 下の色に掛け合わせる。重なりの順によらないので深度は使わない（手前の物との前後は、法線と深度のテクスチャで切る）
+technique11 stroke_watercolor
+{
+	pass main
+	{
+		SetBlendState( StrokeWatercolorBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
 
 		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
 		SetHullShader( NULL );
@@ -692,12 +807,48 @@ technique11 stroke_split
 	}
 }
 
+/// 水彩の版 : 下の色に掛け合わせる。重なりの順によらないので深度は使わない（手前の物との前後は、法線と深度のテクスチャで切る）
+technique11 stroke_split_watercolor
+{
+	pass main
+	{
+		SetBlendState( StrokeWatercolorBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( CompileShader( gs_5_0, gs_stroke_split() ) );
+		SetPixelShader( CompileShader( ps_5_0, ps_stroke() ) );
+
+		RASTERIZERSTATE = Debug;
+	}
+}
+
 technique11 stroke_line
 {
 	pass main
 	{
 		SetBlendState( StrokeBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
 		SetDepthStencilState( WriteDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( CompileShader( gs_5_0, gs_stroke_line() ) );
+		SetPixelShader( CompileShader( ps_5_0, ps_stroke() ) );
+
+		RASTERIZERSTATE = Debug;
+	}
+}
+
+/// 水彩の版 : 下の色に掛け合わせる。重なりの順によらないので深度は使わない（手前の物との前後は、法線と深度のテクスチャで切る）
+technique11 stroke_line_watercolor
+{
+	pass main
+	{
+		SetBlendState( StrokeWatercolorBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
 
 		SetVertexShader( CompileShader( vs_5_0, vs_stroke() ) );
 		SetHullShader( NULL );
@@ -768,6 +919,38 @@ float3 stroke_tile_layer( float3 under, StyleSurface s, float2 px, float variant
 	return lerp( under, saturate( c ), brush.g );
 }
 
+Texture2D stroke_foreground : register( t5 );	// 水彩 : 背景でない物（アイテム・敵など）の法線と深度（描いていない所は 0）
+
+/// 水彩 : 背景でない物（アイテム・敵など）の所か（にじませず、くっきり描く）
+bool stroke_is_foreground( float2 px )
+{
+	const int2 c = clamp( int2( px ), int2( 0, 0 ), style_size() - 1 );
+	return stroke_foreground.Load( int3( c, 0 ) ).a != 0.f;
+}
+
+/**
+ * 水彩 : 空の色。周りの円（半径 20 画素）の 12 点を回しながら散らして読み、空の所だけで平均する（升目の塊が出ないように、なめらかに）
+ */
+float3 stroke_sky_color( float2 px )
+{
+	const float turn = style_hash12( px ) * 6.2832f;
+	float3 sum = style_color_at( px );
+	float weight = 1.f;
+
+	[unroll]
+	for ( int n = 0; n < 12; ++n )
+	{
+		const float angle = n * 2.39996f + turn;
+		const float2 q = px + float2( cos( angle ), sin( angle ) ) * 20.f * sqrt( ( n + 0.5f ) / 12.f );
+		const float w = style_normal_depth_at( q ).a >= STYLE_FAR ? 1.f : 0.f;
+
+		sum += style_color_at( q ) * w;
+		weight += w;
+	}
+
+	return sum / weight;
+}
+
 /**
  * 下塗り用の、軽い「筆で塗る」（style_paint と同じ作り）
  *
@@ -822,19 +1005,303 @@ float4 ps_stroke_under( COMMON_POS_UV input ) : SV_Target
 
 	const float3 c = stroke_under_paint( q, seed );
 
-	return float4( c * ( style_normal_depth_at( q ).a >= STYLE_FAR ? 1.f : 0.85f ), 1.f );
+	const bool is_far = style_normal_depth_at( q ).a >= STYLE_FAR;
+
+	[branch]
+	if ( StrokeMedium > 0.5f && stroke_is_foreground( px ) )
+	{
+		// 水彩 : 背景でない物（アイテム・敵など）は不透明の下塗りのまま。にじませず、上に不透明の筆で描く
+		return float4( c, 0.f );
+	}
+
+	[branch]
+	if ( StrokeMedium > 0.5f && is_far )
+	{
+		// 水彩 : 空は筆を置かず、広く色をならして一度で塗る（空の箱の面の境目で色が変わっても、筆の縁が輪郭のように出ない）。
+		// いつも濡らしておき、にじみで色を溶かし合わせる
+		const float3 sky = style_saturate_color( stroke_sky_color( q ), StyleSaturation );
+		const float bloom = style_value_noise( q * 0.003f + seed * 0.2f );
+		const float wash = saturate( StrokeWatercolorWash * 0.85f * ( 0.94f + 0.12f * bloom ) );
+
+		return float4( lerp( STROKE_PAPER_COLOR, stroke_watercolor_pigment( sky ) * STROKE_PAPER_COLOR, wash ), 0.9f );
+	}
+
+	[branch]
+	if ( StrokeMedium > 0.5f )
+	{
+		// 水彩 : 紙に薄く色を敷いた下塗り。濃さは場所ごとにむらを付け、紙の目でざらつかせる（空は少し濃く、物体の上は筆で重ねるので薄く）
+		const float bloom = style_value_noise( q * 0.005f + seed * 0.3f ) * 0.7f + style_value_noise( q * 0.02f ) * 0.3f;
+		const float grain = style_value_noise( q * 0.7f );
+		const float wash = saturate( StrokeWatercolorWash * ( is_far ? 0.85f : 0.9f ) * ( 0.93f + 0.14f * bloom ) * ( 0.96f + 0.08f * grain ) );	// むらは小さく
+
+		// a : 濡れ具合。大きなむらで、濡れた所と乾いた所を分ける（濡れた所どうしで、色がにじんで混ざる）
+		const float wet = smoothstep( 0.55f, 0.8f, style_value_noise( q * 0.004f + seed * 0.2f + 31.f ) ) * 0.7f;	// 濡れた所はまばら
+
+		return float4( lerp( STROKE_PAPER_COLOR, max( stroke_watercolor_pigment( c ), 0.22f ) * STROKE_PAPER_COLOR, wash ), wet );	// 暗い色も黒までは沈めない
+	}
+
+	return float4( c * ( is_far ? 1.f : 0.85f ), 1.f );
 }
 
 technique11 post_effect_stroke_under
 {
 	pass main
 	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );	// 前に描いた筆の重ね方（掛け合わせ）を引き継がない
 		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
 		SetVertexShader( CompileShader( vs_4_0, vs_post_effect() ) );
 		SetHullShader( NULL );
 		SetDomainShader( NULL );
 		SetGeometryShader( NULL );
 		SetPixelShader( CompileShader( ps_4_0, ps_stroke_under() ) );
+
+		RASTERIZERSTATE = Default;
+	}
+}
+
+// ---------------------------------------------------------------- 水彩 : にじみの計算と仕上げ
+
+Texture2D stroke_reference : register( t3 );	// 元の絵（水彩の仕上げで、細かい書き込みに使う）
+
+/// 濡れた絵の具の層（色・a は濡れ具合）
+float4 stroke_wash_at( float2 px )
+{
+	const int2 c = clamp( int2( px ), int2( 0, 0 ), style_size() - 1 );
+	return source_texture.Load( int3( c, 0 ) );
+}
+
+float3 stroke_reference_at( float2 px )
+{
+	const int2 c = clamp( int2( px ), int2( 0, 0 ), style_size() - 1 );
+	return stroke_reference.Load( int3( c, 0 ) ).rgb;
+}
+
+Texture2D stroke_fresh : register( t4 );	// 水彩 : このフレームに置く絵の具（下塗りと面を塗る筆。a は濡れ具合）
+
+SamplerState stroke_linear_sampler
+{
+	Filter = MIN_MAG_MIP_LINEAR;
+	AddressU = Clamp;
+	AddressV = Clamp;
+	AddressW = Clamp;
+};
+
+float4 stroke_fresh_at( float2 px )
+{
+	const int2 c = clamp( int2( px ), int2( 0, 0 ), style_size() - 1 );
+	return stroke_fresh.Load( int3( c, 0 ) );
+}
+
+/// 紙の上の絵の具（前の回の結果）を、画素の間も補って読む
+float4 stroke_flow_at( float2 px )
+{
+	return source_texture.SampleLevel( stroke_linear_sampler, px / float2( style_size() ), 0 );
+}
+
+/// 水彩 : にじみやすさ（0.25〜1.75 倍）。画面の場所ごとの大きなむらで、ゆっくり動く
+float stroke_bleed_ease( float2 px )
+{
+	return lerp( 0.25f, 1.75f, smoothstep( 0.2f, 0.8f, style_value_noise( px * 0.0025f + float2( Time * 0.02f, 53.f ) ) ) );
+}
+
+/// 今の画面の点が、前のフレームの画面ではどこにあったか（画面の外・カメラの後ろなら false）
+bool stroke_previous_px( float2 px, float depth, out float2 previous )
+{
+	const float2 ndc = float2( px.x / StrokeScreen.x * 2.f - 1.f, 1.f - px.y / StrokeScreen.y * 2.f );
+	const bool is_sky = depth >= STYLE_FAR;
+	const float z = is_sky ? 1.f : depth;
+	const float3 view_position = float3( ndc.x * z / Projection._11, ndc.y * z / Projection._22, z );
+	const float3 p = mul( float4( view_position, is_sky ? 0.f : 1.f ), StrokeReproject ).xyz;	// 空は向きだけ回す（どこまでも遠い）
+	const float4 clip = mul( float4( p, 1.f ), Projection );
+
+	previous = float2( ( clip.x / clip.w + 1.f ) * 0.5f * StrokeScreen.x, ( 1.f - clip.y / clip.w ) * 0.5f * StrokeScreen.y );
+
+	return clip.w > 0.01f && all( previous >= 0.f ) && all( previous < StrokeScreen );
+}
+
+/**
+ * 水彩 : にじみ。紙の上の絵の具を、前の回から引き継いで少しずつ流す（1 フレームに 2 回）
+ *
+ * 1. 前のフレームの絵の具を、深度と視点の行列で今の画面の位置へ引き寄せる（視点が動いても、絵の具は物にくっついたまま）
+ * 2. 流す : ゆっくり変わる渦と、濡れた所から乾いた所へ広がる流れで、色を運ぶ（流れを遡った所の色を持ってくる）
+ * 3. 混ぜる : 濡れた隣どうしで色をならす。違う色どうしが、境で少しずつ混ざっていく。物の輪郭（深度の違う所）はまたがない
+ * 4. 濡れが紙に染みて広がり、広がった先（周りが乾いている所）に絵の具がたまって濃くなる。時間とともに乾いて止まる
+ * 5. 乾いた所は、このフレームに置く絵の具へ寄せる（にじまない所は、今の絵のまま）
+ * にじみやすさ（stroke_bleed_ease）は場所ごとに違い、ゆっくり動く。流れ・混ざり・濡れの広がりを速め、乾くのを遅くする。
+ * 濡れた絵の具は、場所ごとに時刻をずらして周期ごとに置き足す（いつも画面のどこかで、にじみが始まっている）。拍が来たら、いくつかの場所で一斉に置き足す
+ */
+float4 ps_stroke_watercolor_flow( COMMON_POS_UV input ) : SV_Target
+{
+	const float2 px = input.Position.xy;
+	const float4 fresh = stroke_fresh_at( px );
+
+	[branch]
+	if ( StrokeRepaint > 1.5f )
+	{
+		return fresh;
+	}
+
+	[branch]
+	if ( stroke_is_foreground( px ) )
+	{
+		return float4( fresh.rgb, 0.f );	// 背景でない物（アイテム・敵など）は、にじませない
+	}
+
+	const float depth = style_normal_depth_at( px ).a;
+	float2 from;
+
+	[branch]
+	if ( ! stroke_previous_px( px, depth, from ) )
+	{
+		return fresh;	// 画面の外から入ってきた所は、このフレームに置く絵の具のまま
+	}
+
+	// 流れの場 : ゆっくり変わる渦（雑音の勾配を 90 度回す）＋濡れた所から乾いた所へ広がる流れ
+	const float time = Time * 0.12f;
+	const float2 np = from * 0.006f;
+	const float n0 = style_value_noise( np + time );
+	const float nx = style_value_noise( np + float2( 0.05f, 0.f ) + time );
+	const float ny = style_value_noise( np + float2( 0.f, 0.05f ) + time );
+	const float2 curl = float2( ny - n0, n0 - nx ) / 0.05f;
+
+	const float4 here = stroke_flow_at( from );
+	const float2 grad = float2(
+		stroke_flow_at( from + float2( 3.f, 0.f ) ).a - stroke_flow_at( from - float2( 3.f, 0.f ) ).a,
+		stroke_flow_at( from + float2( 0.f, 3.f ) ).a - stroke_flow_at( from - float2( 0.f, 3.f ) ).a ) / 6.f;
+	const float ease = stroke_bleed_ease( px );
+	const float2 velocity = ( curl * 0.5f - grad * 40.f ) * StrokeFlowSpeed * here.a * ease;
+
+	const float2 at = from - velocity;
+	const float4 s = stroke_flow_at( at );
+
+	// 混ぜる（濡れた隣どうし）
+	static const float2 AROUND[ 4 ] = { float2( 1.5f, 0.f ), float2( -1.5f, 0.f ), float2( 0.f, 1.5f ), float2( 0.f, -1.5f ) };
+	float3 sum = s.rgb;
+	float weight = 1.f;
+	float around_wet = 0.f;
+
+	[unroll]
+	for ( int n = 0; n < 4; ++n )
+	{
+		const float4 o = stroke_flow_at( at + AROUND[ n ] );
+		const float od = style_normal_depth_at( px + AROUND[ n ] * 2.f ).a;
+		const float same = abs( od - depth ) < depth * 0.08f + 0.05f ? 1.f : 0.1f;
+		const float w = o.a * s.a * same * saturate( StrokeWatercolorFlow * ease );
+
+		sum += o.rgb * w;
+		weight += w;
+		around_wet += o.a * same;
+	}
+
+	float3 rgb = sum / weight;
+	around_wet /= 4.f;
+
+	// 濡れが紙に染みて広がる（紙の目で、広がる先をぎざぎざに）。広がった先には絵の具がたまる
+	const float paper = style_value_noise( px * 0.12f ) * 0.7f + style_value_noise( px * 0.5f ) * 0.3f;
+	float wet = max( s.a, around_wet * lerp( 0.8f, 1.f, paper ) * lerp( 0.97f, 1.015f, saturate( ease - 0.5f ) ) );	// にじみやすい所ほど遠くまで広がる
+	const float front = saturate( s.a - around_wet ) * step( 0.05f, s.a );
+
+	rgb *= 1.f - StrokeWatercolorPool * front * 0.04f;
+
+	// 乾く（1 フレームに 2 回流すので、1 回の分は半分の時間）
+	wet *= exp( -StrokeDeltaTime * 0.5f * 2.5f / ( max( StrokeBleedDuration, 0.05f ) * ease ) );	// にじみやすい所ほど乾くのが遅い
+
+	// このフレームに置く絵の具へ寄せる。乾いた所は強く、濡れた所も少しずつ（引き継いだ絵の具が今の絵から離れすぎると、
+	// 視点が動いて新しく画面に入った所との境目が、前のフレームの画面の縁の形で見えてしまう）
+	rgb = lerp( rgb, fresh.rgb, 0.04f + ( 1.f - saturate( wet * 2.f ) ) * 0.25f );
+
+	// 置き足す : 濡れた絵の具を、今の上に置く（1 フレームに 1 回だけ）。場所ごとに時刻をずらした周期が来た所と、拍が来たときに選ばれた所
+	const float period = max( StrokeBleedPeriod, 0.1f );
+	const float phase = style_value_noise( px * 0.003f + 91.f ) * 4.f;	// 場所ごとの時刻のずれ（周期の 4 回分まで。なめらかに変わるので、始まる所が帯のように画面を移っていく）
+	const bool is_cycle = floor( Time / period + phase ) != floor( ( Time - StrokeDeltaTime ) / period + phase );
+	const bool is_beat = StrokeRepaint > 0.5f && style_value_noise( px * 0.004f + StrokeBeatCount * 7.31f ) > 0.62f;
+
+	[branch]
+	if ( StrokeFlowStep < 0.5f && ( is_cycle || is_beat ) )
+	{
+		rgb = lerp( rgb, fresh.rgb, 0.6f + 0.4f * fresh.a );
+		wet = max( max( wet * 0.4f, fresh.a ), 0.6f * saturate( ease ) );
+	}
+
+	return float4( rgb, wet );
+}
+
+/**
+ * 水彩 : 仕上げ。にじませた層に、細かい書き込みを重ねて画面へ
+ *
+ * 大きな面はにじみと色のたまりで見せ、細部は元の絵の模様の線と、暗い所の細かい斜線で書き込む（遠くの空には書き込まない）
+ */
+float4 ps_stroke_watercolor_finish( COMMON_POS_UV input ) : SV_Target
+{
+	const float2 px = input.Position.xy;
+	const float2 seed = style_boil_seed();
+	float3 c = stroke_wash_at( px ).rgb;
+
+	const float4 nd = style_normal_depth_at( px );
+
+	[branch]
+	if ( nd.a < STYLE_FAR && StrokeWatercolorDetail > 0.f && ! stroke_is_foreground( px ) )
+	{
+		// 模様の線 : 元の絵の明るさの差（ゆらして、ところどころ途切れさせる）
+		const float2 q = px + style_wobble( px, seed, 40.f, 1.2f );
+		// 暗い線（目地・窓の枠など）: その点の近くの明るさが、周りの輪（3 画素）の明るさより暗い所。明るい粒は拾わない
+		float center = 0.f;
+		float around = 0.f;
+
+		[unroll]
+		for ( int n = 0; n < 8; ++n )
+		{
+			const float2 d = float2( cos( n * 0.7854f ), sin( n * 0.7854f ) );
+			center += style_luma( stroke_reference_at( q + d * 0.7f ) );
+			around += style_luma( stroke_reference_at( q + d * 3.f ) );
+		}
+
+		float line_value = smoothstep( 0.03f, 0.1f, ( around - center ) / 8.f );
+		line_value *= smoothstep( 0.3f, 0.55f, style_value_noise( px * 0.08f + seed * 7.f ) );
+		line_value *= 0.6f + 0.4f * style_value_noise( px * 0.9f + seed * 3.f );		// ペンの粒
+
+		// 斜線 : 元の絵の暗い所と陰に、細かく
+		const float3 reference = stroke_reference_at( px );
+		const float darkness = saturate( ( 1.f - style_luma( reference ) ) * 0.9f + ( 1.f - style_light( nd ) ) * 0.6f - 0.55f );
+		const float hatch = style_hatch( px, seed, 0.785f, 5.f ) * smoothstep( 0.1f, 0.3f, darkness );
+
+		// 書き込みの色 : その場所の色を暗くした色（掛け合わせて重ねる）
+		const float3 ink = saturate( reference * 0.45f + 0.05f );
+		const float amount = saturate( max( line_value * 0.8f, hatch * 0.45f ) * StrokeWatercolorDetail );
+
+		c *= lerp( float3( 1.f, 1.f, 1.f ), ink, amount );
+	}
+
+	return float4( c, 1.f );
+}
+
+technique11 post_effect_stroke_watercolor_flow
+{
+	pass main
+	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
+		SetVertexShader( CompileShader( vs_4_0, vs_post_effect() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_stroke_watercolor_flow() ) );
+
+		RASTERIZERSTATE = Default;
+	}
+}
+
+technique11 post_effect_stroke_watercolor_finish
+{
+	pass main
+	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
+		SetVertexShader( CompileShader( vs_4_0, vs_post_effect() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_stroke_watercolor_finish() ) );
 
 		RASTERIZERSTATE = Default;
 	}

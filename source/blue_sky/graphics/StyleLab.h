@@ -46,9 +46,10 @@ public:
 		Focus = 7,				///< 描き込みの濃淡（大きな筆で塗り、模様はところどころだけ描き込む）
 		Stroke = 8,				///< 筆を 1 本ずつ描く（面から作った筆のデータを、1 本ずつ曲がった帯で描く。輪郭からはみ出す）
 		StrokeLag = 9,			///< 筆を 1 本ずつ描く ＋ 手の遅れ（視点を追いかける「手」で描き、動くと遅れて揺れる）
+		StrokeWatercolor = 10,	///< 筆を 1 本ずつ描く（水彩 : 半透明に重ね、にじませる）
 	};
 
-	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus・stroke・stroke_lag）から。知らない名前なら nullopt
+	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus・stroke・stroke_lag・stroke_watercolor）から。知らない名前なら nullopt
 	static std::optional< Mode > parse_mode( const string_t& name );
 
 	/// 表示用の名前
@@ -66,11 +67,17 @@ private:
 	std::unique_ptr< core::graphics::RenderTargetTexture > normal_depth_texture_;
 	std::unique_ptr< stroke::StrokeRenderer > stroke_renderer_;
 	std::unique_ptr< core::graphics::Texture > brush_tile_texture_;		///< 下塗りの筆の跡（先に 1 回だけ描く）
+	std::unique_ptr< core::graphics::RenderTargetTexture > wash_textures_[ 2 ];	///< 水彩 : このフレームに置く絵の具（下塗りと面を塗る筆。色・a は濡れ具合）
+	std::unique_ptr< core::graphics::RenderTargetTexture > flow_textures_[ 2 ];	///< 水彩 : 紙の上の絵の具（前のフレームから引き継いで流す。色・a は濡れ具合）。交互に使う
+	std::size_t flow_current_ = 0;		///< flow_textures_ のうち、今の絵の具がある方
+	bool is_flow_ready_ = false;		///< flow_textures_ に絵の具を置いたか（まだなら一から置く）
+	std::unique_ptr< core::graphics::RenderTargetTexture > foreground_texture_;	///< 水彩 : 背景でない物（アイテム・敵など）の法線と深度。描いた所はにじませず、くっきり描く
 
 	/// 筆を 1 本ずつ描く表現か（画面の後処理ではなく、物体ごとの筆のデータを描く）
-	bool is_stroke_mode() const { return mode_ == Mode::Stroke || mode_ == Mode::StrokeLag; }
+	bool is_stroke_mode() const { return mode_ == Mode::Stroke || mode_ == Mode::StrokeLag || mode_ == Mode::StrokeWatercolor; }
 
 	void render_strokes();
+	void render_watercolor_strokes( core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader );
 
 	core::graphics::Shader* get_style_shader() const;
 

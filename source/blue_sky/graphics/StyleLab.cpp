@@ -29,6 +29,7 @@ std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 	if ( name == "focus" ) { return Mode::Focus; }
 	if ( name == "stroke" ) { return Mode::Stroke; }
 	if ( name == "stroke_lag" ) { return Mode::StrokeLag; }
+	if ( name == "stroke_watercolor" ) { return Mode::StrokeWatercolor; }
 	if ( name == "none" ) { return Mode::None; }
 
 	return std::nullopt;
@@ -48,6 +49,7 @@ const char_t* StyleLab::get_mode_name( Mode mode )
 		case Mode::Focus:				return "描き込みの濃淡";
 		case Mode::Stroke:				return "筆を 1 本ずつ描く";
 		case Mode::StrokeLag:			return "筆を 1 本ずつ描く ＋ 手の遅れ";
+		case Mode::StrokeWatercolor:	return "筆を 1 本ずつ描く（水彩）";
 		default:				return "なし";
 	}
 }
@@ -66,6 +68,7 @@ StyleLab::Mode StyleLab::get_next_mode( Mode mode )
 		case Mode::Paint:				return Mode::Focus;
 		case Mode::Focus:				return Mode::Stroke;
 		case Mode::Stroke:				return Mode::StrokeLag;
+		case Mode::StrokeLag:			return Mode::StrokeWatercolor;
 		default:						return Mode::None;
 	}
 }
@@ -142,7 +145,8 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		case StyleLab::Mode::InkDetail:			return ink_detail;
 		case StyleLab::Mode::WatercolorDetail:	return watercolor_detail;
 		case StyleLab::Mode::Stroke:
-		case StyleLab::Mode::StrokeLag:			// 空と地面・下塗りに使う
+		case StyleLab::Mode::StrokeLag:
+		case StyleLab::Mode::StrokeWatercolor:	// 空と地面・下塗りに使う
 		case StyleLab::Mode::Paint:				return paint;
 		case StyleLab::Mode::Focus:				return focus;
 		default:							return none;
@@ -192,6 +196,7 @@ int get_shader_mode( StyleLab::Mode mode )
 		case StyleLab::Mode::WatercolorDetail:	return 2;
 		case StyleLab::Mode::Stroke:
 		case StyleLab::Mode::StrokeLag:
+		case StyleLab::Mode::StrokeWatercolor:
 		case StyleLab::Mode::Paint:				return 3;
 		case StyleLab::Mode::Focus:				return 4;
 		default:								return 0;
@@ -226,6 +231,7 @@ void StyleLab::set_mode( Mode mode )
 		}
 
 		stroke_renderer_->get_data().lag = mode_ == Mode::StrokeLag ? 1.8f : 0.f;
+		stroke_renderer_->get_data().medium = mode_ == Mode::StrokeWatercolor ? 1.f : 0.f;
 	}
 
 	debug_log( string_t( "[StyleLab] 表現 : " ) + get_mode_name( mode_ ) );
@@ -265,6 +271,19 @@ void StyleLab::end()
 	graphics_manager_->set_render_target( normal_depth_texture_.get() );
 	graphics_manager_->render_objects_normal_depth();
 
+	// 水彩 : 背景でない物（アイテム・敵など）の印。同じく見えている面だけを書く
+	if ( is_stroke_mode() && stroke_renderer_ && stroke_renderer_->get_data().medium > 0.5f )
+	{
+		if ( ! foreground_texture_ )
+		{
+			foreground_texture_.reset( graphics_manager_->create_render_target_texture( core::graphics::PixelFormat::R16G16B16A16_FLOAT ) );
+		}
+
+		foreground_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
+		graphics_manager_->set_render_target( foreground_texture_.get() );
+		graphics_manager_->render_objects_normal_depth( ObjectLayer::FOREGROUND );
+	}
+
 	if ( ! style_shader )
 	{
 		// シェーダーが無い（読み込みに失敗した）ときは、色をそのまま出す
@@ -293,6 +312,94 @@ void StyleLab::end()
 }
 
 /// 下塗りを画面に出し、その上に筆を 1 本ずつ描く
+/**
+ * 水彩 : 大きな面はにじみと色のたまりで、細部は細かい書き込みで描く
+ *
+ * 1. 下塗りと面を塗る筆を、濡れた絵の具の層（wash_textures_。a は濡れ具合）に描く
+ * 2. にじみの計算を繰り返す（濡れた所どうしで色が流れて混ざり、流れの先に絵の具がたまる。届く距離は回ごとに倍にする）
+ * 3. 仕上げで画面へ（元の絵の模様の線と、暗い所の斜線を書き込む）
+ * 4. 輪郭の線と丸まる筆を重ねる
+ */
+void StyleLab::render_watercolor_strokes( core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader )
+{
+	auto* flow_shader = graphics_manager_->get_shader( "post_effect_stroke_watercolor_flow" );
+	auto* finish_shader = graphics_manager_->get_shader( "post_effect_stroke_watercolor_finish" );
+
+	if ( ! flow_shader || ! finish_shader )
+	{
+		return;
+	}
+
+	if ( ! wash_textures_[ 0 ] )
+	{
+		for ( auto& texture : wash_textures_ )
+		{
+			texture.reset( graphics_manager_->create_render_target_texture( core::graphics::PixelFormat::R16G16B16A16_FLOAT ) );
+		}
+	}
+
+	// 1. 下塗り → 面を塗る筆
+	under_shader->set_texture_at( 1, normal_depth );
+	under_shader->set_texture_at( 2, brush_tile_texture_.get() );
+	under_shader->set_texture_at( 5, foreground );
+	graphics_manager_->set_post_effect_shader( under_shader );
+	graphics_manager_->render_post_effect( color_texture_.get(), wash_textures_[ 0 ].get() );
+	under_shader->set_texture_at( 1, nullptr );
+	under_shader->set_texture_at( 2, nullptr );
+	under_shader->set_texture_at( 5, nullptr );
+
+	graphics_manager_->set_render_target( wash_textures_[ 0 ].get() );
+	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::FILL, ObjectLayer::BACKGROUND );
+
+	// 2. にじみ : 紙の上の絵の具（前のフレームから引き継ぐ）を、今の視点の位置へ引き寄せてから流す。1 フレームに 2 回
+	if ( ! flow_textures_[ 0 ] )
+	{
+		for ( auto& texture : flow_textures_ )
+		{
+			texture.reset( graphics_manager_->create_render_target_texture( core::graphics::PixelFormat::R16G16B16A16_FLOAT ) );
+		}
+
+		is_flow_ready_ = false;
+	}
+
+	static constexpr int FLOW_STEPS = 2;
+
+	graphics_manager_->set_post_effect_shader( flow_shader );
+	flow_shader->set_texture_at( 1, normal_depth );
+	flow_shader->set_texture_at( 4, wash_textures_[ 0 ]->resolve_for_sampling() );
+	flow_shader->set_texture_at( 5, foreground );
+
+	for ( int step = 0; step < FLOW_STEPS; ++step )
+	{
+		stroke_renderer_->set_flow_step( step, ! is_flow_ready_ );
+		graphics_manager_->render_post_effect( flow_textures_[ flow_current_ ].get(), flow_textures_[ 1 - flow_current_ ].get() );
+		flow_current_ = 1 - flow_current_;
+		is_flow_ready_ = true;
+	}
+
+	flow_shader->set_texture_at( 1, nullptr );
+	flow_shader->set_texture_at( 4, nullptr );
+	flow_shader->set_texture_at( 5, nullptr );
+	stroke_renderer_->set_flow_step( 0, false );
+
+	// 3. 仕上げ（細かい書き込み）
+	finish_shader->set_texture_at( 1, normal_depth );
+	finish_shader->set_texture_at( 3, color );
+	finish_shader->set_texture_at( 5, foreground );
+	graphics_manager_->set_post_effect_shader( finish_shader );
+	graphics_manager_->render_post_effect( flow_textures_[ flow_current_ ].get() );
+	finish_shader->set_texture_at( 1, nullptr );
+	finish_shader->set_texture_at( 3, nullptr );
+	finish_shader->set_texture_at( 5, nullptr );
+
+	// 4. 背景の輪郭の線と丸まる筆
+	graphics_manager_->set_default_render_target();
+	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::LINE, ObjectLayer::BACKGROUND );
+
+	// 5. 背景でない物（アイテム・敵など）は、背景に埋もれないよう、不透明の筆でくっきり描く
+	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::ALL, ObjectLayer::FOREGROUND, true );
+}
+
 void StyleLab::render_strokes()
 {
 	auto* color = color_texture_->resolve_for_sampling();
@@ -313,6 +420,14 @@ void StyleLab::render_strokes()
 
 	// 筆どうしの前後だけを深度で決めるので、元の絵の深度は消す（元の絵の前後は、法線と深度のテクスチャと比べる）
 	graphics_manager_->clear_default_view();
+
+	if ( stroke_renderer_->get_data().medium > 0.5f )
+	{
+		render_watercolor_strokes( color, normal_depth, foreground_texture_ ? foreground_texture_->resolve_for_sampling() : nullptr, under_shader );
+		graphics_manager_->set_post_effect_shader( previous_shader );
+		graphics_manager_->set_input_layout( "main" );
+		return;
+	}
 
 	under_shader->set_texture_at( 1, normal_depth );
 	under_shader->set_texture_at( 2, brush_tile_texture_.get() );
@@ -372,6 +487,27 @@ void StyleLab::render_gui()
 		ImGui::SliderFloat( "輪郭の線の濃さ", & d.line_darkness, 0.f, 1.f );
 		ImGui::SliderFloat( "輪郭の線の走りすぎ（割合）", & d.overshoot, 0.f, 1.f );
 		ImGui::SliderFloat( "面を塗る筆の走りすぎ", & d.fill_overshoot, 0.f, 1.f );
+		{
+			bool is_watercolor = d.medium > 0.5f;
+
+			if ( ImGui::Checkbox( "水彩（半透明に重ね、にじませる）", & is_watercolor ) ) { d.medium = is_watercolor ? 1.f : 0.f; }
+		}
+
+		if ( d.medium > 0.5f )
+		{
+			ImGui::SliderFloat( "水彩 : 筆 1 本の濃さ", & d.watercolor_opacity, 0.05f, 1.f );
+			ImGui::SliderFloat( "水彩 : にじみ", & d.watercolor_bleed, 0.f, 1.f );
+			ImGui::SliderFloat( "水彩 : 下塗りの濃さ", & d.watercolor_wash, 0.f, 1.f );
+			ImGui::SliderFloat( "水彩 : 面を塗る筆の割合", & d.watercolor_fill_ratio, 0.f, 1.f );
+			ImGui::SliderFloat( "水彩 : 置いてから乾くまで（秒）", & d.bleed_duration, 0.1f, 5.f );
+			ImGui::SliderFloat( "水彩 : 場所ごとに置き足す周期（秒）", & d.bleed_period, 0.5f, 10.f );
+			ImGui::SliderFloat( "水彩 : 絵の具が流れる速さ", & d.flow_speed, 0.f, 4.f );
+			ImGui::Text( "前の拍からの乾き具合 : %.2f", d.dryness );
+			ImGui::SliderFloat( "水彩 : にじみで色が混ざる強さ", & d.watercolor_flow, 0.f, 1.f );
+			ImGui::SliderFloat( "水彩 : にじみの先に絵の具がたまる強さ", & d.watercolor_pool, 0.f, 1.f );
+			ImGui::SliderFloat( "水彩 : 細かい書き込み", & d.watercolor_detail, 0.f, 2.f );
+		}
+
 		ImGui::SliderFloat( "曲の拍に反応する強さ", & d.beat_strength, 0.f, 3.f );
 		ImGui::Text( "今の音の強さ : %.2f・拍の進み具合 : %.2f・拍の数 : %.0f（ステージの倍率が 0 なら反応しない）", graphics_manager_->get_frame_drawing_render_data()->data().accent, graphics_manager_->get_frame_render_data()->data().beat_progress, d.beat_count );
 		ImGui::SliderFloat( "走りすぎの弧の大きさ（画素）", & d.overshoot_size, 5.f, 80.f );

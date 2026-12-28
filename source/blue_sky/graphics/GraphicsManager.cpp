@@ -471,6 +471,8 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::post_effect::RecolorShader >( "post_effect_recolor", "2d", "post_effect_recolor" );
 	create_named_shader< shader::post_effect::StyleShader >( "post_effect_style", "2d", "post_effect_style" );
 	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_under", "2d", "post_effect_stroke_under" );	// 筆を 1 本ずつ描く表現の下塗り
+	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_watercolor_flow", "2d", "post_effect_stroke_watercolor_flow" );	// 水彩 : にじみ（前のフレームから引き継いで流す）
+	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_watercolor_finish", "2d", "post_effect_stroke_watercolor_finish" );	// 水彩 : 仕上げ（細かい書き込み）
 
 	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_id_to_color", "2d", "post_effect_id_to_color" );
 	create_named_shader< shader::post_effect::NoiseShader >( "post_effect_noise", "2d", "post_effect_noise" );
@@ -1025,7 +1027,7 @@ void GraphicsManager::render_objects_velocity() const
  *
  * 呼び出し側で R16G16B16A16_FLOAT の描画先を結び、0 で消しておくこと。メインのパスの深度を使い回すので、メインのパスの直後に呼ぶ
  */
-void GraphicsManager::render_objects_normal_depth() const
+void GraphicsManager::render_objects_normal_depth( ObjectLayer layer ) const
 {
 	// 骨で動く物は、頂点の並びも位置の求め方も違うので、別のシェーダーで描く（同じもので描くと形が崩れる）
 	const auto* shader = const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth" );
@@ -1037,7 +1039,7 @@ void GraphicsManager::render_objects_normal_depth() const
 		{
 			s->render_model( model );
 		}
-	} );
+	}, layer );
 }
 
 /// 見えている物体を、物体ごとの定数を結んで、指定したシェーダーで 1 個ずつ描く（速度・法線と深度のパス）
@@ -1050,7 +1052,7 @@ void GraphicsManager::render_objects_with_shader( const core::graphics::Shader* 
 }
 
 /// 見えている物体を、物体ごとの定数を結んで 1 個ずつ渡す
-void GraphicsManager::render_objects_with( const std::function< void ( const Model*, const core::Transform& ) >& function ) const
+void GraphicsManager::render_objects_with( const std::function< void ( const Model*, const core::Transform& ) >& function, ObjectLayer layer ) const
 {
 	get_frame_render_data()->bind_to_all();
 
@@ -1071,6 +1073,12 @@ void GraphicsManager::render_objects_with( const std::function< void ( const Mod
 		// カメラの視錐台の外の物は描かない（定数を書いていないことがある）。線だけで面の無い模型も描かない（以前はここで落ちた）。
 		// 面を隠している物（一人称のときの自分の体など）も、本体のパスと同じく描かない
 		if ( ! model || ! model->get_mesh() || ! target.render->should_draw_mesh() || ! system->is_visible( target, ecs::ObjectRenderDataSystem::VisibleInCamera ) )
+		{
+			continue;
+		}
+
+		// 影だけを落とす物（一人称の自分の体）は描かない
+		if ( target.render->is_shadow_only || ( layer != ObjectLayer::ALL && target.render->is_background != ( layer == ObjectLayer::BACKGROUND ) ) )
 		{
 			continue;
 		}

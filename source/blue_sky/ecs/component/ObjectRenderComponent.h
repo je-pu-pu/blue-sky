@@ -36,6 +36,8 @@ struct ObjectRenderComponent : public core::ecs::Component
 
 	/// 種類の決まりで今だけ隠す（風船がプレイヤーに持たれて点滅しているとき。is_* の値を変えずに隠す。毎フレーム決め直す）
 	bool			is_hidden = false;
+	bool			is_shadow_only = false;		///< 影だけを落とす物か（一人称の自分の体。カメラは体の中にあり、本体のパスでは面が裏を向いて描かれない。面の向きを見ない筆などのパスにも入れない）
+	bool			is_background = false;		///< 背景（ステージに置く動かない物）か。手描き風の水彩では、背景だけをにじませ、ほかの物（アイテム・敵など）はくっきり描く
 
 	/// 定数を書くか（隠していないときの is_visible）
 	bool should_write_constants() const { return is_visible && ! is_hidden; }

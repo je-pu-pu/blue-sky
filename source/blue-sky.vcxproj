@@ -199,14 +199,22 @@
     <ClCompile Include="blue_sky\ecs\system\PlayerInputSystem.cpp" />
     <ClCompile Include="blue_sky\ObjectUpdater.cpp" />
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\BinocularsSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\ChaseInputSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\FocusSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\GunSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\HealthSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\HealthTimerSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\HidingSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\InteractSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerViewSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\PostureSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\ToolSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="core\graphics\DebugDraw.h" />
@@ -568,15 +576,23 @@
     <ClInclude Include="blue_sky\ObjectUpdater.h" />
     <ClInclude Include="blue_sky\ecs\ContactRules.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\BinocularsSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\ChaseInputSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\FocusSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\GunSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\HealthSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\HealthTimerSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\HidingSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\InteractSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerViewSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\PostureSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\ToolSystem.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="blue-sky.config">

@@ -1,0 +1,82 @@
+#include "FocusSystem.h"
+
+#include <core/ecs/EntityManager.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace blue_sky::ecs
+{
+
+using core::math::Vector;
+
+void FocusSystem::update()
+{
+	auto found = chase::find_game( * get_entity_manager() );
+	if ( ! found ) { return; }
+	auto& game = * found;
+	auto& stage = game.stage;
+	auto& run = game.run;
+	auto& player = game.player;
+	auto& enemies = game.enemies;
+
+	player.focus.kind = FocusComponent::Kind::None;
+	if ( run.end != ChaseRunComponent::End::None ) { return; }
+	if ( player.hiding.phase == HidingComponent::Phase::Inside ) { player.focus.kind = FocusComponent::Kind::Leave; return; }
+	if ( player.hiding.phase != HidingComponent::Phase::None )   { return; }
+	if ( player.tool.carried )                         { player.focus.kind = FocusComponent::Kind::Drop; return; }
+
+	const Vector ppos = player.get_position();
+	const Vector eye  = player.get_eye();
+	const Vector look( std::sin( player.fps.yaw ) * std::cos( player.fps.pitch ), -std::sin( player.fps.pitch ), std::cos( player.fps.yaw ) * std::cos( player.fps.pitch ) );
+
+	// 手の届く物のうち、視線に一番近い物
+	float best = 0.6f;
+	auto consider = [&] ( FocusComponent::Kind focus, const Vector& target )
+	{
+		const Vector to = target - eye;
+		const float length = to.length();
+		const float along = length < 0.3f ? 1.f : look.dot( to ) / length;
+		if ( along <= best ) { return false; }
+
+		best = along;
+		player.focus.kind = focus;
+		return true;
+	};
+
+	if ( ! run.has_item && ( stage.item_position - eye ).length() < 2.2f ) { consider( FocusComponent::Kind::Item, stage.item_position ); }
+
+	for ( std::size_t i = 0; i < stage.hideouts.size() && ppos.y() < 1.f; ++i )
+	{
+		const auto& h = stage.hideouts[ i ];
+		const float dx = ppos.x() - std::clamp( ppos.x(), h.rect.min_x, h.rect.max_x );
+		const float dz = ppos.z() - std::clamp( ppos.z(), h.rect.min_z, h.rect.max_z );
+		if ( std::hypot( dx, dz ) > 1.4f ) { continue; }
+
+		// 大きい物はどこを見ていてもよいように、目に一番近い所と真ん中の間を狙いとする
+		const Vector target( ( h.rect.min_x + h.rect.max_x ) * 0.25f + ( ppos.x() - dx ) * 0.5f, 0.9f, ( h.rect.min_z + h.rect.max_z ) * 0.25f + ( ppos.z() - dz ) * 0.5f );
+		if ( consider( FocusComponent::Kind::Hideout, target ) ) { player.focus.hideout = i; }
+	}
+
+	// 敵 : 倒れていれば運ぶ（屋根の見張りは運べない）。背後からなら倒す（条件は InteractSystem と同じ）
+	for ( auto& enemy : enemies )
+	{
+		const auto& transform = enemy.transform.transform;
+		const Vector epos = transform.get_position();
+		Vector to_player = ppos - epos;
+		to_player.set_y( 0.f );
+		const float distance = to_player.length();
+		if ( std::abs( ppos.y() - epos.y() ) > 1.5f ) { continue; }
+
+		if ( enemy.perception.downed )
+		{
+			if ( ! enemy.sentry && distance < 2.f && consider( FocusComponent::Kind::DownedEnemy, epos + Vector( 0.f, 0.8f, 0.f ) ) ) { player.focus.enemy = enemy.index; }
+		}
+		else if ( distance > 0.01f && distance <= 2.5f && transform.forward().dot( to_player ) / distance <= -0.2f )
+		{
+			if ( consider( FocusComponent::Kind::EnemyBack, epos + Vector( 0.f, 1.2f, 0.f ) ) ) { player.focus.enemy = enemy.index; }
+		}
+	}
+}
+
+} // namespace blue_sky::ecs

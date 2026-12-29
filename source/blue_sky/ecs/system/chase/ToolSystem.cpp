@@ -57,7 +57,7 @@ void ToolSystem::throw_item( chase::Game& game ) const
 	const float dt = time_manager_->get_delta_time();
 	player.tool.landed_item = ChaseItem::None;
 
-	const bool can_throw = player.tool.selected == ChaseItem::Firework || player.tool.selected == ChaseItem::Smoke;
+	const bool can_throw = ( player.tool.selected == ChaseItem::Firework && player.tool.firework_count > 0 ) || player.tool.selected == ChaseItem::Smoke;
 	if ( player.tool.throw_timer <= 0.f && player.input.use && can_throw && player.hiding.phase == HidingComponent::Phase::None )
 	{
 		const Vector forward( std::sin( player.fps.yaw ), 0.f, std::cos( player.fps.yaw ) );
@@ -69,6 +69,7 @@ void ToolSystem::throw_item( chase::Game& game ) const
 		while ( reach > 1.f && physics_manager_->ray_test( eye + forward * 0.5f, eye + forward * ( reach + 0.4f ) ) ) { reach -= 0.5f; }
 
 		player.tool.throw_item = player.tool.selected;
+		if ( player.tool.throw_item == ChaseItem::Firework ) { --player.tool.firework_count; }
 		player.tool.throw_from = eye + right * ( 0.3f * ( 1.f - std::abs( player.posture.lean ) ) ) + forward * 0.5f - Vector( 0.f, 0.3f, 0.f );
 		player.tool.throw_to   = Vector( eye.x() + forward.x() * reach, 0.2f, eye.z() + forward.z() * reach );
 		if ( player.tool.throw_item == ChaseItem::Smoke )    // 煙は、落ちた面（屋根・段の上も）から上がる

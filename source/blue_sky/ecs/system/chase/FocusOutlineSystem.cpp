@@ -40,13 +40,14 @@ void FocusOutlineSystem::update()
 
 			const Vector position = transform.transform.get_position();
 			const Vector forward  = transform.transform.forward();
-			const Vector right( forward.z(), 0.f, -forward.x() );
+			const Vector right    = transform.transform.right();
+			const Vector up       = transform.transform.up();
 			const Vector scale = transform.scale;
 
 			std::vector< ImVec2 > points;
 			for ( int i = 0; i < 8; ++i )
 			{
-				const Vector corner = position + right * ( ( i & 1 ? 0.5f : -0.5f ) * scale.x() ) + forward * ( ( i & 2 ? 0.5f : -0.5f ) * scale.z() ) + Vector( 0.f, i & 4 ? scale.y() : 0.f, 0.f );
+				const Vector corner = position + right * ( ( i & 1 ? 0.5f : -0.5f ) * scale.x() ) + forward * ( ( i & 2 ? 0.5f : -0.5f ) * scale.z() ) + up * ( ( part.bottom + ( i & 4 ? 1.f : 0.f ) ) * scale.y() );
 				const Vector clip = ( Vector( corner.x(), corner.y(), corner.z(), 1.f ) * frame.view ) * frame.projection;
 				if ( clip.w() < 0.05f ) { break; }    // 目の後ろへ回り込む物は、輪郭を出さない（表面の明るさだけ）
 				points.push_back( ImVec2( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x, ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y ) );

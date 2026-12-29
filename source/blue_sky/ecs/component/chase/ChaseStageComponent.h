@@ -33,6 +33,7 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< chase_stage::Trap > traps;
 	std::vector< core::ecs::EntityId > trap_marks;		///< 仕掛けの見た目
 	std::vector< core::math::Vector > trap_mark_positions;	///< その底の中心（trap_marks と同順）
+	std::vector< core::ecs::EntityId > cans;			///< 拾って投げられる空き缶
 	core::ecs::EntityId firework_id = 0;				///< 花火の音源（使わないときは地下に置く）
 	core::ecs::EntityId smoke_id = 0;					///< 視線を遮る煙の球（同上）
 	std::vector< core::ecs::EntityId > gate_doors;

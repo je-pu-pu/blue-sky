@@ -3,6 +3,7 @@
 #include <Scene/ChaseRun.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
@@ -29,6 +30,7 @@ void InteractSystem::update()
 	{
 	case FocusComponent::Kind::Item:        steal( game ); break;
 	case FocusComponent::Kind::Hideout:     chase::begin_hiding( game, player.focus.hideout ); break;
+	case FocusComponent::Kind::Can:         pick_can( game ); break;
 	case FocusComponent::Kind::Leave:       leave_hideout( game ); break;
 	case FocusComponent::Kind::Drop:        player.tool.carried.reset(); break;
 	case FocusComponent::Kind::DownedEnemy: player.tool.carried = static_cast< core::ecs::EntityId >( enemies[ player.focus.enemy ].entity->get_id() ); break;
@@ -62,6 +64,24 @@ void InteractSystem::steal( chase::Game& game ) const
 
 	sound_request::play( player.entity, "pickup" );
 	debug_log( run.is_alarm_raised ? "[追いかけっこ] 品物を盗んだ（警報の後）" : "[追いかけっこ] 品物を静かに盗んだ" );
+}
+
+void InteractSystem::pick_can( chase::Game& game ) const
+{
+	auto& tool = game.player.tool;
+	const auto id = game.stage.cans[ game.player.focus.can ];
+	auto* entity = game.entity_manager.find( id );
+	if ( ! entity ) { return; }
+
+	auto* can = entity->get_component< NoisePropComponent >();
+	can->is_held = true;
+	can->is_moving = false;
+	can->noise_timer = 0.f;
+	can->velocity = Vector( 0.f, 0.f, 0.f );
+	tool.held_can = id;
+	tool.selected = ChaseItem::Can;    // すぐに投げられるよう、手に持つ
+	tool.switch_timer = 0.15f;
+	sound_request::play( game.player.entity, "can-pick" );
 }
 
 void InteractSystem::leave_hideout( chase::Game& game ) const

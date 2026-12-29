@@ -35,9 +35,9 @@ void ChaseHudSystem::update()
 	style.font_size = 32.f;
 	draw_over( [this, style, text = get_text( game )] { graphics_manager_->draw_text( 190.f, 16.f, 1900.f, 120.f, text.c_str(), style ); } );
 
-	style.font_size = 22.f;
+	style.font_size = 20.f;
 	draw_over( [this, style] { graphics_manager_->draw_text( 20.f, 1036.f, 1900.f, 1070.f,
-		"WASD : 歩く　左 Shift : 走る（足音が響く）　Space : 跳ぶ　左 Ctrl : しゃがむ／立つ　Q・E : 覗く　　ホイール（1〜5 キー） : 道具を選ぶ　左クリック : 道具を使う　右クリック : 物に働きかける", style ); } );
+		"WASD : 歩く　左 Shift : 走る（足音が響く）　Space : 跳ぶ　左 Ctrl : しゃがむ／立つ　Q・E : 覗く　　ホイール（1〜6 キー） : 道具を選ぶ　左クリック : 道具を使う　右クリック : 物に働きかける", style ); } );
 
 	draw_run_end( game );
 	draw_damage( game );
@@ -123,6 +123,16 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 			}
 			draw->AddRectFilled( at( -0.14f, -0.35f ), at( 0.14f, 0.f ), IM_COL32( 95, 104, 120, alpha ) );
 			break;
+		case ChaseItem::Can:
+		{
+			const ImVec2 body[] = { at( -0.75f, 0.05f ), at( 0.35f, -0.62f ), at( 0.75f, 0.02f ), at( -0.35f, 0.70f ) };
+			draw->AddConvexPolyFilled( body, 4, IM_COL32( 225, 70, 45, alpha ) );
+			const ImVec2 stripe[] = { at( -0.38f, -0.18f ), at( -0.12f, -0.33f ), at( 0.28f, 0.31f ), at( 0.02f, 0.47f ) };
+			draw->AddConvexPolyFilled( stripe, 4, IM_COL32( 245, 235, 210, alpha ) );
+			draw->AddEllipseFilled( at( 0.55f, -0.30f ), ImVec2( r * 0.20f, r * 0.38f ), IM_COL32( 190, 195, 205, alpha ), -0.56f );
+			draw->AddEllipse( at( 0.55f, -0.30f ), ImVec2( r * 0.13f, r * 0.27f ), IM_COL32( 110, 115, 125, alpha ), -0.56f, 0, r * 0.05f );
+			break;
+		}
 		default:
 			draw->AddCircle( c, r * 0.5f, IM_COL32( 200, 200, 200, alpha ), 32, r * 0.08f );
 			draw->AddLine( at( -0.35f, 0.35f ), at( 0.35f, -0.35f ), IM_COL32( 200, 200, 200, alpha ), r * 0.08f );
@@ -134,7 +144,15 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	const ImVec2 box_min( right - 190.f * unit, 800.f * unit ), box_max( right - 30.f * unit, 960.f * unit );
 	draw->AddRectFilled( box_min, box_max, IM_COL32( 0, 0, 0, 130 ), 10.f * unit );
 	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 230 ), 10.f * unit, 0, 3.f * unit );
-	icon( player.tool.selected, ImVec2( right - 110.f * unit, 880.f * unit ), ( 58.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, 255 );
+	const bool is_empty = ( player.tool.selected == ChaseItem::Can && ! player.tool.held_can ) || ( player.tool.selected == ChaseItem::Firework && player.tool.firework_count <= 0 );
+	icon( player.tool.selected, ImVec2( right - 110.f * unit, 880.f * unit ), ( 58.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 70 : 255 );
+
+	// 投げる力のたまり具合 : 枠の下から上へ満ちる帯
+	if ( player.tool.is_charging )
+	{
+		const float top = box_max.y - 6.f * unit - ( 148.f * unit ) * player.tool.charge;
+		draw->AddRectFilled( ImVec2( box_min.x + 6.f * unit, top ), ImVec2( box_min.x + 18.f * unit, box_max.y - 6.f * unit ), IM_COL32( 255, 200 - static_cast< int >( 110.f * player.tool.charge ), 70, 255 ), 4.f * unit );
+	}
 
 	for ( int i = 0; i < static_cast< int >( ChaseItem::Max ); ++i )
 	{
@@ -147,7 +165,8 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	}
 
 	string_t name = "何も持たない";
-	if ( player.tool.selected == ChaseItem::Firework ) { name = "花火（音でそらす）"; }
+	if ( player.tool.selected == ChaseItem::Firework ) { name = "花火（音でそらす） 残り " + std::to_string( player.tool.firework_count ); }
+	if ( player.tool.selected == ChaseItem::Can )      { name = player.tool.is_charging ? "空き缶（離すと投げる・右クリックでやめる）" : player.tool.held_can ? "空き缶（押す長さで、飛ぶ距離が変わる）" : "空き缶（持っていない。路地で拾える）"; }
 	if ( player.tool.selected == ChaseItem::Smoke )    { name = "煙玉（姿を隠す）"; }
 	if ( player.tool.selected == ChaseItem::Binoculars ) { name = player.tool.is_looking ? "双眼鏡 " + std::to_string( static_cast< int >( std::lround( player.tool.zoom ) ) ) + " 倍（ホイールで変える）" : "双眼鏡（遠くを見る）"; }
 	if ( player.tool.selected == ChaseItem::Umbrella ) { name = "傘（落ちる間、押し続ける） 残り " + std::to_string( player.tool.umbrella_count ); }

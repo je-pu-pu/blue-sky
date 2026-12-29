@@ -9,11 +9,14 @@ enum Priority : int
 	// プレイヤーの操作と、その結果
 	INPUT = 100,
 	TOOL,
+	CAN_THROW,				///< やめるための右クリックを、働きかけ（INTERACT）より先に受け取る
 	FOCUS,
 	INTERACT,
 	RUN,					///< 終わりの演出・やり直し。時間を先に進めてから、この後の System が警報や終わりを始める（始めたフレームには減らさない）
 	TRAP,
 	PLAYER_NOISE,
+	NOISE_PROP,				///< 空き缶・植木鉢に触れたか、転がる・割れる（体の構えと動きが決まった後）
+	DEBRIS,
 	HIDING,
 	ESCAPE,
 	POSTURE,
@@ -33,6 +36,7 @@ enum Priority : int
 	// 見た目の動き（終わりの演出の間も動く）
 	FOCUS_GLOW = 300,
 	STAGE_VISUAL,
+	HELD_CAN,
 	ROBOT_BODY,				///< 銃口の位置が決まる（GUN の前）
 
 	// 敵が考えて動く

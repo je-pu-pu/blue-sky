@@ -2,6 +2,9 @@
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/component/chase/DebrisComponent.h>
+#include <blue_sky/ecs/component/chase/NoisePropComponent.h>
+#include <blue_sky/ecs/component/chase/NoisePropSize.h>
 
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
@@ -251,6 +254,35 @@ void fail_run( Game& game )
 	begin_run_end( game, player.health.hp > 0.f ? ChaseRunComponent::End::Caught : ChaseRunComponent::End::Down );
 }
 
+namespace
+{
+
+/// 空き缶と植木鉢を、最初の所へ戻す
+void reset_noise_props( Game& game )
+{
+	game.entity_manager.for_each< NoisePropComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, NoisePropComponent& prop, core::ecs::TransformComponent& transform )
+	{
+		prop.velocity = Vector( 0.f, 0.f, 0.f );
+		prop.is_moving = prop.is_broken = prop.is_held = false;
+		prop.yaw = prop.home_yaw;
+		prop.roll = prop.touch_timer = prop.noise_timer = 0.f;
+		transform.transform.set_position( prop.home );
+		transform.scale = prop.kind == NoisePropComponent::Kind::Can
+			? Vector( noise_prop::can_length, noise_prop::can_radius * 2.f, noise_prop::can_radius * 2.f )
+			: Vector( noise_prop::pot_radius * 2.f, noise_prop::pot_height, noise_prop::pot_radius * 2.f );
+
+		for ( const auto id : prop.shards )
+		{
+			auto* shard = game.entity_manager.find( id );
+			if ( ! shard ) { continue; }
+			shard->get_component< DebrisComponent >()->is_moving = false;
+			shard->get_component< core::ecs::TransformComponent >()->transform.set_position( Vector( 0.f, -1000.f, 0.f ) );
+		}
+	} );
+}
+
+} // namespace
+
 void reset( core::physics::PhysicsManager& physics, Game& game )
 {
 	auto& stage = game.stage;
@@ -261,6 +293,12 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	teleport( player, stage.spawn );
 	player.tool.carried.reset();
 	player.tool.umbrella_count = ToolComponent::umbrella_start;
+	player.tool.firework_count = ToolComponent::firework_start;
+	player.tool.held_can.reset();
+	player.tool.is_charging = false;
+	player.tool.charge = 0.f;
+	if ( player.tool.selected == ChaseItem::Can ) { player.tool.selected = ChaseItem::None; }
+	reset_noise_props( game );
 	player.health.hp = player.health.max;
 	player.health.fall_flash = 0.f;
 	player.fps.fall_speed = 0.f;

@@ -13,6 +13,12 @@
 #include <blue_sky/ecs/system/chase/PlayerNoiseSystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
 #include <blue_sky/ecs/system/chase/TrapSystem.h>
+#include <blue_sky/ecs/component/chase/NoisePropComponent.h>
+#include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/system/PerceptionSystem.h>
+#include <blue_sky/ecs/system/chase/CanThrowSystem.h>
+#include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
+#include <blue_sky/ecs/system/chase/NoisePropSystem.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
@@ -385,4 +391,195 @@ TEST( ChaseSystemsTest, 倒した敵は_しゃべりかけた言葉も追って�
 	f.run( 1 );
 	EXPECT_TRUE( g.enemies[ 0 ].perception.downed );
 	EXPECT_TRUE( f.has_sound( f.enemy, "chasing-0" ) );
+}
+
+namespace
+{
+
+/// 触れると音が鳴る物を足す
+core::ecs::Entity* add_noise_prop( ChaseFixture& f, NoisePropComponent::Kind kind, const Vector& position, const Vector& fall = Vector( 0.f, 0.f, 0.f ) )
+{
+	auto* e = f.create( position );
+	auto* prop = e->add_component< NoisePropComponent >();
+	prop->kind = kind;
+	prop->home = position;
+	prop->fall_direction = fall;
+	auto* perceivable = e->add_component< PerceivableComponent >();
+	perceivable->is_hidden = true;
+	perceivable->is_minor = true;
+	e->add_component< SoundComponent >();
+	return e;
+}
+
+Vector position_of( const core::ecs::Entity* e ) { return e->get_component< core::ecs::TransformComponent >()->transform.get_position(); }
+
+constexpr float can_y = noise_prop::can_radius + 0.002f;
+
+} // namespace
+
+TEST( ChaseSystemsTest, 空き缶は_触れると転がって鳴り_やがて止まって静かになる )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 0.f, can_y, 0.35f ) );
+	auto g = f.game();
+
+	f.run( 1 );
+	EXPECT_FALSE( can->get_component< NoisePropComponent >()->is_moving ) << "立ち止まっていれば、触れない";
+	EXPECT_TRUE( can->get_component< PerceivableComponent >()->is_hidden );
+
+	g.player.posture.is_moving = true;
+	f.run( 1 );
+	EXPECT_TRUE( ChaseFixture::has_sound( can, "can-kick" ) );
+	EXPECT_TRUE( can->get_component< PerceivableComponent >()->emitting_noise );
+	EXPECT_FALSE( can->get_component< PerceivableComponent >()->is_hidden );
+
+	g.player.posture.is_moving = false;
+	f.run( 1, 300 );
+	EXPECT_FALSE( can->get_component< NoisePropComponent >()->is_moving );
+	EXPECT_FALSE( can->get_component< PerceivableComponent >()->emitting_noise );
+	EXPECT_GT( position_of( can ).z(), 1.f ) << "外へ転がる";
+	EXPECT_LT( position_of( can ).z(), 5.f );
+	EXPECT_NEAR( position_of( can ).y(), can_y, 0.01f ) << "床の上で止まる";
+}
+
+TEST( ChaseSystemsTest, 空き缶は_壁で跳ね返り_突き抜けない )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	f.add_wall( Vector( 0.f, 1.f, 3.f ), Vector( 3.f, 1.f, 0.05f ) );
+	f.sync();
+	auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 0.f, 1.f, 1.f ) );
+	auto* state = can->get_component< NoisePropComponent >();
+	state->is_moving = true;
+	state->velocity = Vector( 0.f, 1.f, 16.f );
+
+	float farthest = 0.f;
+	for ( int i = 0; i < 400; ++i ) { f.run( 1 ); farthest = std::max( farthest, position_of( can ).z() ); }
+	EXPECT_LT( farthest, 2.95f );
+	EXPECT_FALSE( state->is_moving );
+	EXPECT_TRUE( ChaseFixture::has_sound( can, "can-hit" ) );
+}
+
+TEST( ChaseSystemsTest, 植木鉢は_触れると落ちて割れ_空き缶より遠くまで聞こえる )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	auto* pot = add_noise_prop( f, NoisePropComponent::Kind::Pot, Vector( 0.35f, 1.f, 0.f ), Vector( 0.f, 0.f, 1.f ) );
+	auto g = f.game();
+	g.player.posture.is_moving = true;
+
+	g.player.posture.is_crouched = true;
+	f.run( 1 );
+	EXPECT_FALSE( pot->get_component< NoisePropComponent >()->is_moving ) << "しゃがめば、棚の下をくぐれる";
+
+	g.player.posture.is_crouched = false;
+	f.run( 1 );
+	EXPECT_TRUE( pot->get_component< NoisePropComponent >()->is_moving );
+	EXPECT_FALSE( pot->get_component< PerceivableComponent >()->emitting_noise ) << "落ちる間は、まだ鳴らない";
+
+	f.run( 1, 60 );
+	EXPECT_TRUE( pot->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_TRUE( ChaseFixture::has_sound( pot, "pot-break" ) );
+	EXPECT_GT( pot->get_component< PerceivableComponent >()->noise_loudness, 1.3f );
+	EXPECT_NEAR( position_of( pot ).y(), 0.f, 0.02f );
+}
+
+TEST( ChaseSystemsTest, 空き缶は_長く押すほど遠くへ飛び_右クリックでやめられる )
+{
+	auto throw_can = [] ( int frames, bool cancels )
+	{
+		ChaseFixture f;
+		f.manager.add_system< CanThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< NoisePropSystem >( 2, & f.physics, & f.time );
+		auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 0.f, can_y, 0.f ) );
+		can->get_component< NoisePropComponent >()->is_held = true;
+		auto g = f.game();
+		g.player.tool.held_can = ChaseFixture::get_id( can );
+		g.player.tool.selected = ChaseItem::Can;
+
+		g.player.input.use = g.player.input.use_held = true;
+		f.run( 1 );
+		g.player.input.use = false;
+		f.run( 1, frames );
+		if ( cancels ) { g.player.input.interact = true; f.run( 1 ); EXPECT_FALSE( g.player.input.interact ) << "やめる操作で、物に働きかけない"; }
+		g.player.input.use_held = false;
+		f.run( 1 );
+
+		EXPECT_EQ( cancels, g.player.tool.held_can.has_value() );
+		if ( cancels ) { return 0.f; }
+		f.run( 2, 600 );
+		EXPECT_TRUE( ChaseFixture::has_sound( can, "can-hit" ) ) << "落ちた所で鳴る";
+		return position_of( can ).z();
+	};
+
+	throw_can( 30, true );
+	const float tap = throw_can( 1, false ), half = throw_can( 30, false ), full = throw_can( 60, false );
+	EXPECT_LT( tap, 5.f ) << "短く押すと、足元に転がる";
+	EXPECT_GT( half, tap + 3.f );
+	EXPECT_GT( full, half + 4.f );
+	EXPECT_LT( full, 24.f );
+	EXPECT_GT( full, 14.f ) << "建物の向こうまで届く";
+}
+
+TEST( ChaseSystemsTest, 敵は_空き缶の音を調べに行くが_見えているプレイヤーを優先する )
+{
+	ChaseFixture f;
+	f.manager.add_system< PerceptionSystem >( 1, & f.physics );
+	f.manager.add_system< EnemySenseSystem >( 2, & f.physics, & f.time );
+	auto g = f.game();
+	auto& enemy = g.enemies[ 0 ];
+	auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 3.f, can_y, 12.f ) );
+	auto* noise = can->get_component< PerceivableComponent >();
+	noise->is_hidden = false;
+	noise->emitting_noise = true;
+
+	// プレイヤーが見えている : 近くの空き缶より、プレイヤー
+	f.run( 1 );
+	ASSERT_TRUE( enemy.perception.target_visible );
+	EXPECT_EQ( g.stage.player_id, enemy.perception.target_id );
+
+	// 見えていない : 音の所を調べに行く。見つけたわけではないので、追いかける状態にはしない
+	g.player.perceivable.is_hidden = true;
+	f.run( 1 );
+	f.run( 2 );
+	EXPECT_EQ( ChaseFixture::get_id( can ), enemy.perception.target_id );
+	EXPECT_EQ( AlertState::Searching, enemy.alert.state );
+	EXPECT_NEAR( enemy.pursuit.known_position.x(), 3.f, 0.1f );
+
+	// 追っている最中（見失った直後）は、気にしない
+	enemy.alert.state = AlertState::Alarmed;
+	enemy.pursuit.since_detected = 0.f;
+	enemy.pursuit.known_position = Vector( 0.f, 0.f, 0.f );
+	f.run( 1 );
+	f.run( 2 );
+	EXPECT_EQ( AlertState::Alarmed, enemy.alert.state );
+	EXPECT_NEAR( enemy.pursuit.known_position.x(), 0.f, 0.01f );
+}
+
+TEST( ChaseSystemsTest, 花火は_数に限りがあり_やり直すと戻る )
+{
+	ChaseFixture f;
+	f.manager.add_system< ToolSystem >( 1, & f.physics, & f.time );
+	auto g = f.game();
+	g.player.tool.selected = ChaseItem::Firework;
+
+	int thrown = 0;
+	for ( int i = 0; i < 5; ++i )
+	{
+		g.player.input.use = true;
+		f.run( 1 );
+		g.player.input.use = false;
+		if ( g.player.tool.throw_timer > 0.f ) { ++thrown; }
+		f.run( 1, 40 );
+	}
+	EXPECT_EQ( ToolComponent::firework_start, thrown );
+
+	auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 2.f, can_y, 0.f ) );
+	can->get_component< core::ecs::TransformComponent >()->transform.set_position( Vector( 5.f, 3.f, 1.f ) );
+	g.player.tool.held_can = ChaseFixture::get_id( can );
+	chase::reset( f.physics, g );
+	EXPECT_EQ( ToolComponent::firework_start, g.player.tool.firework_count );
+	EXPECT_FALSE( g.player.tool.held_can.has_value() );
+	EXPECT_NEAR( position_of( can ).x(), 2.f, 0.001f ) << "空き缶も最初の所へ戻る";
 }

@@ -58,6 +58,15 @@ void FocusSystem::update()
 		if ( consider( FocusComponent::Kind::Hideout, target ) ) { player.focus.hideout = i; }
 	}
 
+	// 空き缶 : 持てるのは 1 個
+	for ( std::size_t i = 0; i < stage.cans.size() && ! player.tool.held_can; ++i )
+	{
+		const auto* can = chase::find_transform( game, stage.cans[ i ] );
+		if ( ! can ) { continue; }
+		const Vector p = can->transform.get_position();
+		if ( ( p - eye ).length() < 2.3f && consider( FocusComponent::Kind::Can, p ) ) { player.focus.can = i; }
+	}
+
 	// 敵 : 倒れていれば運ぶ（屋根の見張りは運べない）。背後からなら倒す（条件は InteractSystem と同じ）
 	for ( auto& enemy : enemies )
 	{

@@ -33,6 +33,9 @@ struct PerceivableComponent : public core::ecs::Component
 	/// 見える距離の割合。小さいほど、近くでないと見つからない（しゃがんでいる など）
 	float visibility = 1.f;
 
+	/// ほかの対象に気づいているなら、そちらを優先してよいか（転がった空き缶 など）。false なら、近い方に気づく
+	bool is_minor = false;
+
 	/// 音の大きさ倍率（実効可聴半径 = 敵の hearing_radius × これ）。走行=大, 忍び足=小, 花火=特大。
 	float noise_loudness = 1.f;
 

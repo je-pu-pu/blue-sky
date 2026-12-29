@@ -6,7 +6,7 @@ namespace blue_sky::ecs
 {
 
 /// 道具（並びは、ホイールと数字キーで選ぶ順）
-enum class ChaseItem { None, Firework, Smoke, Umbrella, Binoculars, Max };
+enum class ChaseItem { None, Firework, Smoke, Umbrella, Binoculars, Can, Max };
 
 /// このフレームの操作（マウスだけで、道具の選択・使用・物への働きかけができる）
 struct ChaseInputComponent : public core::ecs::Component

@@ -4,6 +4,7 @@
 #include <blue_sky/ai/EnemyPerception.h>
 
 #include <core/TimeManager.h>
+#include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
 #include <core/math/Quaternion.h>
 #include <core/physics/PhysicsManager.h>
@@ -70,7 +71,7 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 	const Vector ppos = player.get_position();
 
 	// 地上 : 見る・聞くは PerceptionSystem がしている。どちらで気づいたかを、画面に出すために調べる
-	if ( enemy.perception.target_visible && ( enemy.perception.last_seen_position - ppos ).length() < 0.5f )
+	if ( enemy.perception.target_visible && enemy.perception.target_id == game.stage.player_id )
 	{
 		enemy.pursuit.since_detected = 0.f;
 		enemy.pursuit.known_position = ppos;
@@ -81,6 +82,16 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 	}
 	else if ( enemy.perception.target_visible )
 	{
+		// 空き缶や植木鉢の音 : プレイヤーを見つけて追っている間は、気にしない
+		auto* target = game.entity_manager.find( enemy.perception.target_id );
+		auto* source = target ? target->get_component< PerceivableComponent >() : nullptr;
+		if ( source && source->is_minor && enemy.alert.state == ai::AlertState::Alarmed && enemy.pursuit.since_detected < 1.5f )
+		{
+			enemy.perception.target_visible = false;
+			enemy.perception.last_seen_position = enemy.pursuit.known_position;
+			return;
+		}
+
 		// 花火の音など。プレイヤーを追うのをやめて、そちらを見に行く
 		// プレイヤーを見つけたわけではないので、赤（見つけて追っている）にはしない
 		enemy.pursuit.since_detected = 0.6f;

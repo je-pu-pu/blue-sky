@@ -581,3 +581,31 @@ TEST( ChaseStageLayout, 敵が跳ぶ道と飛び降りる道は_途中で壁や�
 	}
 	EXPECT_GE( jumps, 8 );
 }
+
+TEST( ChaseStageLayout, 空き缶と植木鉢は_床や棚に載っていて_触れずに品物から_3_つの門へ行ける )
+{
+	auto l = make_closed_outside();
+	ASSERT_FALSE( l.cans.empty() );
+	ASSERT_FALSE( l.pots.empty() );
+
+	auto is_supported = [&] ( const Point& p )
+	{
+		if ( p.y < 0.01f ) { return true; }
+		return std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z ) && std::abs( b.top - p.y ) < 0.01f; } );
+	};
+	auto is_buried = [&] ( const Point& p ) { return std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.1f ) && b.bottom < p.y + 0.2f && b.top > p.y + 0.05f; } ); };
+
+	for ( const auto& p : l.cans ) { EXPECT_TRUE( is_supported( p ) && ! is_buried( p ) ) << "空き缶 " << p.x << ", " << p.z; }
+	for ( const auto& p : l.pots )
+	{
+		EXPECT_TRUE( is_supported( p.position ) && ! is_buried( p.position ) ) << "植木鉢 " << p.position.x << ", " << p.position.z;
+		EXPECT_NEAR( std::hypot( p.fall_x, p.fall_z ), 1.f, 0.01f );
+	}
+
+	// 立って歩いても触れない広さだけ避ける
+	auto avoid = [&] ( float x, float z ) { l.blocks.push_back( { { x - 0.42f, z - 0.42f, x + 0.42f, z + 0.42f }, 0.f, 0.1f, Paint::Cover } ); };
+	for ( const auto& p : l.cans ) { avoid( p.x, p.z ); }
+	for ( const auto& p : l.pots ) { if ( p.position.y < 1.6f ) { avoid( p.position.x, p.position.z ); } }
+	const auto d = WalkGrid( l, nullptr, false, 0.01f ).distances_from( item_x, item_z );
+	for ( const auto& gate : l.gates ) { EXPECT_GT( gate_distance( d, gate ), 0.f ); }
+}

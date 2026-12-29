@@ -124,6 +124,13 @@ struct Climb
 	std::optional< Point > via = std::nullopt;    ///< 途中で通る点
 };
 
+/// 触れると音が鳴る植木鉢。窓辺の棚や屋根の縁に置く
+struct Pot
+{
+	Point position;             ///< 底の真ん中
+	float fall_x, fall_z;       ///< 落ちていく向き
+};
+
 struct Layout
 {
 	std::vector< Block > blocks;
@@ -144,6 +151,9 @@ struct Layout
 	std::vector< Rail > rails;
 	std::vector< Rect > stairs;         ///< 鉄の外階段の範囲（足音が変わる）
 	std::vector< Rect > noisy_floors;   ///< 歩いても音が響く鉄板
+
+	std::vector< Point > cans;          ///< 路地に落ちている空き缶（触れると転がる。拾って投げられる）。y は床の高さ
+	std::vector< Pot > pots;
 
 	Rect crawl_hole{};                  ///< しゃがまないと通れない穴（敵は通れない）
 	std::vector< Rect > low_walls;      ///< しゃがむと隠れられる低い壁
@@ -629,6 +639,30 @@ inline Layout make_layout()
 	// 鉄板 : 近道の路地に敷いてある。歩いても響くので、跳び越すか、遠回りする
 	l.noisy_floors = { { 1.f, 6.6f, 3.5f, 8.2f }, { 6.6f, -3.5f, 8.2f, -1.f } };
 	for ( const auto& r : l.noisy_floors ) { l.blocks.push_back( { { r.min_x + 0.03f, r.min_z, r.max_x - 0.03f, r.max_z }, 0.f, 0.04f, Paint::Cover, false, false, Skin::Tin } ); }
+
+	// --- 触れると音が鳴る物。近道に多く、遠回りの道には少ない。どれも、よく見れば避けられる ---
+	l.cans = {
+		{ -0.45f, 0.f, 4.95f }, { 2.6f, 0.f, 4.0f },                             // 中央の建物の北（いちばん近い入口の前）
+		{ 1.45f, 0.f, 9.2f }, { 2.9f, 0.f, 9.9f }, { 5.0f, 0.f, 11.2f },         // 北の路地 → 北の門
+		{ 9.3f, 0.f, -2.8f }, { 6.2f, 0.f, -1.5f },                              // 東の路地 → 東の門
+		{ 5.4f, 0.f, 9.3f },                                                     // 北東の建物の中
+		{ -2.9f, 0.f, -9.7f },                                                   // 南の路地
+	};
+	// 窓辺の棚に置いた鉢 : 壁に寄って歩くと当たる。しゃがめば、棚の下を通れる
+	auto sill = [&] ( const Rect& r, float fall_x, float fall_z )
+	{
+		constexpr float top = 1.02f;
+		l.blocks.push_back( { r, top - 0.06f, top, Paint::Iron, false, false } );
+		l.pots.push_back( { { ( r.min_x + r.max_x ) * 0.5f + fall_x * 0.02f, top, ( r.min_z + r.max_z ) * 0.5f + fall_z * 0.02f }, fall_x, fall_z } );
+	};
+	sill( { 0.97f, 8.35f, 1.3f, 8.95f },     1.f, 0.f );     // 北の路地
+	sill( { 3.2f, 9.75f, 3.53f, 10.35f },   -1.f, 0.f );     // 北の路地の出口（向かいの壁）
+	sill( { 5.2f, 0.3f, 5.53f, 0.9f },      -1.f, 0.f );     // 内の環の東
+	sill( { 8.9f, -3.53f, 9.5f, -3.2f },     0.f, 1.f );     // 東の路地
+	sill( { 1.6f, -10.8f, 2.2f, -10.47f },   0.f, -1.f );    // 南の環
+	// 屋根の縁 : 縁から飛び降りると引っかける
+	l.pots.push_back( { { -0.7f, 3.f, 5.7f }, 0.f, -1.f } );         // 開始の屋根の、板のたもと
+	l.pots.push_back( { { 2.75f, center_rim_height, 1.6f }, 1.f, 0.f } );    // 中央の建物の低いふち
 
 	// --- 屋根の見張り。北東の屋根の端を往復し、天井の穴を見る時間と、東の門・南の屋根を見る時間が入れ替わる ---
 	l.sentry_area = { 5.9f, -0.6f, 10.1f, 10.1f };

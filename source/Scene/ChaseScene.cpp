@@ -57,6 +57,13 @@
 #include <blue_sky/ecs/system/chase/TrapSystem.h>
 
 #include <core/ecs/Entity.h>
+#include <blue_sky/ecs/component/chase/DebrisComponent.h>
+#include <blue_sky/ecs/component/chase/NoisePropComponent.h>
+#include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/system/chase/CanThrowSystem.h>
+#include <blue_sky/ecs/system/chase/DebrisSystem.h>
+#include <blue_sky/ecs/system/chase/HeldCanSystem.h>
+#include <blue_sky/ecs/system/chase/NoisePropSystem.h>
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/component/ModelComponent.h>
 #include <core/ecs/component/RenderComponent.h>
@@ -202,6 +209,7 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	create_tools();
 	create_blocks( layout );
 	create_gates( layout );
+	create_noise_props( layout );
 	build_navmesh( layout );
 
 	// 路地を巡回する敵と、屋根の見張り。見る所が違うので、2 体とも見ていない時間ができる
@@ -250,6 +258,9 @@ void ChaseScene::load_sounds()
 	sm->load( "throw",       "chase-throw" );
 	sm->load( "umbrella",    "chase-umbrella" );
 	for ( const char* sound : { "binoculars-up", "binoculars-down", "binoculars-zoom" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	sm->load( "can-pick",    "chase-can-pick" );
+	sm->load( "can-throw",   "chase-can-throw" );
+	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-firework" );
 	sm->load_3d_sound( "smoke",    "chase-smoke" );
 
@@ -295,11 +306,14 @@ void ChaseScene::add_systems()
 
 	manager->add_system< ecs::ChaseInputSystem >( phase::INPUT, get_input() );
 	manager->add_system< ecs::ToolSystem >( phase::TOOL, physics, time );
+	manager->add_system< ecs::CanThrowSystem >( phase::CAN_THROW, physics, time );
 	manager->add_system< ecs::FocusSystem >( phase::FOCUS );
 	manager->add_system< ecs::InteractSystem >( phase::INTERACT );
 	manager->add_system< ecs::ChaseRunSystem >( phase::RUN, physics, time );
 	manager->add_system< ecs::TrapSystem >( phase::TRAP );
 	manager->add_system< ecs::PlayerNoiseSystem >( phase::PLAYER_NOISE, physics, time );
+	manager->add_system< ecs::NoisePropSystem >( phase::NOISE_PROP, physics, time );
+	manager->add_system< ecs::DebrisSystem >( phase::DEBRIS, physics, time );
 	manager->add_system< ecs::HidingSystem >( phase::HIDING, time );
 	manager->add_system< ecs::EscapeSystem >( phase::ESCAPE );
 	manager->add_system< ecs::PostureSystem >( phase::POSTURE, physics, time );
@@ -317,6 +331,7 @@ void ChaseScene::add_systems()
 
 	manager->add_system< ecs::FocusGlowSystem >( phase::FOCUS_GLOW, graphics, time );
 	manager->add_system< ecs::StageVisualSystem >( phase::STAGE_VISUAL, time );
+	manager->add_system< ecs::HeldCanSystem >( phase::HELD_CAN );
 	manager->add_system< ecs::RobotBodySystem >( phase::ROBOT_BODY, graphics, time );
 
 	manager->add_system< ecs::EnemyFootingSystem >( phase::ENEMY_FOOTING, physics, time );
@@ -375,7 +390,7 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::HidingComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
-	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count + layout.hideouts.size(), 0.f );
+	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count + layout.hideouts.size() + layout.cans.size(), 0.f );
 
 	get_graphics_manager()->set_main_camera_info( transform, camera );
 }
@@ -474,6 +489,63 @@ void ChaseScene::create_gates( const chase_stage::Layout& layout )
 
 		stage_->gate_door_positions.push_back( bottom );
 		stage_->gate_doors.push_back( get_id( spawn_surface_box( bottom + underground + Vector( 0.f, half.y(), 0.f ), half, chase_stage::Paint::GateDoor, chase_stage::Skin::Auto, true ).entity ) );
+	}
+}
+
+core::ecs::Entity* ChaseScene::spawn_round_model( const char* model, const char* texture, const Vector& scale, core::graphics::ShaderHandle* shader )
+{
+	auto* e = get_entity_manager()->create_entity();
+	add_transform( e, underground )->scale = scale;
+	e->add_component< RenderComponent >();
+	e->add_component< ModelComponent >();
+	auto* painted = clone_painted_shader( texture, texture );
+	painted->set_float( "fit", 3.f );    // モデルの UV
+	const auto handle = set_shader( * e, painted, model );
+	if ( shader ) { * shader = handle; }
+	e->add_component< ecs::StyleForegroundComponent >();    // 小さいので、水彩でもにじませない
+	return e;
+}
+
+void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
+{
+	namespace size = ecs::noise_prop;
+	auto add_prop = [&] ( core::ecs::Entity* e, ecs::NoisePropComponent::Kind kind, const Vector& home, float yaw )
+	{
+		auto* prop = e->add_component< ecs::NoisePropComponent >();
+		prop->kind = kind;
+		prop->home = home;
+		prop->home_yaw = yaw;
+		auto* perceivable = e->add_component< ecs::PerceivableComponent >();
+		perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
+		perceivable->is_minor = true;
+		e->add_component< ecs::SoundComponent >();
+		return prop;
+	};
+
+	for ( const auto& p : layout.cans )
+	{
+		const std::size_t index = stage_->cans.size();
+		core::graphics::ShaderHandle shader;
+		auto* can = spawn_round_model( "chase-can", "can", Vector( 1.f, 1.f, 1.f ), & shader );
+		add_prop( can, ecs::NoisePropComponent::Kind::Can, to_vector( p ) + Vector( 0.f, size::can_radius + 0.002f, 0.f ), 0.7f + 1.9f * static_cast< float >( index ) );
+		set_glow( * can, 1 + enemy_count + layout.hideouts.size() + index, shader, core::Color::White );
+		can->get_component< ecs::GlowComponent >()->bottom = -0.5f;
+		stage_->cans.push_back( get_id( can ) );
+	}
+
+	for ( const auto& p : layout.pots )
+	{
+		auto* pot = spawn_round_model( "chase-pot", "pot", Vector( 1.f, 1.f, 1.f ) );
+		auto* prop = add_prop( pot, ecs::NoisePropComponent::Kind::Pot, to_vector( p.position ), std::atan2( p.fall_x, p.fall_z ) );
+		prop->fall_direction = Vector( p.fall_x, 0.f, p.fall_z );
+		prop->plant_id = get_id( spawn_round_model( "chase-plant", "leaf", Vector( 0.40f, 0.36f, 0.40f ) ) );
+		for ( int i = 0; i < 9; ++i )
+		{
+			const float s = 0.10f + 0.03f * static_cast< float >( i % 4 );
+			auto* shard = spawn_round_model( "chase-shard", "pot", Vector( s, s, s ) );
+			shard->add_component< ecs::DebrisComponent >();
+			prop->shards.push_back( get_id( shard ) );
+		}
 	}
 }
 
@@ -651,10 +723,10 @@ core::graphics::Shader* ChaseScene::clone_painted_shader( const char* side, cons
 	return shader;
 }
 
-core::graphics::ShaderHandle ChaseScene::set_shader( core::ecs::Entity& entity, core::graphics::Shader* shader )
+core::graphics::ShaderHandle ChaseScene::set_shader( core::ecs::Entity& entity, core::graphics::Shader* shader, const char* model_name )
 {
 	auto* graphics = get_graphics_manager();
-	auto* model = graphics->clone_model( graphics->load_model( "box-1x1x1" ) );
+	auto* model = graphics->clone_model( graphics->load_model( model_name ) );
 	model->set_shader_at( 0, shader );
 	entity.get_component< ModelComponent >()->model = graphics->get_model_handle( model );
 

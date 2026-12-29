@@ -97,6 +97,26 @@ public:
 		return -1.f;
 	}
 
+	/// 向きを変えない門番の見ている所を、通れなくする。さえぎる物の陰と、足元の高さの違う所は含めない。range : しゃがんでも気づかれる距離
+	void close_seen( const EnemyPlan& guard, float range )
+	{
+		const auto& post = guard.posts.front();
+		const auto& p = post.position;
+		for ( int i = 0; i < size * size; ++i )
+		{
+			const float x = to_world( i % size ), z = to_world( i / size ), dx = x - p.x, dz = z - p.z, d = std::hypot( dx, dz );
+			if ( d > range || d < 0.1f || ( dx * std::sin( post.yaw ) + dz * std::cos( post.yaw ) ) / d < std::cos( guard.view_half_angle ) ) { continue; }
+			bool is_hidden = false;
+			for ( float t = 0.f; t < d && ! is_hidden; t += 0.1f )
+			{
+				const auto& solids = solids_[ index( p.x + dx * t / d, p.z + dz * t / d ) ];
+				is_hidden = std::any_of( solids.begin(), solids.end(), [&] ( const auto& s ) { return s.first < p.y + 0.8f && s.second > p.y + 1.6f; } );
+			}
+			if ( is_hidden ) { continue; }
+			for ( auto& f : columns_[ i ] ) { if ( std::abs( f.y - p.y ) < 1.f ) { f.is_open = false; } }
+		}
+	}
+
 	const std::vector< std::vector< Face > >& columns() const { return columns_; }
 	static int index( float x, float z ) { return to_cell( z ) * size + to_cell( x ); }
 	static int to_cell( float v ) { return static_cast< int >( std::floor( ( v + size * cell * 0.5f ) / cell ) ); }
@@ -297,7 +317,7 @@ TEST( ChaseStageLayoutLarge, 屋根の見張りは_持ち場の間をまっす�
 	const LargeWalk walk( layout(), {}, 0.4f );
 	for ( const auto& e : layout().enemies )
 	{
-		for ( std::size_t i = 0; i + 1 < e.posts.size() && ! e.is_guard; ++i )
+		for ( std::size_t i = 0; i + 1 < e.posts.size() && e.kind != RobotKind::Gatekeeper; ++i )
 		{
 			const auto &a = e.posts[ i ].position, &b = e.posts[ i + 1 ].position;
 			for ( float t = 0.f; t <= 1.f; t += 0.05f )
@@ -437,30 +457,85 @@ TEST( ChaseStageLayoutLarge, 橋の両端には_同じ高さの床がある )
 	EXPECT_GE( count, 15 );
 }
 
-TEST( ChaseStageLayoutLarge, 門番は近道に立ち_見えない所に投げる物があり_門番の前を通らない道が残る )
+TEST( ChaseStageLayoutLarge, 銃を撃つロボット_撃たないロボット_門番がそろっている )
+{
+	int counts[ 3 ] = {};
+	for ( const auto& e : layout().enemies ) { ++counts[ static_cast< int >( e.kind ) ]; }
+	EXPECT_GE( counts[ 0 ], 5 );
+	EXPECT_GE( counts[ 1 ], 3 );
+	EXPECT_EQ( counts[ 2 ], 11 );
+}
+
+TEST( ChaseStageLayoutLarge, 主な道は_どれも門番の目をそらさないと通れない )
 {
 	const auto& l = layout();
 	std::vector< const EnemyPlan* > guards;
-	for ( const auto& e : l.enemies ) { if ( e.is_guard && ! e.holds_post ) { guards.push_back( & e ); } }
-	ASSERT_EQ( guards.size(), 2u );
-	std::vector< Rect > closed;
+	for ( const auto& e : l.enemies ) { if ( e.kind == RobotKind::Gatekeeper && e.view_half_angle > 1.f ) { guards.push_back( & e ); } }
+	ASSERT_EQ( guards.size(), 9u );
 	for ( const auto* e : guards )
 	{
 		const auto& p = e->posts.front().position;
-		int cans = 0;
-		for ( const auto& c : l.cans ) { cans += std::hypot( c.x - p.x, c.z - p.z ) < 18.f ? 1 : 0; }
-		EXPECT_GE( cans, 2 ) << p.x << ", " << p.z;
-		EXPECT_TRUE( std::any_of( l.bells.begin(), l.bells.end(), [&] ( const Point& b ) { return std::hypot( b.x - p.x, b.z - p.z ) < 22.f; } ) ) << "音の届く鐘がある";
-		if ( p.y < 1.f ) { closed.push_back( e->area ); }
+		EXPECT_EQ( e->posts.size(), 1u ) << "向きを変えない";
+		EXPECT_GE( std::count_if( l.cans.begin(), l.cans.end(), [&] ( const auto& a ) { return std::hypot( a.x - p.x, a.z - p.z ) < 20.f; } ), 2 ) << "近くに空き缶がある " << p.x << ", " << p.z;
+		EXPECT_TRUE( std::any_of( l.bells.begin(), l.bells.end(), [&] ( const Point& b ) { return std::hypot( b.x - p.x, b.z - p.z ) < 24.f; } ) ) << "音の届く鐘がある " << p.x << ", " << p.z;
 	}
-	Layout way = without_beams();
-	std::erase_if( way.blocks, [] ( const Block& b ) { return b.paint == Paint::StairTread && b.rect.min_z > 5.4f && b.rect.max_z < 6.5f && std::abs( b.rect.min_x ) < 5.6f && b.top > storey_height; } );    // 塔の門番の守る階段
-	LargeWalk walk( way, closed );    // 鉄橋の手すりの間を通るので、体の幅は見ない（品物の部屋へのほかのテストと同じ）
-	walk.walk_from( l.spawn.x, l.spawn.y, l.spawn.z );
-	EXPECT_GT( walk.distance( item_x, item_floor, item_z ), 0.f );
-	walk.walk_from( item_x, item_floor, item_z );
-	EXPECT_GT( gate_distance( walk, l.gates[ 0 ] ), 0.f );
-	EXPECT_GT( gate_distance( walk, l.gates[ 2 ] ), 0.f );
+
+	constexpr float range = 5.f;
+	const Layout way = without_beams();
+
+	// 3 つの門 : それぞれの門番の見ている所を通らないと、出られない
+	for ( const auto& g : l.gates )
+	{
+		const float gx = ( g.min_x + g.max_x ) * 0.5f, gz = ( g.min_z + g.max_z ) * 0.5f;
+		const auto guard = std::find_if( guards.begin(), guards.end(), [&] ( const auto* e ) { return std::hypot( e->posts.front().position.x - gx, e->posts.front().position.z - gz ) < 2.f; } );
+		ASSERT_NE( guard, guards.end() );
+		LargeWalk walk( way );
+		walk.walk_from( item_x, item_floor, item_z );
+		EXPECT_GT( gate_distance( walk, g ), 0.f );
+		walk.close_seen( ** guard, range );
+		walk.walk_from( item_x, item_floor, item_z );
+		EXPECT_LT( gate_distance( walk, g ), 0.f ) << gx << ", " << gz;
+	}
+
+	// 品物の部屋 : 外階段と鉄橋の、片方の門番をやり過ごせば入れる。両方を避けるなら、細い渡り道だけ
+	auto can_enter = [&] ( const Layout& stage, bool passes_stairs, bool passes_bridge )
+	{
+		LargeWalk walk( stage );
+		for ( const auto* e : guards )
+		{
+			const auto& p = e->posts.front().position;
+			if ( ( p.y == storey_height && ! passes_stairs ) || ( p.y == item_floor && ! passes_bridge ) ) { walk.close_seen( * e, range ); }
+		}
+		walk.walk_from( l.spawn.x, l.spawn.y, l.spawn.z );
+		return walk.distance( item_x, item_floor, item_z ) > 0.f;
+	};
+	EXPECT_TRUE( can_enter( way, true, false ) );
+	EXPECT_TRUE( can_enter( way, false, true ) );
+	EXPECT_FALSE( can_enter( way, false, false ) );
+	EXPECT_TRUE( can_enter( l, false, false ) ) << "細い渡り道";
+
+	// 路地 : 門番の前から後ろへ、その路地を抜けられない（遠回りになる）
+	int alleys = 0;
+	for ( const auto* e : guards )
+	{
+		const auto& post = e->posts.front();
+		const auto& p = post.position;
+		if ( p.y > 0.1f || std::max( std::abs( p.x ), std::abs( p.z ) ) > 45.f ) { continue; }
+		++alleys;
+		const float dx = std::sin( post.yaw ), dz = std::cos( post.yaw );
+		auto get_distance = [&] ( bool is_closed )
+		{
+			LargeWalk walk( way );
+			if ( is_closed ) { walk.close_seen( * e, range ); }
+			walk.walk_from( p.x + dx * 5.8f, 0.f, p.z + dz * 5.8f );
+			return walk.distance( p.x - dx * 1.5f, 0.f, p.z - dz * 1.5f );
+		};
+		const float open = get_distance( false ), closed = get_distance( true );
+		EXPECT_GT( open, 0.f );
+		EXPECT_LT( open, 10.f );
+		EXPECT_GT( closed, open + 10.f ) << p.x << ", " << p.z;
+	}
+	EXPECT_EQ( alleys, 4 );
 }
 
 TEST( ChaseStageLayoutLarge, 滑車は両端が立てる屋根で_滑る間に何にもぶつからない )
@@ -494,7 +569,7 @@ TEST( ChaseStageLayoutLarge, 滑車は両端が立てる屋根で_滑る間に�
 TEST( ChaseStageLayoutLarge, 鐘は_壁の前の空中にあり_下から見上げて狙える )
 {
 	const auto& l = layout();
-	ASSERT_EQ( l.bells.size(), 4u );
+	ASSERT_EQ( l.bells.size(), 6u );
 	for ( const auto& p : l.bells )
 	{
 		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z, 0.4f ) && b.bottom < p.y - 0.02f && b.top > 2.5f; } ) ) << p.x << ", " << p.z;
@@ -502,7 +577,7 @@ TEST( ChaseStageLayoutLarge, 鐘は_壁の前の空中にあり_下から見上�
 	}
 }
 
-TEST( ChaseStageLayoutLarge, 立ち番は_向きを変えるものと変えないものがいて_背中へ回れて_見ている所を通らずに門へ行ける )
+TEST( ChaseStageLayoutLarge, 残りの門番は_向きを変えるものと変えないものがいて_背中へ回れて_見ている所を通らずに門へ行ける )
 {
 	const auto& l = layout();
 	std::vector< Rect > seen;
@@ -510,11 +585,11 @@ TEST( ChaseStageLayoutLarge, 立ち番は_向きを変えるものと変えな�
 	int fixed = 0;
 	for ( const auto& e : l.enemies )
 	{
-		if ( ! e.holds_post ) { continue; }
+		if ( e.kind != RobotKind::Gatekeeper || e.view_half_angle > 1.f ) { continue; }
 		watches.push_back( & e );
 		if ( e.posts.size() > 1 ) { continue; }
 		++fixed;
-		// 向きを変えない立ち番の、見ている所（さえぎる物は考えない。気づかれる前に横切れる遠さは含めない）
+		// 向きを変えない門番の、見ている所（さえぎる物は考えない。気づかれる前に横切れる遠さは含めない）
 		const auto& p = e.posts.front();
 		for ( float dx = -14.f; dx <= 14.f; dx += 0.25f )
 		{
@@ -525,8 +600,8 @@ TEST( ChaseStageLayoutLarge, 立ち番は_向きを変えるものと変えな�
 			}
 		}
 	}
-	EXPECT_EQ( fixed, 2 );
-	EXPECT_GE( watches.size() - fixed, 2u );
+	EXPECT_EQ( fixed, 1 );
+	EXPECT_EQ( watches.size() - fixed, 1u );
 
 	LargeWalk walk( without_beams(), seen );
 	walk.walk_from( item_x, item_floor, item_z );

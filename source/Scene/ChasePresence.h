@@ -12,7 +12,6 @@ namespace blue_sky::chase_presence
 {
 
 constexpr float hum_radius = 13.f;    ///< 体の動力のうなりが聞こえはじめる距離 (m)。立ち止まっている敵の気配も分かる
-constexpr float reach_time = 0.55f;   ///< 手が届いてから、つかむまでの時間 (s)。腕を伸ばす音が鳴る。その間に離れれば、捕まらない
 
 /// 足音の大きさ : 3m までは最大で、遠いほど小さい（24m から先は、かすかに聞こえるだけ）
 inline float get_step_volume( float distance ) { const float t = std::clamp( 1.f - ( distance - 3.f ) / 21.f, 0.f, 1.f ); return 0.12f + 0.88f * t * t; }

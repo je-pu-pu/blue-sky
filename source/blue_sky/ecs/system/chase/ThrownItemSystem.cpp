@@ -1,5 +1,6 @@
 #include "ThrownItemSystem.h"
 
+#include <Scene/ChaseDust.h>
 #include <Scene/ChaseSmoke.h>
 #include <Scene/ChaseSparks.h>
 #include <blue_sky/DebugLog.h>
@@ -114,6 +115,7 @@ void ThrownItemSystem::fly( chase::Game& game, Item& item ) const
 	{
 		state.noise_timer = 0.35f;
 		item.perceivable.noise_loudness = 0.6f;    // 6m。空き缶より静か
+		create_effect( game.entity_manager, next, chase_dust::get_setting() );
 	}
 	if ( impact > 1.f ) { sound_request::play_at_volume( item.entity, "stone-hit", std::clamp( impact / 14.f, 0.25f, 1.f ) ); }
 	if ( is_floor && state.velocity.length() < 1.f )
@@ -128,29 +130,38 @@ bool ThrownItemSystem::hit_enemy( chase::Game& game, Item& item, const Vector& f
 	auto& state = item.state;
 	if ( state.bounces > 0 ) { return false; }    // 跳ね返った石では止まらない
 
-	if ( const auto index = throwing::find_switch( game, from, to ) )
+	chase::Enemy* struck = nullptr;
+	for ( auto& enemy : game.enemies )
+	{
+		if ( enemy.perception.downed ) { continue; }
+		const Vector feet = enemy.transform.transform.get_position();
+		for ( const float y : { 0.3f, 0.65f, 1.f, 1.45f } ) { if ( throwing::get_distance( from, to, feet + Vector( 0.f, y, 0.f ) ) < ( y > 1.2f ? 0.22f : 0.34f ) ) { struck = & enemy; } }
+	}
+
+	// 斜め横から狙うと、スイッチより先に体へ触れることがある。そのまま進めばスイッチに届くなら、押したことにする（狙いの印と食い違わせない）
+	auto index = throwing::find_switch( game, from, to );
+	if ( const Vector step = to - from; ! index && struck && step.length() > 0.f )
+	{
+		constexpr float body_depth = 0.7f;
+		index = throwing::find_switch( game, from, to + step * ( body_depth / step.length() ) );
+		if ( index && & game.enemies[ * index ] != struck ) { index.reset(); }
+	}
+
+	if ( index )
 	{
 		auto& enemy = game.enemies[ * index ];
 		sound_request::play_at( item.entity, "switch", enemy.transform.transform.get_position() + Vector( 0.f, 1.f, 0.f ) );
 		chase::neutralize( enemy );
 		debug_log( "[追いかけっこ] パチンコで背中のスイッチを押した" );
 	}
-	else
+	else if ( struck )
 	{
-		chase::Enemy* struck = nullptr;
-		for ( auto& enemy : game.enemies )
-		{
-			if ( enemy.perception.downed ) { continue; }
-			const Vector feet = enemy.transform.transform.get_position();
-			for ( const float y : { 0.3f, 0.65f, 1.f, 1.45f } ) { if ( throwing::get_distance( from, to, feet + Vector( 0.f, y, 0.f ) ) < ( y > 1.2f ? 0.22f : 0.34f ) ) { struck = & enemy; } }
-		}
-		if ( ! struck ) { return false; }
-
 		// 体に当たると、飛んできた方を調べに来る
 		sound_request::play_at( item.entity, "robot-clang", struck->transform.transform.get_position() + Vector( 0.f, 1.f, 0.f ) );
 		if ( struck->alert.state != ai::AlertState::Alarmed ) { chase::investigate( * struck, state.thrown_from ); }
 		debug_log( "[追いかけっこ] 石がロボットの体にはじかれた" );
 	}
+	else { return false; }
 
 	state.bounces = 1;
 	state.velocity = state.velocity * -0.12f + Vector( 0.f, 1.2f, 0.f );

@@ -36,9 +36,7 @@ struct FrameDrawingConstantBufferData
 
 	float_t accent;
 	u32_t line_type;
-	float_t glow_spot_power = 0.f;		///< 光だまりの強さ（投げる物の落ちる所を、やわらかく光らせる）
-	float_t dummy = 0.f;
-	Vector glow_spot;					///< 光だまりの中心 (xyz) と半径 (w)
+	float_t dummy[ 2 ] = { 0, 0 };
 
 	FrameDrawingConstantBufferData()
 		: shadow_color( 0.f, 0.f, 0.f, 0.f )

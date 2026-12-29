@@ -254,6 +254,8 @@
     <ClCompile Include="blue_sky\ecs\system\chase\SwaySystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ThrownItemSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ToolSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\TrailRenderSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\TrailSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\TrapSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ZiplineSystem.cpp" />
   </ItemGroup>
@@ -575,6 +577,7 @@
     <ClInclude Include="blue_sky\ai\JumpArc.h" />
     <ClInclude Include="blue_sky\ecs\chase\ChaseGame.h" />
     <ClInclude Include="blue_sky\ecs\chase\Floor.h" />
+    <ClInclude Include="blue_sky\ecs\chase\GlowLine.h" />
     <ClInclude Include="blue_sky\ecs\chase\Replay.h" />
     <ClInclude Include="blue_sky\ecs\chase\RobotLook.h" />
     <ClInclude Include="blue_sky\ecs\chase\Throwing.h" />
@@ -583,6 +586,7 @@
     <ClInclude Include="Scene\ChaseSmoke.h" />
     <ClInclude Include="blue_sky\effect\ParticleEffect.h" />
     <ClInclude Include="Scene\BinocularView.h" />
+    <ClInclude Include="Scene\ChaseDust.h" />
     <ClInclude Include="Scene\ChaseHideoutInterior.h" />
     <ClInclude Include="Scene\ChaseLean.h" />
     <ClInclude Include="Scene\ChasePresence.h" />
@@ -632,6 +636,7 @@
     <ClInclude Include="blue_sky\ecs\component\chase\SwayComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ThrownItemComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ToolComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\chase\TrailComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ViewMoveComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\VoiceComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\BalloonHoldSystem.h" />
@@ -700,6 +705,8 @@
     <ClInclude Include="blue_sky\ecs\system\chase\SwaySystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ThrownItemSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ToolSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\TrailRenderSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\TrailSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\TrapSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ZiplineSystem.h" />
   </ItemGroup>

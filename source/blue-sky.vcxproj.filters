@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\chase\TrailRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\TrailSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\ClimbSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -683,6 +689,21 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\chase\GlowLine.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ChaseDust.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\TrailRenderSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\TrailSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\TrailComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ClimbSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>

@@ -20,7 +20,7 @@ void EnemyMotorSystem::update()
 	{
 		const Vector chest = enemy.footing.position + Vector( 0.f, 1.f, 0.f );
 		const float distance = ( game.player.get_position() - enemy.footing.position ).length();
-		const bool is_chasing = enemy.alert.state == ai::AlertState::Alarmed && ! enemy.is_lookout();    // 追ってくる音は、EnemyVoiceSystem が鳴らしはじめ、止める
+		const bool is_chasing = enemy.alert.state == ai::AlertState::Alarmed && ! enemy.sentry;    // 追ってくる音は、EnemyVoiceSystem が鳴らしはじめ、止める
 		const bool is_active = game.is_playing() && ! enemy.perception.downed;
 
 		if ( is_active && is_chasing ) { sound_request::keep( enemy.entity, enemy.voice.get_sound_name( "chasing" ).c_str(), chest, chase_presence::get_chase_volume( distance ) ); }

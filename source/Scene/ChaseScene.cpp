@@ -56,6 +56,8 @@
 #include <blue_sky/ecs/system/chase/RobotBodySystem.h>
 #include <blue_sky/ecs/system/chase/RobotLightSystem.h>
 #include <blue_sky/ecs/system/chase/SentrySystem.h>
+#include <blue_sky/ecs/system/chase/TrailRenderSystem.h>
+#include <blue_sky/ecs/system/chase/TrailSystem.h>
 #include <blue_sky/ecs/system/chase/StageVisualSystem.h>
 #include <blue_sky/ecs/system/chase/SwaySystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
@@ -354,6 +356,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::TrapSystem >( phase::TRAP );
 	manager->add_system< ecs::PlayerNoiseSystem >( phase::PLAYER_NOISE, physics, time );
 	manager->add_system< ecs::ThrownItemSystem >( phase::THROWN_ITEM, physics, time );
+	manager->add_system< ecs::TrailSystem >( phase::TRAIL, time );
 	manager->add_system< ecs::NoisePropSystem >( phase::NOISE_PROP, physics, time );
 	manager->add_system< ecs::BellSystem >( phase::BELL, time );
 	manager->add_system< ecs::DebrisSystem >( phase::DEBRIS, physics, time );
@@ -379,7 +382,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::StageVisualSystem >( phase::STAGE_VISUAL, time );
 	manager->add_system< ecs::SwaySystem >( phase::SWAY, time );
 	manager->add_system< ecs::HeldItemSystem >( phase::HELD_ITEM );
-	manager->add_system< ecs::ThrowAimSystem >( phase::THROW_AIM, physics, graphics, time );
+	manager->add_system< ecs::ThrowAimSystem >( phase::THROW_AIM, physics, time );
 	manager->add_system< ecs::HideoutViewSystem >( phase::HIDEOUT_VIEW );
 	manager->add_system< ecs::ReplaySystem >( phase::REPLAY, time );
 	manager->add_system< ecs::RobotBodySystem >( phase::ROBOT_BODY, graphics, time );
@@ -404,8 +407,9 @@ void ChaseScene::add_systems()
 	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );
 	manager->add_system< ecs::StyleRenderSystem >( phase::STYLE, graphics, style_lab_.get() );
 	manager->add_system< ecs::ParticleEffectRenderSystem >( phase::PARTICLE_EFFECT_RENDER, graphics );
+	manager->add_system< ecs::TrailRenderSystem >( phase::TRAIL_RENDER, graphics, physics );
 	manager->add_system< ecs::RobotLightSystem >( phase::ROBOT_LIGHT, graphics, physics );
-	manager->add_system< ecs::FocusOutlineSystem >( phase::FOCUS_OUTLINE, graphics );
+	manager->add_system< ecs::FocusOutlineSystem >( phase::FOCUS_OUTLINE, graphics, physics );
 	manager->add_system< ecs::ChaseHudSystem >( phase::HUD, graphics );
 }
 
@@ -498,6 +502,7 @@ void ChaseScene::create_tools()
 			auto* perceivable = e->add_component< ecs::PerceivableComponent >();
 			perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
 			perceivable->is_minor = kind == ecs::ChaseItem::Slingshot;
+			if ( kind == ecs::ChaseItem::Slingshot ) { e->add_component< ecs::TrailComponent >(); }
 			e->add_component< ecs::SoundComponent >();
 		}
 	};
@@ -847,12 +852,19 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 
 void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 {
+	using Kind = chase_stage::RobotKind;
+	const bool is_armed = plan.kind == Kind::Gunner, is_gatekeeper = plan.kind == Kind::Gatekeeper;
+
+	// 種類ごとの色 : 銃を撃つ物は暗い緑、撃たない物は白、門番は黄と黒のしま
+	const core::Color paint = is_gatekeeper ? core::Color( 1.25f, 0.84f, 0.16f, 1.f ) : is_armed ? core::Color( 0.46f, 0.52f, 0.34f, 1.f ) : core::Color::White;
+	const Vector body_size = is_gatekeeper ? ecs::robot::gatekeeper_size : ecs::robot::body_size;
+
 	const bool is_sentry = ! plan.posts.empty();
 	const Vector start = to_vector( is_sentry ? plan.posts.front().position : plan.patrol.front() );
 	const std::size_t index = stage_->enemies.size();
 	auto* e = get_entity_manager()->create_entity();
 	stage_->enemies.push_back( get_id( e ) );
-	add_transform( e, start )->scale = ecs::robot::body_size;
+	add_transform( e, start )->scale = body_size;
 	e->add_component< RenderComponent >();
 	e->add_component< ModelComponent >();
 
@@ -876,46 +888,60 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 	e->add_component< ecs::SoundComponent >();
 	auto* pursuit = e->add_component< ecs::PursuitComponent >();
 	pursuit->home = start;
+	pursuit->chase_speed = is_armed ? chase_run::chaser_speed : chase_run::catcher_speed;
+	if ( is_gatekeeper )
+	{
+		pursuit->catch_radius = 2.8f;    // 腕が長く、すぐにつかむ。見られたまま脇を走り抜けることはできない
+		pursuit->reach_time = 0.25f;
+	}
 	for ( const auto& p : plan.patrol ) { pursuit->route.push_back( to_vector( p ) ); }
 	patrol->waypoints = pursuit->route;
 	e->add_component< ecs::FootingComponent >()->prev_position = start;
-	e->add_component< ecs::GunComponent >();
+	e->add_component< ecs::GunComponent >()->is_armed = is_armed;
 	e->add_component< ecs::VoiceComponent >()->index = index;
 	if ( is_sentry )
 	{
 		auto* sentry = e->add_component< ecs::SentryComponent >();
 		sentry->area = plan.area;
 		sentry->posts = plan.posts;
-		sentry->is_guard = plan.is_guard;
-		sentry->holds_post = plan.holds_post;
+		sentry->is_gatekeeper = is_gatekeeper;
+		sentry->view_half_angle = plan.view_half_angle;
 	}
 
 	// 体 : 胴は敵の Entity 自身。ほかの部分は飾りの Entity で、RobotBodySystem が動かす
 	auto* body = e->add_component< ecs::RobotBodyComponent >();
-	body->shader = set_shader( * e, clone_painted_shader( "robot-body", "robot-plain" ) );
-	set_glow( * e, 1 + index, body->shader, core::Color::White );
+	body->size = body_size;
+	body->shader = set_shader( * e, clone_painted_shader( is_gatekeeper ? "robot-body-gate" : "robot-body", "robot-plain" ) );
+	set_glow( * e, 1 + index, body->shader, paint );
 
 	auto add = [&] ( const Vector& size, const core::Color& color )
 	{
 		const auto box = spawn_box( underground, size * 0.5f, color, false );
 		body->parts.push_back( { get_id( box.entity ), size, box.shader } );
 	};
-	auto add_painted = [&] ( const Vector& size, const char* side, const char* top )
+	auto add_painted = [&] ( const Vector& size, const char* side, const char* top, const core::Color& color = core::Color::White )
 	{
 		auto* part = get_entity_manager()->create_entity();
 		add_transform( part, underground )->scale = size;
 		part->add_component< RenderComponent >();
 		part->add_component< ModelComponent >();
-		body->parts.push_back( { get_id( part ), size, set_shader( * part, clone_painted_shader( side, top ) ) } );
+		auto* shader = clone_painted_shader( side, top );
+		shader->set_color( "color", color );
+		body->parts.push_back( { get_id( part ), size, set_shader( * part, shader ) } );
 		return part;
 	};
 
-	auto* head = add_painted( Vector( 0.34f, 0.34f, 0.34f ), "robot-head", "robot-plain" );
-	set_glow( * head, 1 + index, body->parts.back().shader, core::Color::White );
+	const float head_size = is_gatekeeper ? 0.42f : 0.34f;
+	auto* head = add_painted( Vector( head_size, head_size, head_size ), "robot-head", "robot-plain" );
+	set_glow( * head, 1 + index, body->parts.back().shader, paint );
 	add( Vector( 0.28f, 0.08f, 0.06f ), core::Color( 1.f, 0.95f, 0.75f, 1.f ) );    // 目（どちらを見ているか）
-	add_painted( Vector( 0.19f, 0.19f, 0.64f ), "robot-arm", "robot-plain" );       // 左腕
-	add_painted( Vector( 0.20f, 0.20f, 0.68f ), "robot-arm", "robot-plain" );       // 右腕
-	add_painted( Vector( 0.12f, 0.15f, 0.56f ), "robot-gun", "robot-gun" );         // 銃。腕と面が重なるとちらつくので、腕（太さ 0.20）より一回り細くして、中から出す
+	const Vector left_arm = is_gatekeeper ? Vector( 0.29f, 0.29f, 0.98f ) : Vector( 0.19f, 0.19f, 0.64f ), right_arm = is_gatekeeper ? Vector( 0.30f, 0.30f, 1.0f ) : Vector( 0.20f, 0.20f, 0.68f );
+	const Vector hand = is_gatekeeper ? Vector( 0.40f, 0.17f, 0.34f ) : Vector( 0.27f, 0.10f, 0.22f );
+	const core::Color hand_color( 0.95f, 0.45f, 0.10f, 1.f );
+	add_painted( left_arm, "robot-arm", "robot-plain", paint );
+	add_painted( right_arm, "robot-arm", "robot-plain", paint );
+	if ( is_armed ) { add_painted( Vector( 0.12f, 0.15f, 0.56f ), "robot-gun", "robot-gun" ); }    // 腕と面が重なるとちらつくので、腕（太さ 0.20）より一回り細くして、中から出す
+	else            { add_painted( hand, "robot-plain", "robot-plain", hand_color ); }             // 銃の代わりに、大きな手
 	add( Vector( 0.13f, 0.12f, 0.13f ), core::Color::White );                       // 頭の上の灯（後ろからでも状態が分かる）
 	add( Vector( 0.16f, 0.10f, 0.05f ), core::Color::White );                       // 胸の灯
 	set_glow( * add_painted( Vector( 0.42f, 0.42f, 0.05f ), "switch-plate", "robot-plain" ), 1 + index, body->parts.back().shader, core::Color::White );    // 背中のスイッチの台
@@ -925,6 +951,8 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 		auto* button = spawn_round_model( "chase-button", "robot-plain", size, & shader );    // 大きな赤い押しボタン。石を当てるか、手で押すと止まる
 		body->parts.push_back( { get_id( button ), size, shader } );
 	}
+
+	if ( ! is_armed ) { add_painted( hand, "robot-plain", "robot-plain", hand_color ); }    // 左手
 
 	e->add_component< ecs::StyleForegroundComponent >();
 	for ( const auto& part : body->parts ) { auto* entity = get_entity_manager()->find( part.entity_id ); if ( ! entity->get_component< ecs::StyleForegroundComponent >() ) { entity->add_component< ecs::StyleForegroundComponent >(); } }

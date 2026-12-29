@@ -32,9 +32,6 @@ cbuffer FrameDrawingConstantBuffer : register( b4 )
 	float4 ShadowPaperColor;
 	float DrawingAccent;
 	uint LineType;
-	float GlowSpotPower;			// 光だまりの強さ（0 なら無し）
-	float FrameDrawingPadding;
-	float4 GlowSpot;				// 光だまりの中心 (xyz) と半径 (w)
 }
 
 cbuffer BoneConstantBuffer : register( b5 )

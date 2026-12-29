@@ -31,7 +31,7 @@ void EnemySearchSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) c
 {
 	if ( enemy.perception.downed ) { return; }
 
-	search( game, enemy );
+	if ( ! enemy.is_gatekeeper() ) { search( game, enemy ); }
 	watch_item( game, enemy );
 }
 
@@ -128,8 +128,6 @@ void EnemySearchSystem::watch_item( chase::Game& game, chase::Enemy& enemy ) con
 void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) const
 {
 	auto& stage = game.stage;
-	auto& run = game.run;
-	auto& player = game.player;
 
 	const Vector pos = enemy.transform.transform.get_position();
 	const float  dt  = time_manager_->get_delta_time();
@@ -141,7 +139,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	enemy.pursuit.look_timer += dt;
 	if ( enemy.pursuit.peek < stage.hideouts.size() )
 	{
-		// 隠れ場所の前に立って、中をのぞく。のぞき終わるまでに出れば、見られはするが、捕まらずに逃げられる
+		// 隠れ場所の前に立って、様子をうかがう。中は開けない（見られずに隠れた相手は、見つからない）
 		constexpr float peek_time = 2.6f;
 		const auto& h = stage.hideouts[ enemy.pursuit.peek ];
 		const float goal = std::atan2( ( h.rect.min_x + h.rect.max_x ) * 0.5f - pos.x(), ( h.rect.min_z + h.rect.max_z ) * 0.5f - pos.z() );
@@ -152,15 +150,6 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		enemy.transform.transform.set_rotation( turn );
 		if ( enemy.pursuit.look_timer <= dt * 1.5f ) { chase::say( game, enemy, "comeout" ); }
 		if ( enemy.pursuit.look_timer < peek_time ) { return; }
-
-		if ( player.hiding.phase == HidingComponent::Phase::Inside && player.hiding.hideout == enemy.pursuit.peek )
-		{
-			run.attacker = enemy.index;
-			chase::record_notice( game, & enemy, "" );
-			run.alarm_cause = "隠れ場所をのぞかれた（同じ所に長く隠れていた）";
-			chase::fail_run( game );
-			return;
-		}
 	}
 	else
 	{
@@ -173,7 +162,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	}
 
 	// 次は、最後に見た所の近くで、まだ見ていない所のうち、歩いて一番近い所。
-	// 番号 : 地上の見る所 → 屋根の見る所 → 隠れ場所。追っていた相手を探すときだけ、隠れ場所の中も見る
+	// 番号 : 地上の見る所 → 屋根の見る所 → 隠れ場所。追っていた相手を探すときだけ、隠れ場所の前も見て回る
 	enemy.pursuit.look_timer = enemy.pursuit.stuck_time = 0.f;
 	enemy.pursuit.peek = SIZE_MAX;
 	constexpr float search_radius = 9.f;
@@ -202,8 +191,8 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( i < hideouts && length < 1.5f ) { enemy.pursuit.searched.push_back( i ); continue; }    // いま立っている所
 		if ( i >= hideouts )
 		{
-			if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > PursuitComponent::peek_radius ) { continue; }    // 少し離れて隠れれば、見つからない
-			if ( enemy.pursuit.search_time < 7.f ) { continue; }    // まず、まわりを見て回る。長く隠れているほど、中をのぞかれやすくなる
+			if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > PursuitComponent::peek_radius ) { continue; }
+			if ( enemy.pursuit.search_time < 7.f ) { continue; }    // まず、まわりを見て回る
 			length *= 0.5f;                             // その後は、隠れ場所を先に見る
 		}
 		if ( length < best_length ) { best = i; best_length = length; }

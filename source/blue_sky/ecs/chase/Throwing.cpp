@@ -89,7 +89,7 @@ std::optional< std::size_t > find_switch( const chase::Game& game, const Vector&
 		if ( enemy.perception.downed ) { continue; }
 		const Vector forward = enemy.transform.transform.forward();
 		const bool is_from_behind = d.dot( forward ) / length > 0.2f;
-		if ( is_from_behind && get_distance( a, b, robot::get_switch_position( enemy.transform.transform.get_position(), forward ) ) < robot::switch_radius ) { return enemy.index; }
+		if ( is_from_behind && get_distance( a, b, robot::get_switch_position( enemy.transform.transform.get_position(), forward, enemy.body.size ) ) < robot::switch_radius ) { return enemy.index; }
 	}
 	return std::nullopt;
 }

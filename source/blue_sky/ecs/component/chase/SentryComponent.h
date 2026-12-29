@@ -10,13 +10,22 @@
 namespace blue_sky::ecs
 {
 
-/// 屋根の見張りと、道の門番（持ち場を回る。屋根の見張りが地上へ下りるのは、自分で見つけた相手を追うときだけ）
+/**
+ * 屋根の見張りと、道の門番（持ち場を回る）
+ *
+ * 屋根の見張りが地上へ下りるのは、自分で見つけた相手を追うときだけ。
+ * 門番は、警報が鳴っても、仲間が倒れても、相手を見つけても離れない。物音がすると、しばらくそちらへ目をそらす
+ */
 struct SentryComponent : public core::ecs::Component
 {
 	chase_stage::Rect area{};			///< 歩ける屋根の範囲
 	std::vector< chase_stage::Post > posts;	///< 順に立つ所（空にしない）
-	bool is_guard = false;				///< 門番 : 物音がすると、持ち場を離れて調べに行く。探し終えたら戻る
-	bool holds_post = false;			///< 立ち番 : 物音がしても、そちらを向くだけで離れない。離れるのは、自分で見つけた相手を追うときだけ
+	static constexpr float distracted_time = 14.f;	///< 門番が、物音の方へ目をそらしている時間 (s)
+	static constexpr float notice_rate = 4.f;		///< 門番が、目の前を通る相手に気づく速さの倍率。走り抜けられないようにする
+
+	bool  is_gatekeeper = false;
+	float view_half_angle = 0.7854f;	///< 見える範囲の、左右の半分の角度。目をそらしている間は狭くなる
+	float distracted_timer = 0.f;		///< 目をそらしている残り時間 (s)
 	std::size_t post = 0;				///< 向かっている持ち場
 	float post_timer = 0.f;				///< 持ち場に着いてからの時間 (s)
 };

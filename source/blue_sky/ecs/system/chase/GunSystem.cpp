@@ -167,7 +167,7 @@ std::optional< core::math::Vector > GunSystem::find_shot_target( chase::Game& ga
 {
 	auto& player = game.player;
 
-	if ( enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed ) { return std::nullopt; }
+	if ( ! enemy.gun.is_armed || enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed ) { return std::nullopt; }
 	if ( player.perceivable.is_hidden ) { return std::nullopt; }
 
 	// 深手を負った相手には、もう撃たない。歩いて行ける所なら、捕まえに行く

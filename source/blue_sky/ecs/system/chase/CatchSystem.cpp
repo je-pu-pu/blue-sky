@@ -29,7 +29,7 @@ void CatchSystem::update()
 		// 腕を伸ばす。後ろからでも音で分かり、すぐに走り出せば逃げられる
 		if ( enemy.pursuit.reach_timer <= 0.f ) { sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( "reach" ).c_str(), enemy.transform.transform.get_position() + Vector( 0.f, 1.f, 0.f ) ); }
 		enemy.pursuit.reach_timer += time_manager_->get_delta_time();
-		if ( enemy.pursuit.reach_timer < chase_presence::reach_time ) { continue; }
+		if ( enemy.pursuit.reach_timer < enemy.pursuit.reach_time ) { continue; }
 
 		run.attacker = enemy.index;
 		chase::fail_run( game );
@@ -43,13 +43,13 @@ bool CatchSystem::can_catch( const chase::Game& game, const chase::Enemy& enemy 
 
 	if ( player.hiding.phase == HidingComponent::Phase::Inside ) { return false; }    // 隠れている間は HidingSystem が決める
 
-	constexpr float catch_radius = 1.3f, catch_height = 1.5f;
+	constexpr float catch_height = 1.5f;
 
 	const Vector from = enemy.transform.transform.get_position() + Vector( 0.f, 1.f, 0.f );
 	const Vector to   = player.get_chest();
 	const Vector d    = to - from;
 
-	if ( std::hypot( d.x(), d.z() ) > catch_radius || std::abs( d.y() ) > catch_height ) { return false; }
+	if ( std::hypot( d.x(), d.z() ) > enemy.pursuit.catch_radius || std::abs( d.y() ) > catch_height ) { return false; }
 
 	// 薄い壁の向こうからは捕まらない。低い壁なら、上から手が届く
 	const Vector ppos = player.get_position();

@@ -1,8 +1,8 @@
 #include "ThrowAimSystem.h"
 
+#include <blue_sky/ecs/chase/RobotLook.h>
 #include <blue_sky/ecs/chase/Throwing.h>
 #include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
-#include <blue_sky/graphics/GraphicsManager.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
@@ -46,13 +46,25 @@ void ThrowAimSystem::update()
 			const auto hit = physics_manager_->ray_test_closest( last, p, & player.body.handle );
 			if ( item == ChaseItem::Slingshot )
 			{
-				// パチンコは手元で狙うので、光は出さない。背中のスイッチに当たるときだけ、スイッチが光る
-				if ( ( aim->target = throwing::find_switch( game, last, hit.hit ? hit.point : p ) ) ) { break; }
+				// パチンコは、引いている間だけ、石の当たる所を小さな輪で示す。背中のスイッチに当たるなら、スイッチを囲む
+				aim->target = throwing::find_switch( game, last, hit.hit ? hit.point : p );
+				if ( tool.is_charging && ( aim->target || hit.hit ) )
+				{
+					const auto* enemy = aim->target ? & game.enemies[ * aim->target ] : nullptr;
+					const Vector back = enemy ? enemy->transform.transform.forward() * -1.f : hit.normal;
+					aim->place = enemy ? robot::get_switch_position( enemy->transform.transform.get_position(), enemy->transform.transform.forward(), enemy->body.size ) + back * 0.06f : hit.point + back * 0.03f;
+					aim->normal = back;
+					aim->radius = enemy ? 0.24f : std::clamp( 0.05f + ( aim->place - launch.from ).length() * 0.008f, 0.07f, 0.35f );
+					goal = tool.sling_zoom;
+				}
+				if ( aim->target ) { break; }
 			}
 			else if ( hit.hit )
 			{
 				aim->place = hit.point + hit.normal * 0.03f;
-				goal = is_hint || tool.is_charging ? 0.75f + 0.25f * charge : 0.35f;
+				aim->normal = hit.normal;
+				aim->radius = std::clamp( 0.2f + ( aim->place - player.get_eye() ).length() * 0.03f, 0.24f, 0.9f );
+				goal = is_hint || tool.is_charging ? 0.85f + 0.15f * charge : 0.6f;
 			}
 			if ( hit.hit ) { break; }
 			last = p;
@@ -60,11 +72,7 @@ void ThrowAimSystem::update()
 	}
 	aim->glow = goal > aim->glow ? ( std::min )( goal, aim->glow + dt / 0.15f ) : ( std::max )( goal, aim->glow - dt / 0.25f );
 
-	if ( graphics_manager_ )
-	{
-		const float distance = ( aim->place - player.get_eye() ).length();
-		graphics_manager_->set_glow_spot( aim->place, std::clamp( 0.35f + distance * 0.055f, 0.45f, 2.f ), aim->glow * ( 0.80f + 0.10f * std::sin( aim->clock * 3.f ) ) );
-	}
+	aim->lock = std::clamp( aim->lock + ( aim->target && tool.is_charging ? dt / 0.12f : - dt / 0.2f ), 0.f, 1.f );
 }
 
 } // namespace blue_sky::ecs

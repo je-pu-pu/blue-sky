@@ -17,6 +17,7 @@ enum Priority : int
 	TRAP,
 	PLAYER_NOISE,
 	THROWN_ITEM,			///< 投げた花火・煙玉・石が飛び、効く
+	TRAIL,					///< 石の飛んだ跡（飛んだ後）
 	NOISE_PROP,				///< 空き缶・植木鉢に触れたか、転がる・割れる（体の構えと動きが決まった後）
 	BELL,					///< 飛んでいる物が動いた後
 	DEBRIS,
@@ -72,6 +73,7 @@ enum Priority : int
 	RENDER = 1000,
 	STYLE,					///< 手描き風の表現を掛ける。煙・灯・文字は、この後にそのまま重ねる
 	PARTICLE_EFFECT_RENDER,	///< 画面の深度を読むので、ほかの物をすべて描いた後
+	TRAIL_RENDER,
 	ROBOT_LIGHT,
 	FOCUS_OUTLINE,
 	HUD,

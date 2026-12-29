@@ -29,7 +29,7 @@ inline float get_noise_radius( Floor floor, Step step )
 		{ 0.f, 0.f,  10.f },    // 敷石
 		{ 0.f, 0.f,  12.f },    // 屋上 : 下が空いていて、少し響く
 		{ 2.f, 5.f,  12.f },    // 木の板 : きしむ
-		{ 2.4f, 6.f, 14.f },    // 鉄の階段・橋 : 手すりまで震える
+		{ 2.f, 6.f, 14.f },     // 鉄の階段・橋 : 手すりまで震える
 		{ 3.f, 7.5f, 16.f },    // トタン : 薄い板がたわんで鳴る
 	};
 	return table[ static_cast< int >( floor ) ][ static_cast< int >( step ) ];

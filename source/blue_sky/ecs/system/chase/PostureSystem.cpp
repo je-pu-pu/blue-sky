@@ -75,6 +75,17 @@ void PostureSystem::update_crouch( chase::Game& game ) const
 	{
 		const float distance = ( player.get_position() - enemy.transform.transform.get_position() ).length();
 		enemy.alert.gain_per_sec = gain * exposure.gain * chase_run::get_distance_gain( distance / ( std::max )( 1.f, enemy.perception.cone.view_distance * visibility ) );
+		if ( enemy.is_gatekeeper() && enemy.pursuit.has_just_seen( 0.1f ) ) { enemy.alert.gain_per_sec *= SentryComponent::notice_rate; }    // 姿を見たときだけ。足音なら、ほかのロボットと同じ
+
+		// まだ気づいていない敵は、しばらく見つめてから決める。警戒している敵には、猶予は無い
+		auto& timer = enemy.pursuit.notice_timer;
+		const bool is_calm = enemy.alert.state == ai::AlertState::Unaware || enemy.alert.state == ai::AlertState::Suspicious;
+		const bool is_sensed = enemy.pursuit.has_sensed && enemy.pursuit.since_detected < 0.1f;
+		timer = ! is_calm ? 0.f : is_sensed ? timer + dt : ( std::max )( 0.f, timer - dt * 0.5f );    // 隠れても、すぐに出れば続きから
+		if ( is_calm && timer < chase_run::get_notice_time( distance, enemy.is_gatekeeper() ) )
+		{
+			enemy.alert.gain_per_sec = ( std::min )( enemy.alert.gain_per_sec, ( std::max )( 0.f, chase_run::notice_level - enemy.alert.awareness ) / ( std::max )( 0.001f, dt ) );
+		}
 	}
 
 	player.perceivable.body_offset = Vector( 0.f, is_high ? 0.f : player.posture.is_crouched ? 0.65f : 1.3f, 0.f );

@@ -1113,6 +1113,17 @@ def make_robot():
     save("robot-plain", worn(flat((0.86, 0.84, 0.79)), 540, N, N))
 
 
+def make_robot_gate():
+    """門番の胴 : 警備ロボットの胴に、太い黒の山形を重ねる。色はシーンで黄に塗る（先に make_robot が要る）"""
+    image = np.asarray(Image.open(TEXTURE / "robot-body.jpg")).astype(float) / 255
+    h, w = image.shape[:2]
+    y, x = np.mgrid[0:h, 0:w]
+    u, v = x / w, y / h
+    stripe = ((v * h - np.abs(u - 0.5) * w * 0.9) / (w * 0.42) % 1 < 0.5) * 1.0
+    where = (1 - step(v, 0.355, 0.36)) + step(v, 0.66, 0.665)
+    save("robot-body-gate", mix(image, (0.07, 0.07, 0.08), stripe * where * (0.80 + 0.20 * step(noise(550, 1.3, w, h), 0.35, 0.5))))
+
+
 # ---------------------------------------------------------------- 触れると音が鳴る物（空き缶・植木鉢）
 
 def write_model(name, faces):
@@ -1499,7 +1510,7 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear, make_umbrella):
+                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_gear, make_umbrella):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
                  make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):

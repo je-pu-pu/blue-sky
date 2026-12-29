@@ -9,6 +9,7 @@ namespace blue_sky::ecs
 /// 敵の銃 : 構える・狙う・連射する、の進み具合（決まりは chase_burst）
 struct GunComponent : public core::ecs::Component
 {
+	bool  is_armed        = true;		///< 銃を持っているか（持たないロボットは、捕まえに行くだけ）
 	float react_timer     = 0.f;		///< 気づいてから、構えはじめるまでの残り時間 (s)
 	float aim_timer       = 0.f;		///< 狙い続けている時間 (s)。物陰に入られると 0 に戻る
 	float lost_aim_time   = 0.f;		///< 構えている途中で、相手が見えなくなってからの時間 (s)

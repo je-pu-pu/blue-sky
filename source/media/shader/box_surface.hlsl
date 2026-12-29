@@ -122,10 +122,6 @@ float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
 	// 壁の足元にたまった汚れと暗がり
 	color *= 1.f - BoxSurfaceGrime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );
 
-	// 投げる物の落ちる所 : 見ている物が光るのと同じ、温かい白の光が、面にやわらかく落ちる
-	const float spot = GlowSpotPower * ( 1.f - smoothstep( 0.15f, 1.f, distance( input.World, GlowSpot.xyz ) / max( GlowSpot.w, 0.01f ) ) );
-	color = color * ( 1.f + spot ) + spot * float3( 0.50f, 0.44f, 0.32f );
-
 	return float4( color, 1.f );
 }
 

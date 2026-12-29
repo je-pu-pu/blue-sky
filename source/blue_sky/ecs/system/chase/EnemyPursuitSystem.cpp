@@ -72,12 +72,12 @@ void EnemyPursuitSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) 
 			enemy.alert.state = ai::AlertState::Searching;
 		}
 
-		if ( enemy.pursuit.stall_time > 2.5f && ! enemy.pursuit.is_stall_logged )
+		if ( enemy.pursuit.stall_time > 2.5f && ! enemy.is_gatekeeper() && ! enemy.pursuit.is_stall_logged )
 		{
 			enemy.pursuit.is_stall_logged = true;
 			char text[ 400 ];
 			sprintf_s( text, "[追いかけっこ] 赤い敵が進んでいない : %s　敵 %.1f, %.1f, %.1f　自分 %.1f, %.1f, %.1f　向かう所 %.1f, %.1f, %.1f　行ける %d　見える %d　速さ %.1f　構え %.1f　撃った後 %.1f　道 %zu/%zu　持ち場 %d　落下 %d　隠れ %d",
-				enemy.is_lookout() ? "見張り" : "路地", pos.x(), pos.y(), pos.z(), ppos.x(), ppos.y(), ppos.z(), enemy.perception.last_seen_position.x(), enemy.perception.last_seen_position.y(), enemy.perception.last_seen_position.z(),
+				enemy.is_gatekeeper() ? "門番" : enemy.is_lookout() ? "見張り" : "路地", pos.x(), pos.y(), pos.z(), ppos.x(), ppos.y(), ppos.z(), enemy.perception.last_seen_position.x(), enemy.perception.last_seen_position.y(), enemy.perception.last_seen_position.z(),
 				enemy.pursuit.is_reachable, enemy.perception.target_visible, enemy.patrol.move_speed, enemy.gun.aim_timer, enemy.gun.shot_hold_timer, enemy.patrol.current_path_point, enemy.patrol.path.size(), enemy.patrol.is_stationed, enemy.patrol.is_airborne(), static_cast< int >( player.hiding.phase ) );
 			debug_log( text );
 		}
@@ -93,7 +93,7 @@ void EnemyPursuitSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) 
 	// プレイヤーの速さは ChaseRun.h（歩き 3m/s・走り 5m/s・品物を持つと 4.7m/s）。歩くと追いつかれ、走ると少しずつ離せる（が、足音が聞こえる）
 	switch ( enemy.alert.state )
 	{
-	case ai::AlertState::Alarmed:   enemy.patrol.move_speed = chase_run::chaser_speed; enemy.patrol.turn_speed = 8.f; break;
+	case ai::AlertState::Alarmed:   enemy.patrol.move_speed = enemy.pursuit.chase_speed; enemy.patrol.turn_speed = 8.f; break;
 	case ai::AlertState::Searching: enemy.patrol.move_speed = 2.8f; enemy.patrol.turn_speed = 5.f; break;    // 用心して、ゆっくり近づく。歩き（3m/s）でも、別の所へ移れる
 	default:                        enemy.patrol.move_speed = 2.2f; enemy.patrol.turn_speed = 3.f; break;
 	}

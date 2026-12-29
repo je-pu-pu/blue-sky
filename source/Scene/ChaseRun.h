@@ -22,6 +22,7 @@ constexpr float run_down_time   = 0.5f;    ///< 走るのをやめて、勢い�
 constexpr float run_speed       = 5.f;     ///< 走り続けたときの、いちばん速い速さ (m/s)。追ってくる敵より少し速い
 constexpr float loaded_speed    = 4.7f;    ///< 品物を持って走る速さ (m/s)
 constexpr float chaser_speed    = 4.3f;    ///< 追ってくる敵の速さ (m/s)。走る速さを変えたら、これも同じ割合で変える
+constexpr float catcher_speed   = 4.6f;    ///< 銃を持たないロボットの追う速さ (m/s)。撃たない代わりに少し速い。走り続ければ離せる
 constexpr float run_time        = 6.f;     ///< 続けて走れる時間 (s)
 constexpr float rest_time       = 5.f;     ///< 息が切れてから、すっかり戻るまでの時間 (s)。立ち止まると、もっと早い
 constexpr float ready_breath    = 0.4f;    ///< 息が切れた後、また走れるようになる息の量
@@ -49,6 +50,17 @@ constexpr Exposure get_exposure( bool is_crouched, bool is_moving, bool is_runni
 
 /// 遠いほど、気づかれるのが遅い。distance_rate : 見える距離のぎりぎりを 1 とした遠さ
 constexpr float get_distance_gain( float distance_rate ) { return 1.3f - 0.8f * std::clamp( distance_rate, 0.f, 1.f ); }
+
+/// 気づきかけた敵が、足を止めてこちらを見つめ、見つけたと決めるまでの猶予 (s)。この間に隠れれば、見つからない
+constexpr float notice_time_near = 0.8f;    ///< 3m より近い
+constexpr float notice_time_far  = 1.6f;    ///< 12m より遠い
+constexpr float notice_time_gate = 0.2f;    ///< 門番の 3m より近い（目の前は通さない。遠くからなら、ほかのロボットと同じ）
+constexpr float notice_level     = 0.5f;    ///< 猶予の間に、気づきが溜まる限り（探しに来るより手前）
+constexpr float get_notice_time( float distance, bool is_gatekeeper )
+{
+	const float near_time = is_gatekeeper ? notice_time_gate : notice_time_near;
+	return near_time + ( notice_time_far - near_time ) * std::clamp( ( distance - 3.f ) / 9.f, 0.f, 1.f );
+}
 
 struct Stamina
 {

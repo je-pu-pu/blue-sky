@@ -19,7 +19,8 @@ struct RobotBodyComponent : public core::ecs::Component
 		core::math::Vector size;
 		core::graphics::ShaderHandle shader;
 	};
-	std::vector< Part > parts;					///< 頭・目・左腕・右腕・銃・頭の灯・胸の灯・背中のスイッチの台・押しボタン の順
+	std::vector< Part > parts;					///< 頭・目・左腕・右腕・銃・頭の灯・胸の灯・背中のスイッチの台・押しボタン の順。銃を持たないロボットは、銃の代わりに右手、最後に左手
+	core::math::Vector size{ 0.62f, 1.30f, 0.40f };	///< 立っているときの胴の大きさ (m)
 	core::graphics::ShaderHandle shader;		///< 胴
 
 	float clock = 0.f;

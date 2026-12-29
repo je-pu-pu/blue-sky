@@ -38,7 +38,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	const int alarmed = static_cast< int >( ai::AlertState::Alarmed );
 	const int state   = static_cast< int >( enemy.alert.state );
 	const string_t chasing_name = enemy.voice.get_sound_name( "chasing" );
-	const bool has_chasing = ! enemy.is_lookout();    // 追っている間、体から鳴り続ける音
+	const bool has_chasing = ! enemy.sentry;    // 追っている間、体から鳴り続ける音
 
 	if ( enemy.pursuit.prev_state == 0 && state > 0 && state < alarmed )
 	{
@@ -55,7 +55,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 		{
 			for ( auto& other : enemies )
 			{
-				if ( & other == & enemy || other.perception.downed || other.pursuit.since_detected < 0.5f || ! game.stage.is_alarm_heard( enemy.footing.position, other.footing.position ) ) { continue; }
+				if ( & other == & enemy || other.perception.downed || other.is_gatekeeper() || other.pursuit.since_detected < 0.5f || ! game.stage.is_alarm_heard( enemy.footing.position, other.footing.position ) ) { continue; }
 				other.perception.last_seen_position = other.pursuit.known_position = enemy.pursuit.known_position;
 				other.perception.has_last_seen = true;
 				other.pursuit.since_detected = 0.f;

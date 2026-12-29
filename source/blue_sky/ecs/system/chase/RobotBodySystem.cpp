@@ -27,7 +27,7 @@ void RobotBodySystem::update()
 	// 倒れた敵 : 崩れるように沈む。起きるときは戻る
 	for ( auto& enemy : enemies )
 	{
-		const Vector goal = enemy.perception.downed ? Vector( 1.0f, 0.4f, 0.8f ) : robot::body_size;
+		const Vector goal = enemy.perception.downed ? Vector( enemy.body.size.x() * 1.6f, 0.4f, enemy.body.size.z() * 2.f ) : enemy.body.size;
 		auto& scale = enemy.transform.scale;
 		scale = scale + ( goal - scale ) * ( std::min )( 1.f, time_manager_->get_delta_time() * 12.f );
 	}
@@ -64,6 +64,8 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 		transform->transform.set_rotation( q );
 		transform->transform.set_position( center - up * ( part.size.y() * 0.5f ) );
 	};
+	const auto& parts = enemy.body.parts;
+	const Vector& size = enemy.body.size;
 	auto direction = [] ( float a, float pitch ) { return Vector( std::sin( a ) * std::cos( pitch ), - std::sin( pitch ), std::cos( a ) * std::cos( pitch ) ); };
 
 	// 首 : 状態ごとに見方が変わる。気づいた方へは、体より先に首が向く
@@ -80,6 +82,7 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 	case ai::AlertState::Alarmed:    head_goal = known_yaw; head_speed = 9.f; ready_goal = 0.22f; lean_goal = 0.13f; break;
 	default: break;
 	}
+	if ( ! enemy.gun.is_armed && state == ai::AlertState::Alarmed ) { ready_goal = 0.8f; }    // 銃が無いので、両手を伸ばして捕まえに来る
 	if ( is_down ) { head_goal = 0.5f; ready_goal = 0.f; lean_goal = 0.22f; }
 	enemy.body.head_yaw += std::clamp( head_goal - enemy.body.head_yaw, -head_speed * dt, head_speed * dt );
 	enemy.body.ready    += std::clamp( ready_goal - enemy.body.ready, -1.5f * dt, 1.5f * dt );
@@ -105,9 +108,9 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 	enemy.body.lamp_power[ 2 ] = is_down ? 0.f : power;
 	const float eye_shift = state == ai::AlertState::Searching ? 0.09f * std::sin( enemy.body.clock * 9.f ) : 0.f;
 	chase::find_transform( game, enemy.body.parts[ 1 ].entity_id )->scale = Vector( state == ai::AlertState::Searching ? 0.12f : state == ai::AlertState::Alarmed ? 0.32f : 0.26f, state == ai::AlertState::Alarmed ? 0.11f : 0.07f, 0.06f );
-	enemy.body.lamp_position[ 0 ] = head + look * 0.18f + look_right * eye_shift + Vector( 0.f, 0.03f, 0.f );
-	enemy.body.lamp_position[ 1 ] = head + Vector( 0.f, 0.23f, 0.f );
-	enemy.body.lamp_position[ 2 ] = feet + forward * 0.21f + Vector( 0.f, 1.05f * rise, 0.f );
+	enemy.body.lamp_position[ 0 ] = head + look * ( parts[ 0 ].size.z() * 0.5f + 0.01f ) + look_right * eye_shift + Vector( 0.f, 0.03f, 0.f );
+	enemy.body.lamp_position[ 1 ] = head + Vector( 0.f, parts[ 0 ].size.y() * 0.5f + 0.06f, 0.f );
+	enemy.body.lamp_position[ 2 ] = feet + forward * ( size.z() * 0.5f + 0.01f ) + Vector( 0.f, 1.05f * rise, 0.f );
 	place( 1, enemy.body.lamp_position[ 0 ], head_yaw, head_pitch );
 	place( 5, enemy.body.lamp_position[ 1 ], head_yaw, 0.f );
 	place( 6, enemy.body.lamp_position[ 2 ], yaw, 0.f );
@@ -144,21 +147,24 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 	// 左腕 : 歩くと振る。探す・追う間は、少し前に構える
 	constexpr float hanging = 1.45f;    // 腕を下げた角度
 	const float swing = 0.45f * std::sin( enemy.footing.walked * 2.2f ) * enemy.footing.walk_speed;
-	const Vector left_shoulder = feet - right * 0.42f + forward * ( enemy.body.lean * 0.6f ) + Vector( 0.f, 1.12f * rise, 0.f );
+	const float  spread = enemy.is_gatekeeper() ? 0.7f * enemy.body.ready : 0.f;    // 門番は、両腕を広げて立ちふさがる
+	const Vector left_shoulder = feet - right * ( ( size.x() + parts[ 2 ].size.x() ) * 0.5f + 0.015f ) + forward * ( enemy.body.lean * 0.6f ) + Vector( 0.f, 1.12f * rise, 0.f );
 	const float left_pitch = hanging + swing - enemy.body.ready * 1.2f;
-	place( 2, left_shoulder + direction( yaw, left_pitch ) * 0.27f, yaw, left_pitch );
+	const float  left_length = parts[ 2 ].size.z();
+	place( 2, left_shoulder + direction( yaw - spread, left_pitch ) * ( left_length * 0.42f ), yaw - spread, left_pitch );
+	if ( parts.size() > 9 ) { place( 9, left_shoulder + direction( yaw - spread, left_pitch ) * ( left_length * 0.92f ), yaw - spread, left_pitch ); }
 
-	const Vector shoulder = feet + right * 0.43f + forward * ( enemy.body.lean * 0.6f ) + Vector( 0.f, 1.14f * rise, 0.f );
+	const Vector shoulder = feet + right * ( ( size.x() + parts[ 3 ].size.x() ) * 0.5f + 0.02f ) + forward * ( enemy.body.lean * 0.6f ) + Vector( 0.f, 1.14f * rise, 0.f );
 	const Vector to = ( enemy.gun.is_aiming ? enemy.gun.aim_point : player.get_position() + Vector( 0.f, 1.1f, 0.f ) ) - shoulder;
 	const float  aim_yaw   = std::atan2( to.x(), to.z() );
 	const float  aim_pitch = - std::atan2( to.y(), std::hypot( to.x(), to.z() ) );
 	const float  turn      = std::remainder( aim_yaw - yaw, 6.28318531f );
 	const float  raised    = ( std::max )( enemy.body.arm, enemy.body.ready );    // 狙う前から、警戒していると少し持ち上げている
-	const float  arm_yaw   = yaw + ( std::abs( turn ) < 1.2f ? turn : 0.f ) * enemy.body.arm;
+	const float  arm_yaw   = yaw + ( std::abs( turn ) < 1.2f ? turn : 0.f ) * enemy.body.arm + spread;
 	const float  arm_pitch = hanging - swing * ( 1.f - raised ) + ( aim_pitch - hanging ) * raised - 0.5f * enemy.gun.recoil * enemy.gun.recoil;
 	const Vector along = direction( arm_yaw, arm_pitch );
-	place( 3, shoulder + along * 0.29f, arm_yaw, arm_pitch );
-	place( 4, shoulder + along * 0.80f, arm_yaw, arm_pitch );
+	place( 3, shoulder + along * ( parts[ 3 ].size.z() * 0.426f ), arm_yaw, arm_pitch );
+	place( 4, shoulder + along * ( enemy.gun.is_armed ? 0.80f : parts[ 3 ].size.z() * 0.92f ), arm_yaw, arm_pitch );
 	enemy.gun.muzzle = shoulder + along * 1.08f;
 }
 

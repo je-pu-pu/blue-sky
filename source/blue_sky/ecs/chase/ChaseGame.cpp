@@ -152,7 +152,7 @@ void begin_hiding( Game& game, std::size_t hideout )
 	player.hiding.is_seen = false;
 	for ( auto& enemy : enemies )
 	{
-		player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.has_just_seen( 0.4f ) && enemy.alert.state != ai::AlertState::Unaware );
+		player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.has_just_seen( 0.4f ) && enemy.alert.state >= ai::AlertState::Searching );
 	}
 	sound_request::play( player.entity, stage.hideouts[ hideout ].is_soft ? "hide-boxes" : "hide-locker" );
 }
@@ -205,9 +205,10 @@ void neutralize( Enemy& enemy )
 
 void investigate( Enemy& enemy, const Vector& position )
 {
-	// 立ち番 : 持ち場を離れず、そちらを向くだけ
-	if ( enemy.sentry && enemy.sentry->holds_post )
+	// 門番 : 持ち場を離れず、しばらくそちらへ目をそらす
+	if ( enemy.is_gatekeeper() )
 	{
+		enemy.sentry->distracted_timer = SentryComponent::distracted_time;
 		enemy.perception.last_seen_position = position;
 		enemy.perception.has_last_seen = true;
 		enemy.alert.awareness = 0.5f;
@@ -249,6 +250,7 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 	for ( auto& enemy : enemies )
 	{
 		if ( enemy.perception.downed ) { continue; }    // スイッチを切られたロボットは、警報でも起きない
+		if ( enemy.is_gatekeeper() ) { continue; }    // 門番は、よそで何が起きても、持ち場を守り続ける
 		if ( ! game.stage.is_alarm_heard( position, enemy.footing.position ) ) { continue; }    // 広いステージでは、遠くの敵は持ち場を離れない
 
 		auto* perception = & enemy.perception;
@@ -465,6 +467,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	{
 		enemy.alert.awareness    = 0.f;
 		enemy.pursuit.has_sensed = enemy.pursuit.has_called_out = false;
+		enemy.pursuit.notice_timer = 0.f;
 		enemy.alert.state        = ai::AlertState::Unaware;
 		enemy.alert.search_timer = 0.f;
 		enemy.footing.prev_position = enemy.pursuit.home;
@@ -489,7 +492,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 		sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str() );
 		enemy.voice.is_humming = false;
 		enemy.pursuit.reach_timer = 0.f;
-		if ( enemy.sentry ) { enemy.sentry->post = 0; enemy.sentry->post_timer = 0.f; }
+		if ( enemy.sentry ) { enemy.sentry->post = 0; enemy.sentry->post_timer = enemy.sentry->distracted_timer = 0.f; }
 		enemy.gun.aim_timer = enemy.gun.shot_hold_timer = enemy.body.arm = enemy.gun.recoil = enemy.gun.bullet_timer = 0.f;
 		enemy.gun.burst_left = 0;
 		enemy.gun.is_aiming = false;

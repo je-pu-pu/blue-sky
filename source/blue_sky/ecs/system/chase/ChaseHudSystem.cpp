@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <blue_sky/ecs/component/chase/BalanceComponent.h>
+#include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 
 #include <imgui.h>
 #include <optional>
@@ -39,6 +40,7 @@ void ChaseHudSystem::update()
 	}
 
 	draw_wind( game );
+	draw_focus_lines( game );
 	draw_hiding_view( game );
 	binocular_view::draw( player.tool.binoculars );
 	draw_tool_panel( game );
@@ -76,13 +78,9 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	auto* draw = ImGui::GetForegroundDrawList();
 
 	// 道具の絵。center を中心に、半分の大きさ r で描く
-	auto icon = [&] ( ChaseItem item, const ImVec2& c, float r, int alpha, bool is_gray )
+	auto icon = [&] ( ChaseItem item, const ImVec2& c, float r, int alpha )
 	{
-		auto tone = [&] ( int red, int green, int blue )
-		{
-			const int gray = 85 + ( red * 3 + green * 6 + blue ) / 25;    // 暗い色の部分も、地に沈まない明るさにする
-			return is_gray ? IM_COL32( gray, gray, gray, alpha ) : IM_COL32( red, green, blue, alpha );
-		};
+		auto tone = [&] ( int red, int green, int blue ) { return IM_COL32( red, green, blue, alpha ); };
 		auto at = [&] ( float x, float y ) { return ImVec2( c.x + x * r, c.y + y * r ); };
 		switch ( item )
 		{
@@ -174,12 +172,13 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	const Stock selected_stock = get_stock( player.tool.selected );
 	const bool is_empty = selected_stock.start > 0 && selected_stock.count <= 0;
 
-	// 使える物は、明るい地に色の付いた絵。1 つも持っていない物は、暗い地に色を抜いた絵（形は見えるので、何の道具かは分かる）
-	constexpr ImU32 usable_back = IM_COL32( 62, 112, 158, 235 ), empty_back = IM_COL32( 0, 0, 0, 175 );
+	// 絵はいつも色付き（何の道具かが分かるように）。持っているかどうかは、地の色で分ける : 使える物は明るい青、持っていない物は暗い色。後ろの画面が透けて見える濃さにする
+	constexpr ImU32 usable_back = IM_COL32( 60, 145, 225, 135 ), empty_back = IM_COL32( 8, 8, 12, 120 );
+	constexpr int icon_alpha = 215;
 	draw->AddRectFilled( box_min, box_max, is_empty ? empty_back : usable_back, 10.f * unit );
-	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 230 ), 10.f * unit, 0, 3.f * unit );
+	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 190 ), 10.f * unit, 0, 3.f * unit );
 	const ImVec2 selected_center( right - 110.f * unit, 872.f * unit );
-	icon( player.tool.selected, selected_center, ( 54.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 230 : 255, is_empty );
+	icon( player.tool.selected, selected_center, ( 54.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, icon_alpha );
 	draw_stock( selected_stock, ImVec2( right - 110.f * unit, 945.f * unit ), selected_stock.start > 3 ? 16.f * unit : 24.f * unit, selected_stock.start > 3 ? 5.f * unit : 7.f * unit );
 
 	for ( int i = 0; i < static_cast< int >( ChaseItem::Max ); ++i )
@@ -191,7 +190,7 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 		const bool is_used_up = stock.start > 0 && stock.count <= 0;
 		draw->AddRectFilled( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), is_used_up ? empty_back : usable_back, 5.f * unit );
 		if ( is_selected ) { draw->AddRect( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 255, 255, 255, 255 ), 5.f * unit, 0, 2.f * unit ); }
-		icon( static_cast< ChaseItem >( i ), c, 17.f * unit, is_used_up ? 230 : 255, is_used_up );
+		icon( static_cast< ChaseItem >( i ), c, 17.f * unit, icon_alpha );
 		if ( stock.count > 0 )
 		{
 			// 残りの数
@@ -374,6 +373,74 @@ void ChaseHudSystem::draw_replay( const chase::Game& game ) const
 	const float bar = size.y * 0.1f * std::clamp( time / 0.25f, 0.f, 1.f );
 	draw->AddRectFilled( ImVec2( 0.f, 0.f ), ImVec2( size.x, bar ), IM_COL32( 0, 0, 0, 255 ) );
 	draw->AddRectFilled( ImVec2( 0.f, size.y - bar ), size, IM_COL32( 0, 0, 0, 255 ) );
+}
+
+void ChaseHudSystem::draw_focus_lines( const chase::Game& game ) const
+{
+	const auto& tool = game.player.tool;
+	const auto* aim = game.player.entity->get_component< ThrowAimComponent >();
+	const float tension = std::clamp( ( tool.sling_zoom - 0.05f ) / 0.95f, 0.f, 1.f );    // 引くと集まり、放すとほどける
+	if ( ! aim || tension <= 0.01f ) { return; }
+
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float  lock = aim->lock * aim->lock * ( 3.f - 2.f * aim->lock );
+	ImVec2 center( size.x * 0.5f, size.y * 0.5f );
+	if ( aim->glow > 0.f )
+	{
+		// 集まる先は、画面の真ん中ではなく、石の当たる所
+		const auto& frame = graphics_manager_->get_frame_render_data()->data();
+		const Vector clip = ( Vector( aim->place.x(), aim->place.y(), aim->place.z(), 1.f ) * frame.view ) * frame.projection;
+		if ( clip.w() > 0.25f )
+		{
+			const float rate = ( std::min )( 1.f, aim->glow * 2.f );
+			center.x += ( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x - center.x ) * rate;
+			center.y += ( ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y - center.y ) * rate;
+		}
+	}
+
+	// 手がぶれてくると、線の先もそろわなくなる
+	const float open = size.y * ( 0.46f - 0.14f * tension - 0.17f * lock + 0.08f * tool.get_tremor() * ( 1.f - lock ) );
+	const int   count = 150 + static_cast< int >( 80.f * lock ), shot = static_cast< int >( aim->clock * 12.f );    // 1 秒に 12 回、描き直したように変わる
+	const float outer = std::hypot( size.x, size.y );
+	auto random = [&] ( int i, int salt )
+	{
+		const float v = std::sin( static_cast< float >( ( i * 127 + salt * 311 + ( shot % 97 ) * 74 ) % 10007 ) * 12.9898f ) * 43758.547f;
+		return v - std::floor( v );
+	};
+	auto* draw = ImGui::GetForegroundDrawList();
+	const float unit = size.y / 1080.f;
+
+	// 狙っている所を、少しだけ明るくする
+	for ( const float r : { 70.f, 50.f, 32.f } ) { draw->AddCircleFilled( center, r * unit, IM_COL32( 255, 244, 214, static_cast< int >( ( 9.f + 13.f * lock ) * tension ) ), 40 ); }
+
+	// 狙っている一点まで届く、細い線。邪魔にならないよう、数を絞って薄くし、的を捉えたときだけ金色で濃くする。揺らさない（狙う目安になるので）
+	constexpr int guide_count = 16;
+	for ( int i = 0; i < guide_count; ++i )
+	{
+		const float a = ( static_cast< float >( i ) + 0.5f ) * 6.2831853f / guide_count;
+		const ImVec2 d( std::cos( a ), std::sin( a ) );
+		const float from = open * 1.1f, to = 26.f * unit;
+		constexpr int parts = 5;    // 外ほど濃く、中心へ薄れる
+		for ( int n = 0; n < parts; ++n )
+		{
+			const float r0 = from + ( to - from ) * static_cast< float >( n ) / parts, r1 = from + ( to - from ) * static_cast< float >( n + 1 ) / parts;
+			const float strength = tension * ( 1.f - 0.45f * static_cast< float >( n ) / parts );
+			const ImVec2 p0( center.x + d.x * r0, center.y + d.y * r0 ), p1( center.x + d.x * r1, center.y + d.y * r1 );
+			draw->AddLine( p0, p1, IM_COL32( 10, 10, 16, static_cast< int >( ( 45.f + 45.f * lock ) * strength ) ), 3.f * unit );
+			draw->AddLine( p0, p1, IM_COL32( 255, 250 - static_cast< int >( 45.f * lock ), 235 - static_cast< int >( 165.f * lock ), static_cast< int >( ( 85.f + 120.f * lock ) * strength ) ), 1.4f * unit );
+		}
+	}
+
+	for ( int i = 0; i < count; ++i )
+	{
+		const float a = ( static_cast< float >( i ) + random( i, 1 ) ) * 6.2831853f / static_cast< float >( count );
+		const float tip = open * ( 1.f + ( 0.75f - 0.35f * lock ) * random( i, 2 ) );
+		const float half_angle = ( 0.003f + 0.016f * random( i, 3 ) * random( i, 3 ) ) * ( 1.f + 0.3f * lock );
+		const bool  is_white = i % 4 == 0;
+		const int   alpha = static_cast< int >( ( is_white ? 200.f : 225.f ) * tension * ( 0.80f + 0.20f * lock ) );
+		const auto  at = [&] ( float angle, float r ) { return ImVec2( center.x + std::cos( angle ) * r * 1.25f, center.y + std::sin( angle ) * r ); };    // 横長の画面に合わせて、少し横に広げる
+		draw->AddTriangleFilled( at( a, tip ), at( a - half_angle, outer ), at( a + half_angle, outer ), is_white ? IM_COL32( 255, 255, 255, alpha ) : IM_COL32( 12, 12, 20, alpha ) );
+	}
 }
 
 void ChaseHudSystem::draw_damage( const chase::Game& game ) const

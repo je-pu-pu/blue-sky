@@ -150,13 +150,21 @@ struct Pot
 };
 
 /// 敵 1 体の持ち場
+/// ロボットの種類。見た目（色・体の大きさ・持ち物）も分ける
+enum class RobotKind
+{
+	Gunner,        ///< 銃を撃つ : 見つけると足を止めて撃ち、弾が届かなくなると追う
+	Catcher,       ///< 撃たない : 銃を持たず、少し速い足で、すぐに捕まえに来る
+	Gatekeeper,    ///< 門番 : 何があっても持ち場を離れない。物音がすると、しばらくそちらへ目をそらす
+};
+
 struct EnemyPlan
 {
 	std::vector< Point > patrol;    ///< 歩いて回る所（見張りなら空）
 	Rect area{};                    ///< 見張りが歩ける屋根の範囲
 	std::vector< Post > posts;      ///< 見張りが順に立つ所。空でなければ、屋根の見張りか門番
-	bool is_guard = false;          ///< 門番 : 物音がすると、持ち場を離れて調べに行く
-	bool holds_post = false;        ///< 立ち番 : 物音では離れない。通るには、背中のスイッチを切る
+	RobotKind kind = RobotKind::Gunner;
+	float view_half_angle = 0.7854f;    ///< 見える範囲の、左右の半分の角度。見張りと門番に使う
 };
 
 /// 滑車の綱（ジップライン）。from から to へ滑り降りる。y は綱の高さ

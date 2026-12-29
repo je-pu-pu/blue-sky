@@ -8,12 +8,13 @@ namespace blue_sky::ecs::robot
 {
 
 inline const core::math::Vector body_size( 0.62f, 1.30f, 0.40f );    ///< 胴の大きさ (m)
+inline const core::math::Vector gatekeeper_size( 0.96f, 1.62f, 0.60f );    ///< 門番の胴。遠くからでも見分けられるよう、一回り大きい
 constexpr float switch_radius = 0.30f;    ///< 背中のスイッチに石が当たったとみなす距離 (m)。見た目より少し甘くする
 
-/// 背中のスイッチの真ん中
-inline core::math::Vector get_switch_position( const core::math::Vector& feet, const core::math::Vector& forward )
+/// 背中のスイッチの真ん中。size : 立っているときの胴の大きさ
+inline core::math::Vector get_switch_position( const core::math::Vector& feet, const core::math::Vector& forward, const core::math::Vector& size )
 {
-	return feet - forward * ( body_size.z() * 0.5f + 0.05f ) + core::math::Vector( 0.f, 0.92f, 0.f );
+	return feet - forward * ( size.z() * 0.5f + 0.05f ) + core::math::Vector( 0.f, 0.92f * size.y() / body_size.y(), 0.f );
 }
 
 /// 灯の色。画面の印は出さず、敵自身の光と動きで状態を示す

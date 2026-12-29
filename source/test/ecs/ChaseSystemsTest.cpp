@@ -1,7 +1,9 @@
 #include "pch.h"
 
 #include <blue_sky/ecs/system/chase/EnemyPursuitSystem.h>
+#include <blue_sky/ecs/system/chase/EnemySearchSystem.h>
 #include <blue_sky/ecs/system/chase/EnemyVoiceSystem.h>
+#include <blue_sky/ecs/system/chase/HidingSystem.h>
 #include <blue_sky/ecs/system/AlertSystem.h>
 #include <blue_sky/ecs/system/chase/SwaySystem.h>
 #include <blue_sky/ecs/system/chase/ReplaySystem.h>
@@ -16,6 +18,7 @@
 #include <blue_sky/ecs/system/chase/GateSystem.h>
 #include <blue_sky/ecs/system/chase/GunSystem.h>
 #include <blue_sky/ecs/system/chase/HealthSystem.h>
+#include <blue_sky/ecs/system/chase/HealthTimerSystem.h>
 #include <blue_sky/ecs/system/chase/InteractSystem.h>
 #include <blue_sky/ecs/system/chase/PlayerNoiseSystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
@@ -30,12 +33,16 @@
 #include <blue_sky/ecs/component/chase/ToolPickupComponent.h>
 #include <blue_sky/ecs/system/chase/BellSystem.h>
 #include <blue_sky/ecs/system/chase/ZiplineSystem.h>
+#include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 #include <blue_sky/ecs/system/chase/FocusSystem.h>
 #include <blue_sky/ecs/system/chase/ThrownItemSystem.h>
 #include <blue_sky/ecs/system/chase/SentrySystem.h>
+#include <blue_sky/ecs/system/chase/TrailSystem.h>
+#include <blue_sky/ecs/system/chase/ThrowAimSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
 #include <Scene/ChasePresence.h>
+#include <Scene/ChaseRun.h>
 #include <blue_sky/ecs/system/chase/EnemyMotorSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>
@@ -47,6 +54,7 @@
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
+#include <core/nav/NavMesh.h>
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/system/PhysicsSystem.h>
 #include <core/physics/PhysicsManager.h>
@@ -262,6 +270,27 @@ TEST( ChaseSystemsTest, 体力は_狙われていない間に戻り_無くなる
 	f.run( 1 );
 	EXPECT_EQ( g.run.end, ChaseRunComponent::End::Down );
 	EXPECT_TRUE( f.has_sound( f.player, "down" ) );
+}
+
+TEST( ChaseSystemsTest, 体力は_しゃがむか隠れていると_すぐに戻る )
+{
+	for ( const int way : { 0, 1, 2 } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< HealthTimerSystem >( 1, & f.time );
+		f.manager.add_system< HealthSystem >( 1, & f.time );
+		auto g = f.game();
+		g.player.health.hp = 30.f;
+		g.player.health.hurt_timer = HealthComponent::hurt_time;
+		g.player.posture.is_crouched = way == 1;
+		if ( way == 2 ) { g.player.hiding.phase = HidingComponent::Phase::Inside; }
+
+		f.run( 1, 54 );
+		EXPECT_EQ( g.player.health.hp, 30.f ) << "けがをしたすぐ後は、戻らない";
+		f.run( 1, 60 * 4 );
+		if ( way == 0 ) { EXPECT_EQ( g.player.health.hp, 30.f ); }
+		else            { EXPECT_EQ( g.player.health.hp, g.player.health.max ); }
+	}
 }
 
 TEST( ChaseSystemsTest, 捕まるのは_見つけて追ってくる敵の手が届くときだけ )
@@ -727,6 +756,44 @@ TEST( ChaseSystemsTest, パチンコは_遠くから背中のスイッチを押�
 	}
 }
 
+TEST( ChaseSystemsTest, 狙いの印がスイッチに付いていれば_距離や向きによらず必ず押せる )
+{
+	int locked = 0;
+	for ( const float fps : { 30.f, 60.f, 144.f } )
+	{
+		for ( float distance = 5.f; distance < 40.f; distance += 5.3f )
+		{
+			for ( const auto& [ shift, turn ] : std::initializer_list< std::pair< float, float > >{ { 0.f, 0.f }, { -0.25f, 0.f }, { 0.28f, 0.f }, { 0.f, 0.7f }, { 0.2f, 0.7f }, { 0.1f, -1.1f }, { -0.1f, -1.1f }, { 0.2f, 1.3f }, { 0.3f, 1.3f }, { -0.2f, -1.3f } } )
+			{
+				ChaseFixture f;
+				f.time.delta = 1.f / fps;
+				f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+				f.manager.add_system< ThrowAimSystem >( 2, & f.physics, & f.time );
+				f.manager.add_system< ThrownItemSystem >( 3, & f.physics, & f.time );
+				f.add_thrown( ChaseItem::Slingshot );
+				f.player->add_component< ThrowAimComponent >();
+				auto g = f.game();
+				auto& enemy = g.enemies[ 0 ];
+				enemy.transform.transform.set_position( Vector( shift, 0.f, distance ) );
+				core::math::Quaternion away;
+				away.set_yaw_pitch_roll( turn, 0.f, 0.f );
+				enemy.transform.transform.set_rotation( away );
+				g.player.tool.selected = ChaseItem::Slingshot;
+				g.player.tool.stone_count = 1;
+				g.player.fps.pitch = std::atan2( 1.5f - 0.92f, distance );
+				for ( int i = 0; i < static_cast< int >( fps ) * 2; ++i ) { g.player.tool.charge = 1.f; f.run( 2 ); }
+				if ( ! f.player->get_component< ThrowAimComponent >()->target ) { continue; }
+
+				++locked;
+				f.hold( static_cast< int >( fps ) * 2 );
+				f.run( 3, static_cast< int >( fps ) * 2 );
+				EXPECT_TRUE( enemy.perception.downed ) << "距離 " << distance << "・ずれ " << shift << "・向き " << turn << "・1 秒 " << fps << " コマ";
+			}
+		}
+	}
+	EXPECT_GT( locked, 50 );
+}
+
 TEST( ChaseSystemsTest, 石は_拾うと3つ増えて_やり直すと戻る )
 {
 	ChaseFixture f;
@@ -972,6 +1039,49 @@ TEST( ChaseSystemsTest, 隠れる所を_足音で気づかれただけなら_見
 		enemy.pursuit.cause_sound = is_heard ? "step-stone" : "";
 		chase::begin_hiding( g, 0 );
 		EXPECT_EQ( ! is_heard, g.player.hiding.is_seen );
+	}
+}
+
+TEST( ChaseSystemsTest, 見つめられている間に隠れれば_見られたことにしない )
+{
+	for ( const auto state : { AlertState::Suspicious, AlertState::Alarmed } )
+	{
+		ChaseFixture f;
+		f.game().stage.hideouts.emplace_back();
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		enemy.alert.state = state;
+		enemy.pursuit.since_detected = 0.f;
+		enemy.pursuit.has_sensed = true;
+		chase::begin_hiding( g, 0 );
+		EXPECT_EQ( g.player.hiding.is_seen, state == AlertState::Alarmed );
+	}
+}
+
+TEST( ChaseSystemsTest, 見られずに隠れていれば_目の前を調べられても_見つからない )
+{
+	for ( const bool is_seen : { false, true } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< HidingSystem >( 1, & f.time );
+		f.manager.add_system< EnemySearchSystem >( 2, & f.physics, & f.time );
+		const Vector at = position_of( f.enemy );
+		auto& h = f.game().stage.hideouts.emplace_back();
+		h.exit = h.inside = { at.x(), 0.f, at.z() };
+		h.rect = { at.x() - 0.4f, at.z() - 0.4f, at.x() + 0.4f, at.z() + 0.4f };
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		core::nav::NavMesh navmesh;
+		g.stage.navmesh = & navmesh;
+		g.player.hiding.phase = HidingComponent::Phase::Inside;
+		g.player.hiding.is_seen = is_seen;
+		enemy.alert.state = AlertState::Searching;
+		enemy.pursuit.since_detected = 10.f;
+		enemy.pursuit.known_position = enemy.perception.last_seen_position = at;
+		enemy.pursuit.has_arrived = true;
+		enemy.pursuit.peek = 0;
+		for ( int i = 0; i < 60 * 20; ++i ) { f.run( 1 ); if ( ! is_seen ) { f.run( 2 ); } }
+		EXPECT_EQ( g.run.end != ChaseRunComponent::End::None, is_seen );
 	}
 }
 
@@ -1568,47 +1678,134 @@ TEST( ChaseSystemsTest, 滑車は_つかむと下の端まで滑り_けがをせ
 	}
 }
 
-TEST( ChaseSystemsTest, 門番は_物音がすると持ち場を離れ_屋根の見張りは離れない )
+namespace
 {
-	for ( const bool is_guard : { true, false } )
-	{
-		ChaseFixture f;
-		f.manager.add_system< SentrySystem >( 1, & f.physics, & f.time );
-		auto* sentry = f.enemy->add_component< SentryComponent >();
-		const Vector home = position_of( f.enemy );
-		sentry->area = { home.x() - 1.f, home.z() - 1.f, home.x() + 1.f, home.z() + 1.f };
-		sentry->posts = { { { home.x(), home.y(), home.z() }, 0.f, 5.f } };
-		sentry->is_guard = is_guard;
-		auto g = f.game();
-		auto& enemy = g.enemies[ 0 ];
-		f.run( 1 );
-		EXPECT_TRUE( enemy.patrol.is_stationed );
-		chase::investigate( enemy, home + Vector( 9.f, 0.f, 0.f ) );
-		enemy.pursuit.is_reachable = true;
-		f.run( 1 );
-		EXPECT_EQ( enemy.patrol.is_stationed, ! is_guard );
-		enemy.alert.state = AlertState::Unaware;
-		f.run( 1 );
-		EXPECT_TRUE( enemy.patrol.is_stationed ) << "調べ終えて持ち場にいれば、また見張る";
-	}
-}
 
-TEST( ChaseSystemsTest, 立ち番は_物音がしても_そちらを向くだけで持ち場を離れない )
+SentryComponent* set_sentry( ChaseFixture& f, bool is_gatekeeper )
 {
-	ChaseFixture f;
 	f.manager.add_system< SentrySystem >( 1, & f.physics, & f.time );
 	auto* sentry = f.enemy->add_component< SentryComponent >();
 	const Vector home = position_of( f.enemy );
 	sentry->area = { home.x() - 1.f, home.z() - 1.f, home.x() + 1.f, home.z() + 1.f };
 	sentry->posts = { { { home.x(), home.y(), home.z() }, 0.f, 5.f } };
-	sentry->is_guard = sentry->holds_post = true;
+	sentry->is_gatekeeper = is_gatekeeper;
+	return sentry;
+}
+
+} // namespace
+
+TEST( ChaseSystemsTest, 門番は_警報が鳴っても_相手を見つけても_持ち場を離れない )
+{
+	for ( const bool is_gatekeeper : { true, false } )
+	{
+		ChaseFixture f;
+		set_sentry( f, is_gatekeeper );
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		const Vector home = position_of( f.enemy );
+
+		chase::raise_alarm( g, "テスト", home + Vector( 5.f, 0.f, 0.f ) );
+		EXPECT_EQ( enemy.alert.state == AlertState::Alarmed, ! is_gatekeeper ) << "よその警報では、持ち場の見張りを続ける";
+
+		enemy.alert.state = AlertState::Alarmed;
+		enemy.pursuit.since_detected = 0.f;
+		enemy.pursuit.is_reachable = true;
+		f.run( 1 );
+		EXPECT_EQ( enemy.patrol.is_stationed, is_gatekeeper );
+		f.run( 1, 120 );
+		if ( is_gatekeeper ) { EXPECT_LT( ( position_of( f.enemy ) - home ).length(), 0.05f ); }
+	}
+}
+
+TEST( ChaseSystemsTest, 門番は_物音がすると_しばらくそちらへ目をそらし_また元の向きを見張る )
+{
+	ChaseFixture f;
+	auto* sentry = set_sentry( f, true );
 	auto g = f.game();
 	auto& enemy = g.enemies[ 0 ];
-	const Vector noise = home + Vector( 9.f, 0.f, 0.f );
-	chase::investigate( enemy, noise );
-	enemy.pursuit.is_reachable = true;
+	const Vector home = position_of( f.enemy );
+	auto yaw = [&] { const Vector v = enemy.transform.transform.forward(); return std::atan2( v.x(), v.z() ); };
+	f.run( 1, 120 );
+	EXPECT_NEAR( yaw(), 0.f, 0.05f );
+
+	chase::investigate( enemy, home + Vector( 9.f, 0.f, 0.f ) );
+	f.run( 1, 60 );
+	EXPECT_NEAR( yaw(), 1.5708f, 0.05f ) << "音のした方を向く";
+	f.run( 1, static_cast< int >( 60 * ( SentryComponent::distracted_time - 2.f ) ) );
+	EXPECT_NEAR( yaw(), 1.5708f, 0.05f ) << "まだ向いている";
+	EXPECT_LT( ( position_of( f.enemy ) - home ).length(), 0.05f );
+
+	f.run( 1, 90 );
+	EXPECT_FLOAT_EQ( enemy.alert.awareness, 0.f );
+	EXPECT_LE( sentry->distracted_timer, 0.f );
+	enemy.alert.state = AlertState::Unaware;
+	f.run( 1, 120 );
+	EXPECT_NEAR( yaw(), 0.f, 0.05f );
+}
+
+TEST( ChaseSystemsTest, 敵は_しばらく見つめてから見つけたと決め_その間に隠れれば見つからない )
+{
+	auto step = [] ( ChaseFixture& f, chase::Enemy& enemy, bool is_seen )
+	{
+		if ( is_seen ) { enemy.pursuit.since_detected = 0.f; enemy.pursuit.has_sensed = true; }
+		else { enemy.pursuit.since_detected += f.time.delta; }
+		f.run( 1 );
+		enemy.alert.awareness = blue_sky::ai::step_awareness( enemy.alert.awareness, is_seen, f.time.delta, enemy.alert.gain_per_sec, enemy.alert.decay_per_sec );
+		enemy.alert.state = blue_sky::ai::next_alert_state( enemy.alert.state, enemy.alert.awareness );
+	};
+	for ( const bool hides : { true, false } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< PostureSystem >( 1, & f.physics, & f.time );
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];    // 10m 先
+		const float grace = blue_sky::chase_run::get_notice_time( 10.f, false );
+		EXPECT_GT( grace, 1.2f );
+		for ( int i = 0; i < 60; ++i ) { step( f, enemy, true ); }
+		EXPECT_EQ( enemy.alert.state, AlertState::Suspicious ) << "あやしんで、見つめている";
+		for ( int i = 0; i < 90; ++i ) { step( f, enemy, ! hides ); EXPECT_TRUE( ! hides || enemy.alert.state <= AlertState::Suspicious ); }
+		if ( ! hides ) { EXPECT_EQ( enemy.alert.state, AlertState::Alarmed ); }
+	}
+	EXPECT_LT( blue_sky::chase_run::get_notice_time( 2.f, true ), 0.3f ) << "門番の目の前は、走り抜けられない";
+}
+
+TEST( ChaseSystemsTest, 銃を持たないロボットは_見つけても撃たない )
+{
+	for ( const bool is_armed : { true, false } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< GunSystem >( 1, & f.physics, & f.time );
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		enemy.gun.is_armed = is_armed;
+		enemy.alert.state = AlertState::Alarmed;
+		enemy.pursuit.prev_state = static_cast< int >( AlertState::Alarmed );
+		bool has_aimed = false;
+		for ( int i = 0; i < 180; ++i ) { f.run( 1 ); has_aimed |= enemy.gun.is_aiming; }
+		EXPECT_EQ( has_aimed, is_armed );
+	}
+}
+
+TEST( ChaseSystemsTest, 石の飛んだ跡は_当たるまで残り_やがて消える )
+{
+	ChaseFixture f;
+	f.manager.add_system< TrailSystem >( 1, & f.time );
+	auto* stone = f.create( Vector( 0.f, 1.f, 0.f ) );
+	auto* item = stone->add_component< ThrownItemComponent >();
+	auto* trail = stone->add_component< TrailComponent >();
+	item->phase = ThrownItemComponent::Phase::Flying;
+	f.run( 1, 10 );
+	ASSERT_EQ( trail->points.size(), 10u );
+	EXPECT_TRUE( trail->points[ 0 ].is_start );
+	EXPECT_FALSE( trail->points[ 1 ].is_start );
+
+	item->bounces = 1;
+	f.run( 1, 10 );
+	EXPECT_EQ( trail->points.size(), 10u ) << "跳ね返った後は足さない";
+	item->bounces = 0;
 	f.run( 1 );
-	EXPECT_EQ( enemy.alert.state, AlertState::Suspicious );
-	EXPECT_TRUE( enemy.patrol.is_stationed );
-	EXPECT_NEAR( ( enemy.perception.last_seen_position - noise ).length(), 0.f, 0.01f );
+	EXPECT_TRUE( trail->points.back().is_start ) << "次に撃った石の跡とは、つながない";
+	item->phase = ThrownItemComponent::Phase::Rest;
+	f.run( 1, static_cast< int >( 60 * TrailComponent::life ) + 2 );
+	EXPECT_TRUE( trail->points.empty() );
 }

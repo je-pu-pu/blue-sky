@@ -665,28 +665,6 @@ TEST( ChaseStageLayoutLarge, 屋上の作業場と門番の詰め所と屋根の
 	}
 }
 
-TEST( ChaseStageLayoutLarge, 硬貨は_空いた所に浮いていて_歩くか滑車で拾える )
-{
-	const auto& l = layout();
-	EXPECT_GE( l.coins.size(), 30u );
-	LargeWalk walk( l, {}, 0.3f );
-	walk.walk_from( 10.2f, 0.f, 0.f );
-	for ( const auto& c : l.coins )
-	{
-		const auto& p = c.position;
-		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.2f ) && b.bottom < p.y + 0.2f && b.top > p.y - 0.2f; } ) ) << p.x << ", " << p.y << ", " << p.z;
-
-		const float floor = p.y - Coin::height;
-		const bool is_on_beam = std::any_of( l.beams.begin(), l.beams.end(), [&] ( const Beam& b ) { return b.rect.contains( p.x, p.z ) && std::abs( b.top - floor ) < 0.05f; } );
-		const bool is_on_line = std::any_of( l.ziplines.begin(), l.ziplines.end(), [&] ( const auto& z )
-		{
-			const float dx = z.to.x - z.from.x, dz = z.to.z - z.from.z, t = ( ( p.x - z.from.x ) * dx + ( p.z - z.from.z ) * dz ) / ( dx * dx + dz * dz );
-			return t > 0.f && t < 1.f && std::hypot( z.from.x + dx * t - p.x, z.from.z + dz * t - p.z ) < 0.1f && std::abs( z.from.y + ( z.to.y - z.from.y ) * t - 1.35f - p.y ) < 0.1f;
-		} );
-		EXPECT_TRUE( is_on_beam || is_on_line || walk.distance( p.x, floor, p.z ) > 0.f ) << p.x << ", " << p.y << ", " << p.z;
-	}
-}
-
 TEST( ChaseStageLayoutLarge, 窓のある建物は_どれも階の高さで積んである )
 {
 	// 窓は世界の高さで 1 階に 1 段ずつ並べるので、階の途中で終わると窓が切れる。通路の天井だけは、上の階の壁が続くので途中でよい

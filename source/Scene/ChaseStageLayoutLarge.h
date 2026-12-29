@@ -1281,32 +1281,6 @@ inline Layout make_large_layout()
 		l.pickups.push_back( { { 29.2f, y, 41.9f }, Pickup::Kind::Smoke } );
 	}
 
-	// --- 光る硬貨 : 寄り道の先へ、順に拾いながら着く。滑車では、滑る間に続けて拾える ---
-	auto coin = [&] ( float px, float floor, float pz ) { l.coins.push_back( { { px, floor + Coin::height, pz } } ); };
-	// 路地から、屋上の作業場へ上がる階段
-	for ( const auto& [ px, floor, pz ] : { std::array{ -26.35f, 0.71f, -20.15f }, { -23.85f, 2.31f, -20.15f }, { -25.1f, storey, -18.4f }, { -26.85f, 3.73f, -17.65f }, { -26.85f, 5.33f, -15.15f }, { -30.85f, 2 * storey, -16.15f },
-		{ -35.85f, 2 * storey, -16.15f }, { -40.6f, 2 * storey, -15.9f }, { -45.6f, 6.93f, -14.9f }, { -43.1f, 8.53f, -14.9f } } ) { coin( px, floor, pz ); }
-	// 門番の詰め所の中まで
-	for ( const auto& [ px, pz ] : { std::pair{ 17.25f, -21.75f }, { 19.75f, -21.75f }, { 22.25f, -21.75f }, { 24.75f, -21.75f }, { 27.25f, -21.75f }, { 28.75f, -22.75f }, { 28.75f, -25.25f }, { 28.f, -27.f } } ) { coin( px, 0.f, pz ); }
-	// 屋根の上の住まいまで
-	for ( const auto& [ px, floor, pz ] : { std::array{ 20.2f, 0.f, 28.4f }, { 20.2f, 0.f, 30.9f }, { 20.2f, 0.f, 33.4f }, { 20.2f, 0.f, 35.9f }, { 21.45f, 0.53f, 37.15f }, { 21.45f, 2.13f, 39.65f }, { 22.45f, storey, 40.65f }, { 24.95f, storey, 40.65f }, { 28.7f, storey, 40.65f } } ) { coin( px, floor, pz ); }
-	// 細い渡り道 : 風にあおられながら、どこまで拾うか
-	if ( ! l.beams.empty() )
-	{
-		const auto& first = l.beams.front();
-		for ( int i = 0; i < 6; ++i ) { coin( first.rect.min_x + ( first.rect.max_x - first.rect.min_x ) * ( i + 1.f ) / 7.f, first.top, ( first.rect.min_z + first.rect.max_z ) * 0.5f ); }
-	}
-	for ( const auto& line : l.ziplines )
-	{
-		const Point d{ line.to.x - line.from.x, line.to.y - line.from.y, line.to.z - line.from.z };
-		const int count = std::clamp( static_cast< int >( std::hypot( d.x, d.z ) / 5.f ), 4, 10 );
-		for ( int i = 0; i < count; ++i )
-		{
-			const float t = 0.12f + 0.76f * static_cast< float >( i ) / static_cast< float >( count - 1 );
-			l.coins.push_back( { { line.from.x + d.x * t, line.from.y + d.y * t - 1.35f, line.from.z + d.z * t } } );    // 滑っている体の、胸の前
-		}
-	}
-
 	return l;
 }
 

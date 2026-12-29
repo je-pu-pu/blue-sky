@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <blue_sky/ecs/component/chase/BalanceComponent.h>
-#include <blue_sky/ecs/component/chase/CoinComponent.h>
 #include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 
 #include <imgui.h>
@@ -261,28 +260,6 @@ void ChaseHudSystem::draw_run_end( chase::Game& game )
 	};
 	if ( ! run.is_replaying ) { text( run.end == ChaseRunComponent::End::Escaped ? "逃げ切った！" : run.end == ChaseRunComponent::End::Caught ? "捕まった" : "倒れた", 84.f, 400.f ); }
 	else { fade( 1.f - replay::get_time( run ) / 0.12f ); }
-
-	// 逃げ切ったときだけ、拾った硬貨を並べる。拾っていない分は輪郭だけにして、まだ行っていない所があると分かるようにする
-	if ( const auto* purse = game.player.entity->get_component< CoinPurseComponent >(); purse && run.end == ChaseRunComponent::End::Escaped )
-	{
-		int total = 0;
-		game.entity_manager.for_each< CoinComponent >( [&] ( core::ecs::EntityId, const CoinComponent& ) { ++total; } );
-		constexpr int columns = 20;
-		const float unit = size.y / 1080.f, step = 44.f * unit, radius = 15.f * unit;
-		auto* draw = ImGui::GetForegroundDrawList();
-		if ( total > 0 )
-		{
-			const float half = ( ( std::min )( columns, total ) * 0.5f + 0.4f ) * step;
-			draw->AddRectFilled( ImVec2( size.x * 0.5f - half, 580.f * unit - step * 0.9f ), ImVec2( size.x * 0.5f + half, 580.f * unit + ( ( total - 1 ) / columns + 0.9f ) * step ), IM_COL32( 0, 0, 0, 110 ), 14.f * unit );
-		}
-		for ( int i = 0; i < total; ++i )
-		{
-			const int row = i / columns, in_row = ( std::min )( columns, total - row * columns );
-			const ImVec2 at( size.x * 0.5f + ( static_cast< float >( i % columns ) - ( in_row - 1 ) * 0.5f ) * step, 580.f * unit + row * step );
-			if ( i < purse->count ) { draw->AddCircle( at, radius * 0.66f, IM_COL32( 255, 205, 80, 255 ), 0, radius * 0.72f ); }
-			else { draw->AddCircle( at, radius, IM_COL32( 255, 255, 255, 170 ), 0, 2.f * unit ); }
-		}
-	}
 
 	fade( 1.f - run.end_timer / 0.25f );
 }

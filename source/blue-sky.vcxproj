@@ -223,7 +223,6 @@
     <ClCompile Include="blue_sky\ecs\system\chase\ChaseInputSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ChaseRunSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ClimbSystem.cpp" />
-    <ClCompile Include="blue_sky\ecs\system\chase\CoinSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\DebrisSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootingSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp" />
@@ -626,7 +625,6 @@
     <ClInclude Include="blue_sky\ecs\component\chase\ChaseRunComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ChaseStageComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ClimbComponent.h" />
-    <ClInclude Include="blue_sky\ecs\component\chase\CoinComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\DebrisComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\FocusComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\FootingComponent.h" />
@@ -687,7 +685,6 @@
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ChaseRunSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ClimbSystem.h" />
-    <ClInclude Include="blue_sky\ecs\system\chase\CoinSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\DebrisSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootingSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h" />

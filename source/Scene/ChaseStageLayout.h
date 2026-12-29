@@ -151,14 +151,6 @@ struct Light
 	float front = 0.f;               ///< 目の方へ出す量 (m)。厚みのある物の光が、物に埋もれないように
 };
 
-/// 光る硬貨。寄り道の先や、滑車で滑る道を教える
-struct Coin
-{
-	static constexpr float height = 0.9f;    ///< 床から硬貨の真ん中まで
-
-	Point position;                          ///< 硬貨の真ん中
-};
-
 /// つり下げた鐘。大きいほど、遠くまで聞こえるようにする
 struct Bell
 {
@@ -261,7 +253,6 @@ struct Layout
 	std::vector< EnemyPlan > enemies;
 	std::vector< Beam > beams;
 	std::vector< Light > lights;
-	std::vector< Coin > coins;             ///< 光る硬貨
 	std::vector< Bell > bells;
 	std::vector< Zipline > ziplines;
 

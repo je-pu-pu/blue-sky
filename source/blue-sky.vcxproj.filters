@@ -1,6 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\HaloRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\BellRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\BellViewSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\SoundMuffleSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -695,6 +704,24 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\graphics\shader\HaloShader.h">
+      <Filter>blue_sky\graphics\shader</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\HaloRenderSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\HaloComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\BellRenderSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\BellViewSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\BellWave.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\SoundMuffleSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>

@@ -2,7 +2,9 @@
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/chase/BellWave.h>
 #include <blue_sky/ecs/chase/Throwing.h>
+#include <blue_sky/ecs/component/HaloComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
@@ -34,12 +36,13 @@ void BellSystem::update()
 
 		bell.noise_timer = ( std::max )( 0.f, bell.noise_timer - dt );
 		bell.cooldown = ( std::max )( 0.f, bell.cooldown - dt );
+		bell.ring_age = ( std::min )( BellComponent::silent, bell.ring_age + dt );
 
 		// 飛んでいる物は、このフレームに動いた後の所にある
 		manager->for_each< ThrownItemComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, ThrownItemComponent& item, core::ecs::TransformComponent& t )
 		{
 			const Vector to = t.transform.get_position();
-			if ( item.phase == ThrownItemComponent::Phase::Flying && strike( bell, entity, center, to - item.velocity * dt, to ) ) { item.velocity = item.velocity * -0.25f; ++item.bounces; }
+			if ( item.phase == ThrownItemComponent::Phase::Flying && strike( bell, entity, center, to - item.velocity * dt, to ) ) { throwing::drop_after_hit( item ); }
 		} );
 		manager->for_each< NoisePropComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, NoisePropComponent& prop, core::ecs::TransformComponent& t )
 		{
@@ -52,11 +55,14 @@ void BellSystem::update()
 		perceivable.noise_loudness = bell.loudness;
 
 		// 振り子のように揺れて、だんだん止まる
-		bell.swing_velocity += ( - 26.f * bell.swing - 0.9f * bell.swing_velocity ) * dt;
+		const float rate = 6.2831853f / bell.period;
+		bell.swing_velocity += ( - rate * rate * bell.swing - 0.55f * bell.swing_velocity ) * dt;
 		bell.swing += bell.swing_velocity * dt;
 		core::math::Quaternion q;
 		q.set_yaw_pitch_roll( bell.yaw, bell.swing, 0.f );
 		transform.transform.set_rotation( q );
+
+		if ( auto* halo = entity->get_component< HaloComponent >() ) { halo->power = bell_wave::get_glow( bell ); }
 	}
 }
 
@@ -65,11 +71,14 @@ bool BellSystem::strike( BellComponent& bell, core::ecs::Entity* entity, const V
 	if ( bell.cooldown > 0.f || throwing::get_distance( from, to, center ) > BellComponent::radius * bell.size ) { return false; }
 
 	const Vector direction = to - from;
-	bell.yaw = std::atan2( direction.x(), direction.z() );
-	bell.swing_velocity = -2.6f;
+	constexpr float swing_angle = 0.8f;    // 振れる角度 (rad)
+	const float side = direction.x() * std::sin( bell.yaw ) + direction.z() * std::cos( bell.yaw );
+	bell.swing_velocity = ( side < 0.f ? 1.f : -1.f ) * swing_angle * 6.2831853f / bell.period;    // 当てた方の向こうへ振れる
+	bell.ring_age = 0.f;
 	bell.noise_timer = 0.8f;
 	bell.cooldown = 0.5f;
-	sound_request::play_at( entity, "bell", center );
+	sound_request::play_at( entity, bell.sound.c_str(), center );
+	sound_request::play( entity, ( bell.sound + "-low" ).c_str() );    // 低い響きは、どこにいても体に届く
 	debug_log( "[追いかけっこ] 鐘が鳴った" );
 	return true;
 }

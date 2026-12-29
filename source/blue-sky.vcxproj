@@ -204,6 +204,7 @@
     <ClCompile Include="blue_sky\ecs\system\SoundSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ObjectAnimationSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\GirlSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\HaloRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\RobotBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerInputSystem.cpp" />
@@ -212,7 +213,9 @@
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ThrowAimSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\BalanceSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\BellRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\BellSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\BellViewSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\BinocularsSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ThrowSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\CatchSystem.cpp" />
@@ -406,6 +409,7 @@
     <ClInclude Include="blue_sky\graphics\shader\Shader.h" />
     <ClInclude Include="blue_sky\graphics\shader\UnicolorShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\BoxSurfaceShader.h" />
+    <ClInclude Include="blue_sky\graphics\shader\HaloShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\ParticleEffectShader.h" />
     <ClInclude Include="blue_sky\graphics\SkyBox.h" />
     <ClInclude Include="blue_sky\graphics\StyleObjects.h" />
@@ -578,6 +582,7 @@
     <ClInclude Include="Scene\GeometryShaderCanvasTestScene.h" />
     <ClInclude Include="Scene\MusicGamePrototypeScene.h" />
     <ClInclude Include="blue_sky\ai\JumpArc.h" />
+    <ClInclude Include="blue_sky\ecs\chase\BellWave.h" />
     <ClInclude Include="blue_sky\ecs\chase\ChaseGame.h" />
     <ClInclude Include="blue_sky\ecs\chase\Floor.h" />
     <ClInclude Include="blue_sky\ecs\chase\GlowLine.h" />
@@ -648,7 +653,9 @@
     <ClInclude Include="blue_sky\ecs\system\ObjectAnimationSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\FlickerComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\GirlComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\HaloComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\GirlSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\HaloRenderSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\RobotBehaviorComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\RobotBehaviorSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInputComponent.h" />
@@ -665,7 +672,9 @@
     <ClInclude Include="blue_sky\ecs\component\StyleForegroundComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ThrowAimSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\BalanceSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\BellRenderSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\BellSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\BellViewSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\BinocularsSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ThrowSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\CatchSystem.h" />

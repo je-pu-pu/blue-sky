@@ -744,6 +744,7 @@ technique11 line_cube
 #include "ground.hlsl"
 #include "billboard.hlsl"
 #include "particle_effect.hlsl"
+#include "halo.hlsl"
 
 #include "2d.hlsl"
 #include "sprite.hlsl"

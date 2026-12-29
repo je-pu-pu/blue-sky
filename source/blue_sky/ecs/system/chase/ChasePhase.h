@@ -27,6 +27,7 @@ enum Priority : int
 	BALANCE,				///< 覗き込みの傾き（POSTURE）に、揺れを足す
 	BINOCULARS,
 	FALL_VIEW,				///< 視野（BINOCULARS）と傾き（POSTURE・BALANCE）に、落ちる勢いを足す
+	BELL_VIEW,				///< 視野と傾きに、鐘の音の波のふるえを足す
 	PLAYER_VIEW,
 	ZIPLINE,				///< 足音の後に、滑る音で書き換える
 	GATE,					///< ここまでに頼まれた、門の開け閉めを行う（物理の前）
@@ -74,8 +75,10 @@ enum Priority : int
 	// 描く（重ねる順）
 	RENDER = 1000,
 	STYLE,					///< 手描き風の表現を掛ける。煙・灯・文字は、この後にそのまま重ねる
+	HALO_RENDER,			///< 光っている物のにじみ。画面の深度を読む。煙には隠れる
 	PARTICLE_EFFECT_RENDER,	///< 画面の深度を読むので、ほかの物をすべて描いた後
 	TRAIL_RENDER,
+	BELL_RENDER,			///< 鐘から広がる音の波
 	ROBOT_LIGHT,
 	FOCUS_OUTLINE,
 	HUD,

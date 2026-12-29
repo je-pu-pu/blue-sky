@@ -629,7 +629,7 @@ inline Layout make_large_layout()
 	{
 		const float px = wall_x + dx * 0.75f, pz = wall_z + dz * 0.75f, half_x = std::abs( dx ) > 0.f ? 0.45f : 0.04f, half_z = std::abs( dz ) > 0.f ? 0.45f : 0.04f;
 		l.blocks.push_back( { { wall_x + dx * 0.45f - half_x + 0.f, wall_z + dz * 0.45f - half_z, wall_x + dx * 0.45f + half_x, wall_z + dz * 0.45f + half_z }, y, y + 0.08f, Paint::Iron, false, false } );
-		l.bells.push_back( { { px, y, pz } } );
+		l.bells.push_back( { { px, y, pz }, 1.f, 2.6f, std::abs( dx ) > 0.f ? 0.f : 1.5708f } );
 		b.reserve( Builder::around( px, pz, 0.7f ), 2.f, y - 1.7f );    // 下から見上げる所にも、洗濯物などを置かない
 	};
 	bell( -28.f + building, 3.f, 5.2f, 1.f, 0.f );       // 西の塔の、広場側の壁（赤い塔の門番を引き離せる）
@@ -643,7 +643,7 @@ inline Layout make_large_layout()
 	{
 		constexpr float y = top_floor + 2.7f;
 		l.blocks.push_back( { { -0.06f, -1.5f, 0.06f, -0.26f }, y, y + 0.12f, Paint::Iron, false, false } );
-		l.bells.push_back( { { 0.f, y, -1.1f }, 1.8f, 3.65f } );
+		l.bells.push_back( { { 0.f, y, -1.1f }, 1.8f, 3.65f, 1.5708f, true } );
 	}
 
 	// --- 滑車 : 高い所から、遠くの屋根へ一気に滑り降りる。滑る音は聞こえる ---
@@ -1213,7 +1213,7 @@ inline Layout make_large_layout()
 		// 門番が力をためる柱
 		deco( { 30.72f, -25.45f, 31.12f, -24.95f }, 0.f, 0.08f, Paint::Iron, Skin::Auto, true );
 		deco( { 30.98f, -25.3f, 31.1f, -25.1f }, 0.08f, 2.0f, Paint::Iron );
-		for ( const float y : { 0.6f, 1.1f, 1.6f } ) { deco( { 30.93f, -25.26f, 30.99f, -25.14f }, y, y + 0.12f, Paint::Cover, Skin::Lamp ); }
+		for ( const float y : { 0.6f, 1.1f, 1.6f } ) { deco( { 30.93f, -25.26f, 30.99f, -25.14f }, y, y + 0.12f, Paint::Cover, Skin::Lamp ); l.lights.push_back( { { 30.95f, y + 0.06f, -25.2f }, { 30.95f, y + 0.06f, -25.2f }, 1.f, 0.62f, 0.22f, 0.4f } ); }
 
 		l.pickups.push_back( { { 25.85f, 0.f, -27.3f }, Pickup::Kind::Smoke } );
 		l.pickups.push_back( { { 25.85f, 0.f, -26.5f }, Pickup::Kind::Firework } );

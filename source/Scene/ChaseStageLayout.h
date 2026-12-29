@@ -141,12 +141,22 @@ struct Prop
 	float scale = 1.f;
 };
 
+/// 光っている物のにじみ。from と to が同じなら、点の光
+struct Light
+{
+	Point from, to;
+	float r, g, b;
+	float radius;               ///< にじむ幅 (m)
+};
+
 /// つり下げた鐘。大きいほど、遠くまで聞こえるようにする
 struct Bell
 {
 	Point position;             ///< つり下げる所
 	float size = 1.f;           ///< 大きさ（路地の鐘が 1）
 	float loudness = 2.6f;      ///< 聞こえる距離（10m の何倍か）
+	float swing_yaw = 0.f;      ///< 揺れる向き（腕木に直角）
+	bool  is_great = false;     ///< 低く長く響く、塔の鐘か
 };
 
 /// 敵が屋根へ上がり下りする道の両端
@@ -240,6 +250,7 @@ struct Layout
 
 	std::vector< EnemyPlan > enemies;
 	std::vector< Beam > beams;
+	std::vector< Light > lights;
 	std::vector< Bell > bells;
 	std::vector< Zipline > ziplines;
 

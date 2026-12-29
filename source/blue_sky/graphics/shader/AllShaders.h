@@ -16,6 +16,7 @@
 #include <blue_sky/graphics/shader/TessellationMatcapShader.h>
 #include <blue_sky/graphics/shader/UnicolorShader.h>
 #include <blue_sky/graphics/shader/BoxSurfaceShader.h>
+#include <blue_sky/graphics/shader/HaloShader.h>
 #include <blue_sky/graphics/shader/ParticleEffectShader.h>
 #include <blue_sky/graphics/shader/VelocityShader.h>
 #include <blue_sky/graphics/shader/NormalDepthShader.h>

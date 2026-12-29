@@ -49,6 +49,8 @@
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
 #include <blue_sky/ecs/system/chase/FallDamageSystem.h>
 #include <blue_sky/ecs/system/chase/FallViewSystem.h>
+#include <blue_sky/ecs/system/chase/BellViewSystem.h>
+#include <blue_sky/ecs/chase/BellWave.h>
 #include <blue_sky/ecs/system/chase/PlayerSpeedSystem.h>
 #include <blue_sky/ecs/system/chase/PostureSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
@@ -1066,14 +1068,15 @@ TEST( ChaseSystemsTest, 倒れた仲間を見つけると_調べ終えた後も�
 	enemy.pursuit.view_distance = 14.f;
 	enemy.pursuit.alert_view_rate = 1.5f;
 	enemy.pursuit.wary_time = 5.f;
+	f.manager.add_system< EnemyVoiceSystem >( 2, & f.time );
 	f.run( 1 );
 	EXPECT_EQ( enemy.alert.state, AlertState::Searching );
-	EXPECT_TRUE( enemy.pursuit.is_wary() );
-	EXPECT_TRUE( g.enemies[ 1 ].pursuit.is_body_found );
-
 	f.run( 2 );
 	EXPECT_EQ( enemy.voice.line, "fallen" ) << "気づいたことを、声に出す";
 	EXPECT_FALSE( enemy.pursuit.has_found_body );
+	EXPECT_TRUE( enemy.pursuit.is_wary() );
+	EXPECT_TRUE( g.enemies[ 1 ].pursuit.is_body_found );
+
 	f.run( 1, 60 * 8 );
 	EXPECT_TRUE( enemy.pursuit.is_wary() ) << "調べている間は減らない";
 	enemy.alert.state = AlertState::Unaware;
@@ -1780,8 +1783,81 @@ TEST( ChaseSystemsTest, 鐘は_石を当てると鳴って揺れ_遠くまで聞
 	EXPECT_GT( noise->noise_loudness, 2.f );
 	EXPECT_GT( swing, 0.2f );
 	EXPECT_TRUE( ChaseFixture::has_sound( bell, "bell" ) );
+	EXPECT_TRUE( ChaseFixture::has_sound( bell, "bell-low" ) ) << "低い響き";
+	EXPECT_LT( state->ring_age, 2.f );
 	f.run( 2, 120 );
 	EXPECT_FALSE( noise->emitting_noise );
+}
+
+TEST( ChaseSystemsTest, パチンコの石は_何に当たっても_手元まで戻ってこない )
+{
+	for ( const bool is_bell : { true, false } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+		f.manager.add_system< BellSystem >( 2, & f.time );
+		auto* stone = f.add_thrown( ChaseItem::Slingshot );
+		if ( is_bell )
+		{
+			auto* bell = f.create( Vector( 0.f, 5.2f, 12.f ) );
+			bell->add_component< BellComponent >();
+			bell->add_component< PerceivableComponent >();
+			bell->add_component< SoundComponent >();
+		}
+		else { f.add_wall( Vector( 0.f, 5.f, 12.f ), Vector( 5.f, 5.f, 0.2f ) ); f.manager.update( 0, 0 ); }
+		auto g = f.game();
+		g.enemies[ 0 ].transform.transform.set_position( Vector( 30.f, 0.f, 30.f ) );
+		g.player.tool.selected = ChaseItem::Slingshot;
+		g.player.tool.stone_count = 1;
+		g.player.fps.pitch = - std::atan2( 4.85f - 1.5f, 12.f ) - 0.03f;
+		f.hold( 60 );
+		float farthest = 0.f, nearest = 100.f;
+		for ( int i = 0; i < 60 * 6; ++i )
+		{
+			f.run( 2 );
+			const float z = position_of( stone ).z();
+			if ( position_of( stone ).y() < -5.f ) { break; }
+			farthest = std::max( farthest, z );
+			if ( farthest > 11.f ) { nearest = std::min( nearest, z ); }
+		}
+		EXPECT_GT( farthest, 11.f );
+		EXPECT_GT( nearest, 7.f ) << ( is_bell ? "鐘" : "壁" ) << "から跳ね返って、ここまで戻った";
+	}
+}
+
+TEST( ChaseSystemsTest, 鐘は_鳴るたびに光り_鳴り終わると消える )
+{
+	BellComponent bell;
+	EXPECT_FLOAT_EQ( bell_wave::get_glow( bell ), 0.f ) << "鳴る前は光らない";
+	bell.ring_age = 0.f;
+	EXPECT_FLOAT_EQ( bell_wave::get_glow( bell ), 1.f );
+	bell.ring_age = bell.period - 0.01f;
+	const float before = bell_wave::get_glow( bell );
+	bell.ring_age = bell.period;
+	EXPECT_GT( bell_wave::get_glow( bell ), before + 0.3f ) << "次に鳴ると、また光る";
+	bell.ring_age = bell.period * 2.f + 3.f;
+	EXPECT_FLOAT_EQ( bell_wave::get_glow( bell ), 0.f );
+}
+
+TEST( ChaseSystemsTest, 鐘の音の波は_近くから順に届き_届いた瞬間に視界がふるえ_じきに静まる )
+{
+	BellComponent bell;
+	bell.ring_age = 0.4f;
+	EXPECT_GT( bell_wave::get_shake( bell, 5.f ), 0.f );
+	EXPECT_EQ( bell_wave::get_shake( bell, 20.f ), 0.f ) << "まだ届いていない";
+	bell.ring_age = 0.8f;
+	EXPECT_GT( bell_wave::get_shake( bell, 20.f ), 0.f );
+	EXPECT_EQ( bell_wave::get_shake( BellComponent(), 1.f ), 0.f ) << "鳴らしていない";
+
+	ChaseFixture f;
+	f.manager.add_system< BellViewSystem >( 1 );
+	auto* ringing = f.create( Vector( 0.f, 3.f, 6.f ) )->add_component< BellComponent >();
+	auto& camera = f.game().player.camera;
+	auto get_fov = [&] ( float age ) { ringing->ring_age = age; camera.fov = 90.f; f.run( 1 ); return camera.fov; };
+	EXPECT_FLOAT_EQ( get_fov( BellComponent::silent ), 90.f );
+	EXPECT_LT( get_fov( 0.3f ), 89.f );
+	EXPECT_FLOAT_EQ( get_fov( 8.f ), 90.f );
 }
 
 TEST( ChaseSystemsTest, 滑車は_つかむと下の端まで滑り_けがをせず_途中で跳ぶと手を離す )

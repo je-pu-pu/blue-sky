@@ -1498,10 +1498,7 @@ def make_gear_sounds():
         put(out, at, band(bang, 90, 1900) * gain)
     write_sound("chase-rat-firework", out, 0.95)
 
-    # 鐘 : 長く響く。わずかに高さの違う響きがうなる
-    t = t_(3.2)
-    out = ringing(t, ((523, 1.3, 0.8), (525.6, 1.4, 0.6), (1046, 1.9, 0.5), (1258, 2.3, 0.5), (1571, 2.8, 0.35), (2093, 3.6, 0.3), (2790, 5.0, 0.2), (3560, 8, 0.12))) + hiss(3.2, 1340, 2000, 9000) * np.exp(-t * 130) * 0.7
-    write_sound("chase-bell", out, 0.95)
+    make_bells()
 
     # 滑車 : 綱の上を車が走る。ちょうど 1 秒で繰り返す
     t = t_(1.0)
@@ -1511,6 +1508,26 @@ def make_gear_sounds():
     put(out, 0.0, click(1352, 720, 0.12) + ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35)))[:int(RATE * 0.12)])
     put(out, 0.06, ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35))))
     write_sound("chase-zipline-grab", out, 0.7)
+
+
+def make_bells():
+    """鐘 : 路地の鐘と、赤い塔の大きな鐘。振れるたびに舌が当たって、3 回鳴る（間隔は、ゲームの中の揺れと同じ BellComponent::period）。
+    響きは本物の鐘の並び（唸り 0.5・基音 1・短 3 度 1.2・5 度 1.5・8 度 2 …）。わずかに高さの違う 2 つで、ゆっくりうならせる。
+    低い響き（-low）は別の音にして、どこにいても、壁の向こうでも聞こえるようにする"""
+    partials = ((0.5, 0.45, 0.55), (1.0, 0.6, 0.9), (1.2, 0.8, 0.75), (1.5, 1.1, 0.4), (2.0, 1.0, 0.8), (2.52, 1.8, 0.35), (3.01, 2.0, 0.4), (4.1, 2.7, 0.3), (5.4, 4.0, 0.2), (6.8, 6.0, 0.14), (8.3, 8.0, 0.09))
+    for name, base, period, tail, slow, seed in (("chase-bell", 196.0, 1.2, 4.0, 1.0, 1340), ("chase-bell-great", 98.0, 1.65, 7.0, 0.55, 1350)):
+        t = t_(tail)
+        bright = ringing(t, [(base * r * d, k * slow, g * w) for r, k, g in partials for d, w in ((1.0, 0.6), (1.0 + 0.9 / (base * r), 0.4))])
+        bright = np.tanh(bright * 0.8) + hiss(tail, seed, 1500, 8000) * np.exp(-t * 90) * 0.5 + hiss(tail, seed + 1, 250, 1200) * np.exp(-t * 28) * 0.5
+        deep = ringing(t, ((base * 0.5, 0.42 * slow, 1.0), (base * 0.5 + 0.8, 0.45 * slow, 0.7), (base, 0.6 * slow, 0.8), (base * 1.2, 0.9 * slow, 0.35))) + thud(tail, base * 1.1, base * 0.35, 16, 5) * 1.3
+        deep = band(np.tanh(deep * 1.1), 30, 420)
+        fade = 1 - step(t, tail - 0.8, tail)
+        for suffix, one, peak in (("", bright, 0.9), ("-low", deep, 0.8)):
+            out = np.zeros(int(RATE * (period * 2 + tail)))
+            for i, gain in enumerate((1.0, 0.62, 0.36)):
+                put(out, period * i, one * fade * gain)
+                put(out, period * i + 0.17, band(one * fade, 60, 900) * gain * 0.22)    # 外壁からの返り
+            write_sound(name + suffix, out, peak)
 
 
 if __name__ == "__main__":

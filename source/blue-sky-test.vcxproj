@@ -241,6 +241,7 @@
     <ClCompile Include="test\ecs\BalloonGirlRobotTest.cpp" />
     <ClCompile Include="test\ecs\ChaseSystemsTest.cpp" />
     <ClCompile Include="test\ecs\ComponentNameTest.cpp" />
+    <ClCompile Include="test\ecs\HaloVertexTest.cpp" />
     <ClCompile Include="test\ecs\PlayerTest.cpp" />
     <ClCompile Include="test\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>

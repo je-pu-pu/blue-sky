@@ -23,6 +23,8 @@
 #include <blue_sky/ecs/system/ParticleEffectSystem.h>
 #include <blue_sky/ecs/system/PatrolSystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
+#include <blue_sky/ecs/component/HaloComponent.h>
+#include <blue_sky/ecs/system/HaloRenderSystem.h>
 #include <blue_sky/ecs/system/SoundSystem.h>
 #include <blue_sky/ecs/system/StyleRenderSystem.h>
 #include <blue_sky/ecs/system/chase/BinocularsSystem.h>
@@ -83,7 +85,9 @@
 #include <blue_sky/ecs/component/chase/BellComponent.h>
 #include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/component/chase/RideComponent.h>
+#include <blue_sky/ecs/system/chase/BellRenderSystem.h>
 #include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/BellViewSystem.h>
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>
 #include <blue_sky/ecs/system/chase/ZiplineSystem.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
@@ -282,6 +286,8 @@ void ChaseScene::load_sounds()
 	}
 	sm->load( "creak",       "chase-creak" );       // 板の上を歩いた
 	sm->load( "gust",        "chase-gust" );        // 高い渡り道に、横から吹く風
+	sm->load( "bell-low",    "chase-bell-low" );    // 鐘の低い響き。向きが無く、どこでも聞こえる
+	sm->load( "bell-great-low", "chase-bell-great-low" );
 	sm->load( "fall-wind",   "chase-fall-wind" );   // 落ちている間の、耳もとの風
 	sm->load( "jump",        "chase-jump" );
 	sm->load( "land",        "chase-land" );
@@ -303,7 +309,7 @@ void ChaseScene::load_sounds()
 	sm->load( "can-throw",   "chase-can-throw" );
 	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab", "rewind", "cloth", "item-pick", "umbrella-close", "climb", "sling-slack" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell", "bell-great" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-rat-firework" );
 	sm->load_3d_sound( "smoke",    "chase-smoke" );
 
@@ -370,6 +376,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::BalanceSystem >( phase::BALANCE, time );
 	manager->add_system< ecs::BinocularsSystem >( phase::BINOCULARS, time );
 	manager->add_system< ecs::FallViewSystem >( phase::FALL_VIEW, time );
+	manager->add_system< ecs::BellViewSystem >( phase::BELL_VIEW );
 	manager->add_system< ecs::PlayerViewSystem >( phase::PLAYER_VIEW, time );
 	manager->add_system< ecs::ZiplineSystem >( phase::ZIPLINE, time );
 	manager->add_system< ecs::ClimbSystem >( phase::CLIMB, physics, time );
@@ -412,8 +419,10 @@ void ChaseScene::add_systems()
 
 	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );
 	manager->add_system< ecs::StyleRenderSystem >( phase::STYLE, graphics, style_lab_.get() );
+	manager->add_system< ecs::HaloRenderSystem >( phase::HALO_RENDER, graphics, time );
 	manager->add_system< ecs::ParticleEffectRenderSystem >( phase::PARTICLE_EFFECT_RENDER, graphics );
 	manager->add_system< ecs::TrailRenderSystem >( phase::TRAIL_RENDER, graphics, physics );
+	manager->add_system< ecs::BellRenderSystem >( phase::BELL_RENDER, graphics, physics );
 	manager->add_system< ecs::RobotLightSystem >( phase::ROBOT_LIGHT, graphics, physics );
 	manager->add_system< ecs::FocusOutlineSystem >( phase::FOCUS_OUTLINE, graphics, physics );
 	manager->add_system< ecs::ChaseHudSystem >( phase::HUD, graphics );
@@ -598,7 +607,21 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, ( b.top - b.bottom ) * 0.5f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
 		const Vector bottom( ( b.rect.min_x + b.rect.max_x ) * 0.5f, b.bottom, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
 		stage_->trap_mark_positions.push_back( bottom );
-		auto* mark = spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.12f, 0.08f, 1.f ), false ).entity;
+		auto* mark = spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.30f, 0.22f, 1.f ), false ).entity;
+
+		// 触れてはいけない光だと分かるように、にじませる。細い棒は光の線、床の板は広く
+		const bool along_x = half.x() > half.z();
+		const float length = ( std::max )( half.x(), half.z() ), thin = ( std::min )( half.x(), half.z() );
+		const Vector end = along_x ? Vector( length, 0.f, 0.f ) : Vector( 0.f, 0.f, length );
+		auto* halo = mark->add_component< ecs::HaloComponent >();
+		halo->from = Vector( 0.f, half.y(), 0.f ) - end;
+		halo->to   = Vector( 0.f, half.y(), 0.f ) + end;
+		halo->color = core::Color( 1.f, 0.10f, 0.05f, 1.f );
+		halo->radius = thin < 0.1f ? 0.32f : thin + 0.45f;
+		halo->core = thin < 0.1f ? 0.022f : 0.f;
+		halo->front = thin < 0.1f ? 0.f : 0.5f;
+		halo->pulse = 0.28f;
+		halo->pulse_speed = 5.f;
 		mark->add_component< ecs::StyleForegroundComponent >();
 		stage_->trap_marks.push_back( get_id( mark ) );
 	}
@@ -829,6 +852,18 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 
 void ChaseScene::create_props( const chase_stage::Layout& layout )
 {
+	for ( const auto& light : layout.lights )
+	{
+		auto* e = get_entity_manager()->create_entity();
+		add_transform( e, to_vector( light.from ) );
+		auto* halo = e->add_component< ecs::HaloComponent >();
+		halo->to = to_vector( light.to ) - to_vector( light.from );
+		halo->color = core::Color( light.r, light.g, light.b, 1.f );
+		halo->radius = light.radius;
+		halo->pulse = 0.35f;
+		halo->pulse_speed = 1.6f;
+	}
+
 	namespace size = ecs::noise_prop;
 	using Kind = chase_stage::Prop::Kind;
 	for ( const auto& p : layout.props )
@@ -865,6 +900,14 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 		auto* state = bell->add_component< ecs::BellComponent >();
 		state->size = p.size;
 		state->loudness = p.loudness;
+		state->yaw = p.swing_yaw;
+		auto* halo = bell->add_component< ecs::HaloComponent >();    // 鳴ると光る（明るさは BellSystem）
+		halo->from = halo->to = Vector( 0.f, - ecs::BellComponent::drop * p.size, 0.f );
+		halo->color = core::Color( 1.f, 0.80f, 0.30f, 1.f );
+		halo->radius = 1.3f * p.size;
+		halo->front = 0.6f * p.size;
+		halo->power = halo->core = 0.f;
+		if ( p.is_great ) { state->sound = "bell-great"; state->period = 1.65f; }
 		auto* perceivable = bell->add_component< ecs::PerceivableComponent >();
 		perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
 		perceivable->is_minor = true;     // 見つかって追われている間は、気をそらせない

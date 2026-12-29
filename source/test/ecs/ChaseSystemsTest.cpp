@@ -1071,6 +1071,9 @@ TEST( ChaseSystemsTest, 倒れた仲間を見つけると_調べ終えた後も�
 	EXPECT_TRUE( enemy.pursuit.is_wary() );
 	EXPECT_TRUE( g.enemies[ 1 ].pursuit.is_body_found );
 
+	f.run( 2 );
+	EXPECT_EQ( enemy.voice.line, "fallen" ) << "気づいたことを、声に出す";
+	EXPECT_FALSE( enemy.pursuit.has_found_body );
 	f.run( 1, 60 * 8 );
 	EXPECT_TRUE( enemy.pursuit.is_wary() ) << "調べている間は減らない";
 	enemy.alert.state = AlertState::Unaware;

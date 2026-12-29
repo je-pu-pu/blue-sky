@@ -332,7 +332,7 @@ void ChaseScene::load_sounds()
 		for ( const char* sound : { "rapid1", "rapid2", "rapid3" } ) { load( sound, "chase-gun-rapid" ); }    // 連射。順に鳴らして、前の弾の響きを切らない
 
 		// 独り言 : 低い声と高い声の 2 種類を、交互に使う
-		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "caught" } )
+		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "fallen", "caught" } )
 		{
 			load( line, string_t( "chase-voice-" ) + ( i % 2 == 0 ? "a-" : "b-" ) + line );
 		}

@@ -1026,7 +1026,7 @@ def make_voices():
     for voice, pitch in robot_voice.VOICES.items():
         for name, (text, melody, tempo, last) in robot_voice.LINES.items():
             said = robot_voice.speak(text, pitch, melody, tempo, last)
-            is_loud = name in ("found", "wait", "escape", "stolen", "caught")
+            is_loud = name in ("found", "wait", "escape", "stolen", "fallen", "caught")
             out = np.zeros(len(said) + int(RATE * 0.10))
             t = t_(0.05)
             put(out, 0.0, sweep((1400 if is_loud else 900) * pitch / 104 + 0 * t) * np.hanning(len(t)) * (0.5 if is_loud else 0.25))

@@ -113,6 +113,7 @@ void EnemySenseSystem::find_downed_enemy( chase::Game& game, chase::Enemy& enemy
 		if ( ! ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) || ! is_clear( point ) ) { continue; }
 
 		other.pursuit.is_body_found = true;
+		enemy.pursuit.has_found_body = true;
 		debug_log( "[追いかけっこ] 倒れている仲間に気づいた" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 		chase::investigate( enemy, body );
 		enemy.pursuit.wary_timer = enemy.pursuit.wary_time;

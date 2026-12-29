@@ -8,6 +8,7 @@
 #include <core/ecs/EntityManager.h>
 
 #include <algorithm>
+#include <utility>
 
 namespace blue_sky::ecs
 {
@@ -49,7 +50,13 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	const string_t chasing_name = enemy.voice.get_sound_name( "chasing" );
 	const bool has_chasing = ! enemy.sentry;    // 追っている間、体から鳴り続ける音
 
-	if ( enemy.pursuit.prev_state == 0 && state > 0 && state < alarmed )
+	const bool has_found_body = std::exchange( enemy.pursuit.has_found_body, false );
+	if ( has_found_body && state < alarmed && ! enemy.perception.downed )
+	{
+		chase::say( game, enemy, "fallen" );    // 倒れている仲間に気づいた : 「おい！ 仲間がやられた！」
+		run.quiet_timer = 2.4f;    // 長い言葉なので、ほかのロボットは言い終わるまで待つ
+	}
+	else if ( enemy.pursuit.prev_state == 0 && state > 0 && state < alarmed )
 	{
 		chase::say( game, enemy, "what" );
 	}

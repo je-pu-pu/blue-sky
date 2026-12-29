@@ -52,6 +52,7 @@ struct PursuitComponent : public core::ecs::Component
 	bool is_wary() const { return wary_timer > 0.f; }
 
 	// 倒れている間
+	bool  has_found_body = false;					///< たった今、倒れている仲間に気づいた（EnemyVoiceSystem が、声を上げて戻す）
 	bool  is_body_found = false;					///< 倒れているのを、もう 1 体に気づかれた（気づくのは、倒れるたびに 1 回だけ）
 
 	std::optional< std::size_t > stashed;			///< 押し込まれている隠れ場所。中にいる間は、ほかの敵に見つからない

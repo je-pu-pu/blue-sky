@@ -1499,6 +1499,7 @@ def make_gear_sounds():
     write_sound("chase-rat-firework", out, 0.95)
 
     make_bells()
+    make_coins()
 
     # 滑車 : 綱の上を車が走る。ちょうど 1 秒で繰り返す
     t = t_(1.0)
@@ -1508,6 +1509,18 @@ def make_gear_sounds():
     put(out, 0.0, click(1352, 720, 0.12) + ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35)))[:int(RATE * 0.12)])
     put(out, 0.06, ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35))))
     write_sound("chase-zipline-grab", out, 0.7)
+
+
+def make_coins():
+    """光る硬貨 : 穴の開いた古い硬貨の形と、拾う音。続けて拾うと、1 つずつ高い音になる（5 音の音階なので、どこで途切れても濁らない）"""
+    ring = [(0.17, -0.045, 0.0), (0.50, -0.045, 0.3), (0.50, 0.045, 0.5), (0.43, 0.045, 0.55), (0.41, 0.028, 0.6), (0.25, 0.028, 0.8), (0.23, 0.045, 0.85), (0.17, 0.045, 0.9), (0.17, -0.045, 1.0)]
+    write_model("chase-coin", [[((p[0], -p[2], p[1]), (n[0], -n[2], n[1]), uv) for p, n, uv in f] for f in lathe(ring, 28)])    # 立てて置く
+    for i, step_ in enumerate((0, 2, 4, 7, 9, 12, 14, 16, 19, 24)):
+        base = 1046.5 * 2 ** (step_ / 12)
+        t = t_(0.6)
+        out = ringing(t, ((base, 9, 0.9), (base * 2.76, 16, 0.35), (base * 5.4, 30, 0.14)))
+        put(out, 0.065, ringing(t_(0.5), ((base * 1.5, 9, 0.7), (base * 4.1, 20, 0.2))))    # 2 枚が触れ合う
+        write_sound(f"chase-coin-{i + 1}", out * (1 - step(t, 0.45, 0.6)), 0.45)
 
 
 def make_bells():

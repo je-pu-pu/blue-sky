@@ -32,6 +32,8 @@
 #include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/component/chase/ToolPickupComponent.h>
 #include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/CoinSystem.h>
+#include <blue_sky/ecs/system/chase/ItemPoweredSystem.h>
 #include <blue_sky/ecs/system/chase/ZiplineSystem.h>
 #include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
@@ -2056,4 +2058,70 @@ TEST( ChaseSystemsTest, 石の飛んだ跡は_当たるまで残り_やがて消
 	item->phase = ThrownItemComponent::Phase::Rest;
 	f.run( 1, static_cast< int >( 60 * TrailComponent::life ) + 2 );
 	EXPECT_TRUE( trail->points.empty() );
+}
+
+TEST( ChaseSystemsTest, 硬貨は_近づくだけで拾え_続けて拾うと音が上がり_間が空くと最初の音に戻り_やり直すと元に戻る )
+{
+	ChaseFixture f;
+	auto* purse = f.player->add_component< CoinPurseComponent >();
+	f.manager.add_system< CoinSystem >( 3, & f.time );
+	std::vector< core::ecs::Entity* > coins;
+	for ( int i = 0; i < 3; ++i )
+	{
+		auto* e = f.create( Vector( 3.f * static_cast< float >( i ), 0.9f, 8.f ) );
+		e->add_component< CoinComponent >()->home = Vector( 3.f * static_cast< float >( i ), 0.9f, 8.f );
+		e->add_component< HaloComponent >();
+		coins.push_back( e );
+	}
+	auto stand_at = [&] ( int i )
+	{
+		auto g = f.game();
+		chase::teleport( g.player, Vector( 3.f * static_cast< float >( i ), 0.05f, 8.f ) );
+		f.manager.update();
+	};
+	auto was_played = [&] ( const char* name )
+	{
+		const auto& requests = f.player->get_component< SoundComponent >()->requests;
+		return std::any_of( requests.begin(), requests.end(), [&] ( const auto& r ) { return r.name == name; } );
+	};
+
+	f.manager.update();
+	EXPECT_EQ( purse->count, 0 );    // 遠ければ拾わない
+
+	stand_at( 0 );
+	stand_at( 1 );
+	EXPECT_EQ( purse->count, 2 );
+	EXPECT_TRUE( was_played( "coin-1" ) && was_played( "coin-2" ) );
+	for ( int i = 0; i < 30; ++i ) { f.manager.update(); }
+	EXPECT_EQ( purse->count, 2 );    // 同じ硬貨は 2 度拾わない
+	EXPECT_LT( coins[ 0 ]->get_component< core::ecs::TransformComponent >()->transform.get_position().y(), -100.f );
+
+	for ( int i = 0; i < 60 * 5; ++i ) { f.manager.update(); }
+	stand_at( 2 );
+	EXPECT_EQ( purse->count, 3 );
+	EXPECT_EQ( purse->streak, 1 );    // 間が空いたので、最初の音から
+
+	auto g = f.game();
+	chase::reset( f.physics, g );
+	EXPECT_EQ( purse->count, 0 );
+	EXPECT_NEAR( coins[ 0 ]->get_component< core::ecs::TransformComponent >()->transform.get_position().y(), 0.9f, 0.01f );
+}
+
+TEST( ChaseSystemsTest, 品物につながった灯は_盗むと消え_やり直すとまたともる )
+{
+	ChaseFixture f;
+	f.manager.add_system< ItemPoweredSystem >( 3, & f.time );
+	auto* lamp = f.create( Vector( 0.f, 2.f, 5.f ) );
+	lamp->add_component< ItemPoweredComponent >();
+	auto* halo = lamp->add_component< HaloComponent >();
+
+	auto run = [&] { for ( int i = 0; i < 60; ++i ) { f.manager.update(); } };
+	run();
+	EXPECT_FLOAT_EQ( halo->power, 1.f );
+	f.game().run.has_item = true;
+	run();
+	EXPECT_FLOAT_EQ( halo->power, 0.f );
+	f.game().run.has_item = false;
+	run();
+	EXPECT_FLOAT_EQ( halo->power, 1.f );
 }

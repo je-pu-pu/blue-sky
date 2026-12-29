@@ -223,6 +223,7 @@
     <ClCompile Include="blue_sky\ecs\system\chase\ChaseInputSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ChaseRunSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\ClimbSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\CoinSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\DebrisSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootingSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp" />
@@ -245,6 +246,7 @@
     <ClCompile Include="blue_sky\ecs\system\chase\HideoutViewSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\HidingSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\InteractSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\ItemPoweredSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\NoisePropSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp" />
@@ -624,6 +626,7 @@
     <ClInclude Include="blue_sky\ecs\component\chase\ChaseRunComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ChaseStageComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\ClimbComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\chase\CoinComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\DebrisComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\FocusComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\FootingComponent.h" />
@@ -633,6 +636,7 @@
     <ClInclude Include="blue_sky\ecs\component\chase\HeldItemComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\HideoutPartComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\HidingComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\chase\ItemPoweredComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\NoisePropComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\NoisePropSize.h" />
     <ClInclude Include="blue_sky\ecs\component\chase\PostureComponent.h" />
@@ -683,6 +687,7 @@
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ChaseRunSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ClimbSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\CoinSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\DebrisSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootingSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h" />
@@ -705,6 +710,7 @@
     <ClInclude Include="blue_sky\ecs\system\chase\HideoutViewSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\HidingSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\InteractSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\ItemPoweredSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\NoisePropSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h" />

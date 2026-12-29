@@ -1220,6 +1220,93 @@ inline Layout make_large_layout()
 		l.pickups.push_back( { { 26.4f, 0.f, -25.6f }, Pickup::Kind::Umbrella } );
 	}
 
+	// 品物が載る台の、四隅の留め具。塔の台と、住まいの空の台を、同じ形にする
+	auto holder = [&] ( float px, float pz, float top )
+	{
+		for ( const float dx : { -0.3f, 0.3f } ) { for ( const float dz : { -0.3f, 0.3f } ) { deco( Builder::around( px + dx, pz + dz, 0.025f ), top, top + 0.24f, Paint::Iron ); } }
+	};
+	// 台から壁を伝って灯へ届く電線。灯は is_lit のときだけ光る
+	auto wire_and_lamps = [&] ( float px, float pz, float wall_z, float y, float height, float from_x, float to_x, int count, bool is_lit )
+	{
+		constexpr float w = 0.018f;
+		if ( wall_z - pz > 0.5f ) { deco( { px - w, pz + 0.35f, px + w, wall_z }, y, y + 0.03f, Paint::Iron ); }
+		deco( { px - w, wall_z - 0.03f, px + w, wall_z - 0.001f }, y, y + height, Paint::Iron );
+		deco( { from_x, wall_z - 0.03f, to_x, wall_z - 0.001f }, y + height, y + height + 0.03f, Paint::Iron );
+		for ( int i = 0; i < count; ++i )
+		{
+			const float at = from_x + ( to_x - from_x ) * ( static_cast< float >( i ) + 0.5f ) / static_cast< float >( count ), at_z = wall_z - 0.09f;
+			deco( Builder::around( at, at_z, 0.05f ), y + height - 0.16f, y + height - 0.03f, Paint::Cover, Skin::Lamp );
+			if ( is_lit ) { l.lights.push_back( { { at, y + height - 0.1f, at_z }, { at, y + height - 0.1f, at_z }, 1.f, 0.78f, 0.25f, 0.55f, true } ); }
+		}
+	};
+
+	// 塔の品物の部屋 : 黄色い品物から電線が延びて、壁の灯がともっている。盗むと消える
+	holder( -1.5f, 0.f, item_floor + 0.9f );
+	l.lights.push_back( { l.item, l.item, 1.f, 0.78f, 0.25f, 1.1f, true, 0.45f } );
+	wire_and_lamps( -1.5f, 0.f, 3.15f, item_floor, 2.3f, -3.0f, 1.6f, 5, true );
+
+	// 屋根の上の住まい（北の 1 階の屋根）: 2 人分の寝床と、明かりを取り上げられた空の台。台も灯も、塔にある物と同じ形。
+	// 干した布は、屋上の作業場と外壁の翼に使われた形に、切り取られている
+	{
+		const float y = storey;
+		const float x0 = 27.2f, x1 = 30.9f, z0 = 41.1f, z1 = 43.6f;
+		deco( { x0, z1 - 0.05f, x1, z1 }, y, y + 2.12f, Paint::Cover, Skin::Tin, true );
+		deco( { x0, z0 + 0.5f, x0 + 0.05f, z1 - 0.05f }, y, y + 2.12f, Paint::Cover, Skin::Tin, true );
+		deco( { x0 - 0.1f, z0, x1 + 0.1f, z1 + 0.1f }, y + 2.12f, y + 2.17f, Paint::Cover, Skin::Tin, true );
+		for ( const float px : { x0 + 0.02f, x1 - 0.08f } ) { deco( { px, z0 + 0.05f, px + 0.06f, z0 + 0.11f }, y, y + 2.12f, Paint::Iron, Skin::Auto, true ); }
+
+		for ( const float px : { 27.4f, 28.3f } ) { deco( { px, 41.7f, px + 0.72f, 43.4f }, y, y + 0.06f, Paint::Cover, Skin::Cardboard ); }                    // 2 つの寝床
+		panel( { 27.76f, y + 0.10f, 43.1f }, { 27.76f, y + 0.10f, 41.85f }, 0.62f, Skin::ClothWhite );                                                        // 片方は、使ったまま
+		for ( int n = 0; n < 3; ++n ) { panel( { 28.42f, y + 0.09f + 0.045f * static_cast< float >( n ), 43.1f }, { 28.9f, y + 0.09f + 0.045f * static_cast< float >( n ), 43.1f }, 0.36f, Skin::ClothWhite ); }    // もう片方は、畳んである
+		deco( { 29.2f, 42.8f, 29.9f, 43.4f }, y, y + 0.36f, Paint::Cover, Skin::Auto, true );                                                                 // 低い机と、2 つの缶
+		l.props.push_back( { { 29.38f, y + 0.395f, 43.02f }, Prop::Kind::Can, 0.4f } );
+		l.props.push_back( { { 29.70f, y + 0.395f, 43.15f }, Prop::Kind::Can, 1.2f } );
+		for ( const float pz : { 41.45f, 41.85f, 42.25f } ) { l.props.push_back( { { 30.62f, y, pz }, Prop::Kind::Pot } ); }
+
+		deco( { 30.1f, 42.75f, 30.8f, 43.45f }, y, y + 0.9f, Paint::Cover, Skin::Auto, true );                                                                // 空の台と、消えた灯
+		holder( 30.45f, 43.1f, y + 0.9f );
+		wire_and_lamps( 30.45f, 43.1f, z1 - 0.05f, y, 1.95f, 27.5f, 30.7f, 4, false );
+
+		constexpr float line_x = 26.45f, line_y = 1.95f;                                                                                                      // 物干し
+		for ( const float pz : { 40.7f, 43.9f } ) { deco( Builder::around( line_x, pz, 0.03f ), y, y + line_y + 0.05f, Paint::Iron ); }
+		deco( { line_x - 0.012f, 40.7f, line_x + 0.012f, 43.9f }, y + line_y, y + line_y + 0.025f, Paint::Iron );
+		auto cloth = [&] ( float from, float to, float low, float high, Skin skin ) { deco( { line_x - 0.018f, from, line_x + 0.018f, to }, y + low, y + high, Paint::Cover, skin ); };
+		cloth( 40.85f, 41.45f, 1.15f, 1.97f, Skin::ClothWhite );
+		for ( const auto& [ from, skin ] : { std::pair{ 41.6f, Skin::ClothRed }, { 42.75f, Skin::ClothYellow } } )    // 真ん中が、四角く切り取られた布
+		{
+			cloth( from, from + 1.02f, 1.80f, 1.97f, skin );
+			cloth( from, from + 0.13f, 0.75f, 1.80f, skin );
+			cloth( from + 0.89f, from + 1.02f, 0.95f, 1.80f, skin );
+		}
+		l.pickups.push_back( { { 29.2f, y, 41.9f }, Pickup::Kind::Smoke } );
+	}
+
+	// --- 光る硬貨 : 寄り道の先へ、順に拾いながら着く。滑車では、滑る間に続けて拾える ---
+	auto coin = [&] ( float px, float floor, float pz ) { l.coins.push_back( { { px, floor + Coin::height, pz } } ); };
+	// 路地から、屋上の作業場へ上がる階段
+	for ( const auto& [ px, floor, pz ] : { std::array{ -26.35f, 0.71f, -20.15f }, { -23.85f, 2.31f, -20.15f }, { -25.1f, storey, -18.4f }, { -26.85f, 3.73f, -17.65f }, { -26.85f, 5.33f, -15.15f }, { -30.85f, 2 * storey, -16.15f },
+		{ -35.85f, 2 * storey, -16.15f }, { -40.6f, 2 * storey, -15.9f }, { -45.6f, 6.93f, -14.9f }, { -43.1f, 8.53f, -14.9f } } ) { coin( px, floor, pz ); }
+	// 門番の詰め所の中まで
+	for ( const auto& [ px, pz ] : { std::pair{ 17.25f, -21.75f }, { 19.75f, -21.75f }, { 22.25f, -21.75f }, { 24.75f, -21.75f }, { 27.25f, -21.75f }, { 28.75f, -22.75f }, { 28.75f, -25.25f }, { 28.f, -27.f } } ) { coin( px, 0.f, pz ); }
+	// 屋根の上の住まいまで
+	for ( const auto& [ px, floor, pz ] : { std::array{ 20.2f, 0.f, 28.4f }, { 20.2f, 0.f, 30.9f }, { 20.2f, 0.f, 33.4f }, { 20.2f, 0.f, 35.9f }, { 21.45f, 0.53f, 37.15f }, { 21.45f, 2.13f, 39.65f }, { 22.45f, storey, 40.65f }, { 24.95f, storey, 40.65f }, { 28.7f, storey, 40.65f } } ) { coin( px, floor, pz ); }
+	// 細い渡り道 : 風にあおられながら、どこまで拾うか
+	if ( ! l.beams.empty() )
+	{
+		const auto& first = l.beams.front();
+		for ( int i = 0; i < 6; ++i ) { coin( first.rect.min_x + ( first.rect.max_x - first.rect.min_x ) * ( i + 1.f ) / 7.f, first.top, ( first.rect.min_z + first.rect.max_z ) * 0.5f ); }
+	}
+	for ( const auto& line : l.ziplines )
+	{
+		const Point d{ line.to.x - line.from.x, line.to.y - line.from.y, line.to.z - line.from.z };
+		const int count = std::clamp( static_cast< int >( std::hypot( d.x, d.z ) / 5.f ), 4, 10 );
+		for ( int i = 0; i < count; ++i )
+		{
+			const float t = 0.12f + 0.76f * static_cast< float >( i ) / static_cast< float >( count - 1 );
+			l.coins.push_back( { { line.from.x + d.x * t, line.from.y + d.y * t - 1.35f, line.from.z + d.z * t } } );    // 滑っている体の、胸の前
+		}
+	}
+
 	return l;
 }
 

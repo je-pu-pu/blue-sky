@@ -9,6 +9,8 @@
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
 #include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/component/chase/RideComponent.h>
+#include <blue_sky/ecs/component/HaloComponent.h>
+#include <blue_sky/ecs/component/chase/CoinComponent.h>
 #include <blue_sky/ecs/component/chase/ToolPickupComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
@@ -374,6 +376,19 @@ void reset_thrown_items( Game& game )
 	} );
 }
 
+/// 硬貨を、最初の所へ戻す
+void reset_coins( Game& game )
+{
+	if ( auto* purse = game.player.entity->get_component< CoinPurseComponent >() ) { * purse = {}; }
+	game.entity_manager.for_each< CoinComponent, core::ecs::TransformComponent, HaloComponent >( [&] ( core::ecs::EntityId, CoinComponent& coin, core::ecs::TransformComponent& transform, HaloComponent& halo )
+	{
+		coin.is_taken = false;
+		coin.fly_timer = 0.f;
+		halo.power = coin.glow;
+		transform.transform.set_position( coin.home );
+	} );
+}
+
 /// 空き缶と植木鉢を、最初の所へ戻す
 void reset_noise_props( Game& game )
 {
@@ -422,6 +437,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	if ( auto* climb = player.entity->get_component< ClimbComponent >() ) { climb->is_climbing = false; }
 	reset_noise_props( game );
 	reset_thrown_items( game );
+	reset_coins( game );
 	player.health.hp = player.health.max;
 	player.health.fall_flash = 0.f;
 	player.fps.fall_speed = 0.f;

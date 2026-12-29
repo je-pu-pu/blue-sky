@@ -87,6 +87,8 @@
 #include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/system/chase/BellRenderSystem.h>
 #include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/CoinSystem.h>
+#include <blue_sky/ecs/system/chase/ItemPoweredSystem.h>
 #include <blue_sky/ecs/system/chase/BellViewSystem.h>
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>
 #include <blue_sky/ecs/system/chase/ZiplineSystem.h>
@@ -308,6 +310,7 @@ void ChaseScene::load_sounds()
 	sm->load( "can-pick",    "chase-can-pick" );
 	sm->load( "can-throw",   "chase-can-throw" );
 	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( int i = 1; i <= ecs::CoinPurseComponent::notes; ++i ) { const auto name = "coin-" + std::to_string( i ); sm->load( name.c_str(), ( "chase-" + name ).c_str() ); }
 	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab", "rewind", "cloth", "item-pick", "umbrella-close", "climb", "sling-slack" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell", "bell-great" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-rat-firework" );
@@ -368,6 +371,8 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::ThrownItemSystem >( phase::THROWN_ITEM, physics, time );
 	manager->add_system< ecs::TrailSystem >( phase::TRAIL, time );
 	manager->add_system< ecs::NoisePropSystem >( phase::NOISE_PROP, physics, time );
+	manager->add_system< ecs::CoinSystem >( phase::COIN, time );
+	manager->add_system< ecs::ItemPoweredSystem >( phase::ITEM_POWER, time );
 	manager->add_system< ecs::BellSystem >( phase::BELL, time );
 	manager->add_system< ecs::DebrisSystem >( phase::DEBRIS, physics, time );
 	manager->add_system< ecs::HidingSystem >( phase::HIDING, time );
@@ -462,6 +467,7 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::BalanceComponent >();
 	player_->add_component< ecs::RideComponent >();
 	player_->add_component< ecs::ClimbComponent >();
+	player_->add_component< ecs::CoinPurseComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
 	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size() + layout.ziplines.size(), 0.f );
@@ -860,8 +866,26 @@ void ChaseScene::create_props( const chase_stage::Layout& layout )
 		halo->to = to_vector( light.to ) - to_vector( light.from );
 		halo->color = core::Color( light.r, light.g, light.b, 1.f );
 		halo->radius = light.radius;
+		halo->front = light.front;
 		halo->pulse = 0.35f;
 		halo->pulse_speed = 1.6f;
+		if ( light.is_fed_by_item ) { e->add_component< ecs::ItemPoweredComponent >(); }
+	}
+
+	for ( const auto& plan : layout.coins )
+	{
+		auto* e = spawn_round_model( "chase-coin", "brass", Vector( 0.36f, 0.36f, 0.36f ) );
+		auto* coin = e->add_component< ecs::CoinComponent >();
+		coin->home = to_vector( plan.position );
+		coin->spin = plan.position.x * 0.35f + plan.position.z * 0.35f;    // 並んだ硬貨が、波のように順に回る
+		e->get_component< TransformComponent >()->transform.set_position( coin->home );
+		auto* halo = e->add_component< ecs::HaloComponent >();
+		halo->color = core::Color( 1.f, 0.78f, 0.25f, 1.f );
+		halo->radius = 0.6f;
+		halo->core = 0.f;
+		halo->power = coin->glow = 0.9f;
+		halo->pulse = 0.3f;
+		halo->pulse_speed = 2.4f;
 	}
 
 	namespace size = ecs::noise_prop;

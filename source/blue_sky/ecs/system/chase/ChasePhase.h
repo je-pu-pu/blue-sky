@@ -19,6 +19,8 @@ enum Priority : int
 	THROWN_ITEM,			///< 投げた花火・煙玉・石が飛び、効く
 	TRAIL,					///< 石の飛んだ跡（飛んだ後）
 	NOISE_PROP,				///< 空き缶・植木鉢に触れたか、転がる・割れる（体の構えと動きが決まった後）
+	COIN,					///< 硬貨を拾う
+	ITEM_POWER,				///< 品物が盗まれたら、つながった灯を消す
 	BELL,					///< 飛んでいる物が動いた後
 	DEBRIS,
 	HIDING,

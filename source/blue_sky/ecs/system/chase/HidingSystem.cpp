@@ -74,6 +74,7 @@ void HidingSystem::update()
 		if ( std::hypot( to_enemy.x(), to_enemy.z() ) < 1.2f )
 		{
 			run.attacker = enemy.index;
+			chase::record_notice( game, & enemy, "" );
 			run.alarm_cause = "隠れる所を見られていた";
 			chase::fail_run( game );
 			return;

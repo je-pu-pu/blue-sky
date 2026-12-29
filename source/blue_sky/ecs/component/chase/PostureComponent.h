@@ -31,6 +31,7 @@ struct PostureComponent : public core::ecs::Component
 	bool  is_on_plank = false;			///< 板の上にいるか（遅くなり、きしむ）
 	float rise_limit = 0.f;				///< いま許す上向きの速さ (m/s)。屋根の縁に走って当たったとき、跳ね上がらないようにする
 	float roof_noise_radius = 0.f;		///< 屋根の上で動いた音が届く水平の距離 (m)。0 なら音は無い
+	string_t noise_sound;				///< その音の名前
 	string_t noise_cause;				///< いま出している音の、気づかれた理由の文
 
 	// 足音（進んだ距離で鳴らす）

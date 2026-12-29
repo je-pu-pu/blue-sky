@@ -21,6 +21,7 @@ struct PursuitComponent : public core::ecs::Component
 	float since_detected = 100.f;					///< 相手を最後に見た・聞いてからの時間 (s)
 	core::math::Vector known_position;				///< 最後に知った相手の位置
 	string_t cause;									///< 最後に気づいた理由
+	string_t cause_sound;							///< 音で気づいたなら、その音の名前。見て気づいたなら空
 	bool  is_roof_seen = false;						///< このフレーム、地上から屋根の上の相手が見えているか
 	float empty_time = 0.f;							///< 品物の無い台を見ている時間 (s)
 	bool  was_chasing = false;						///< 気づいてから、追いかけたか（あきらめるときの言葉が変わる）

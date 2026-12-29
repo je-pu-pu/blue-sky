@@ -156,6 +156,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( player.hiding.phase == HidingComponent::Phase::Inside && player.hiding.hideout == enemy.pursuit.peek )
 		{
 			run.attacker = enemy.index;
+			chase::record_notice( game, & enemy, "" );
 			run.alarm_cause = "隠れ場所をのぞかれた（同じ所に長く隠れていた）";
 			chase::fail_run( game );
 			return;

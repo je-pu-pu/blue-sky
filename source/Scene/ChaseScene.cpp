@@ -1,4 +1,5 @@
 #include "ChaseScene.h"
+#include "ChaseHideoutInterior.h"
 #include "NavMeshBoxes.h"
 
 #include <blue_sky/Fader.h>
@@ -58,12 +59,15 @@
 
 #include <core/ecs/Entity.h>
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
+#include <blue_sky/ecs/component/chase/HideoutPartComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
 #include <blue_sky/ecs/system/chase/CanThrowSystem.h>
 #include <blue_sky/ecs/system/chase/DebrisSystem.h>
 #include <blue_sky/ecs/system/chase/HeldCanSystem.h>
+#include <blue_sky/ecs/system/chase/HideoutViewSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
+#include <blue_sky/ecs/system/chase/ReplaySystem.h>
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/component/ModelComponent.h>
 #include <core/ecs/component/RenderComponent.h>
@@ -135,6 +139,7 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	case Skin::Car:       return { "car",       "tin",       1.f, 2.f, 0.30f, core::Color::White };
 	case Skin::Glass:     return { "glass",     "glass",     1.f, 2.f, 0.00f, core::Color::White };
 	case Skin::Rubber:    return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.18f, 0.18f, 0.20f, 1.f ) };
+	case Skin::Seat:      return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.62f, 0.20f, 0.16f, 1.f ) };
 	case Skin::Metal:     return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 0.45f, 0.58f, 0.95f, 1.f ) };
 	case Skin::Lamp:      return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 1.3f, 1.2f, 0.85f, 1.f ) };
 	default: break;
@@ -209,7 +214,9 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	create_tools();
 	create_blocks( layout );
 	create_gates( layout );
+	create_hideout_interiors( layout );
 	create_noise_props( layout );
+	create_figure();
 	build_navmesh( layout );
 
 	// 路地を巡回する敵と、屋根の見張り。見る所が違うので、2 体とも見ていない時間ができる
@@ -332,6 +339,8 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::FocusGlowSystem >( phase::FOCUS_GLOW, graphics, time );
 	manager->add_system< ecs::StageVisualSystem >( phase::STAGE_VISUAL, time );
 	manager->add_system< ecs::HeldCanSystem >( phase::HELD_CAN );
+	manager->add_system< ecs::HideoutViewSystem >( phase::HIDEOUT_VIEW );
+	manager->add_system< ecs::ReplaySystem >( phase::REPLAY );
 	manager->add_system< ecs::RobotBodySystem >( phase::ROBOT_BODY, graphics, time );
 
 	manager->add_system< ecs::EnemyFootingSystem >( phase::ENEMY_FOOTING, physics, time );
@@ -381,6 +390,7 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 
 	auto* camera = player_->add_component< CameraComponent >();
 	camera->eye_offset = Vector( 0.f, 1.5f, 0.f );
+	camera->near_clip = 0.03f;    // 目のすぐ前の壁や天井が切れて、向こう側が見えないように
 
 	player_->add_component< ecs::PerceivableComponent >();    // 敵に見つかる物の印
 	player_->add_component< ecs::SoundComponent >();
@@ -455,7 +465,13 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 
 		for ( std::size_t i = 0; i < layout.hideouts.size() && b.paint == chase_stage::Paint::Hideout; ++i )
 		{
-			if ( layout.hideouts[ i ].rect.contains( center.x(), center.z(), 0.05f ) ) { set_glow( * box.entity, 1 + enemy_count + i, box.shader, box.color ); }
+			if ( layout.hideouts[ i ].rect.contains( center.x(), center.z(), 0.05f ) )
+			{
+				set_glow( * box.entity, 1 + enemy_count + i, box.shader, box.color );
+				auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
+				part->hideout = i;
+				part->scale = half * 2.f;
+			}
 		}
 	}
 
@@ -490,6 +506,47 @@ void ChaseScene::create_gates( const chase_stage::Layout& layout )
 		stage_->gate_door_positions.push_back( bottom );
 		stage_->gate_doors.push_back( get_id( spawn_surface_box( bottom + underground + Vector( 0.f, half.y(), 0.f ), half, chase_stage::Paint::GateDoor, chase_stage::Skin::Auto, true ).entity ) );
 	}
+}
+
+void ChaseScene::create_hideout_interiors( const chase_stage::Layout& layout )
+{
+	for ( std::size_t i = 0; i < layout.hideouts.size(); ++i )
+	{
+		for ( const auto& p : chase_stage::make_interior( layout.hideouts[ i ] ) )
+		{
+			const Vector center( ( p.rect.min_x + p.rect.max_x ) * 0.5f, ( p.bottom + p.top ) * 0.5f, ( p.rect.min_z + p.rect.max_z ) * 0.5f );
+			const Vector half( ( p.rect.max_x - p.rect.min_x ) * 0.5f, ( p.top - p.bottom ) * 0.5f, ( p.rect.max_z - p.rect.min_z ) * 0.5f );
+			const auto box = spawn_surface_box( center, half, chase_stage::Paint::Cover, p.skin, false );
+			if ( auto* shader = get_graphics_manager()->resolve_shader( box.shader ) )
+			{
+				shader->set_color( "color", core::Color( box.color.r() * p.light, box.color.g() * p.light, box.color.b() * p.light, 1.f ) );
+				shader->set_float( "grime", 0.f );
+			}
+			box.entity->add_component< ecs::StyleForegroundComponent >();
+			auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
+			part->hideout = i;
+			part->is_interior = true;
+			part->scale = half * 2.f;
+		}
+	}
+}
+
+void ChaseScene::create_figure()
+{
+	// 青い服の人の形（底の真ん中の位置と、大きさ）
+	const core::Color cloth( 0.16f, 0.42f, 0.95f, 1.f ), skin( 1.f, 0.80f, 0.62f, 1.f ), pants( 0.16f, 0.18f, 0.30f, 1.f );
+	auto add = [&] ( const Vector& offset, const Vector& size, const core::Color& color )
+	{
+		const auto box = spawn_box( underground, size * 0.5f, color, false );
+		box.entity->add_component< ecs::StyleForegroundComponent >();
+		stage_->figure.push_back( { get_id( box.entity ), offset, size } );
+	};
+	add( Vector( -0.10f, 0.f, 0.f ),   Vector( 0.16f, 0.80f, 0.18f ), pants );
+	add( Vector( 0.10f, 0.f, 0.f ),    Vector( 0.16f, 0.80f, 0.18f ), pants );
+	add( Vector( 0.f, 0.78f, 0.f ),    Vector( 0.42f, 0.60f, 0.22f ), cloth );
+	add( Vector( -0.27f, 0.74f, 0.f ), Vector( 0.11f, 0.60f, 0.13f ), cloth );
+	add( Vector( 0.27f, 0.74f, 0.f ),  Vector( 0.11f, 0.60f, 0.13f ), cloth );
+	add( Vector( 0.f, 1.40f, 0.f ),    Vector( 0.23f, 0.27f, 0.24f ), skin );
 }
 
 core::ecs::Entity* ChaseScene::spawn_round_model( const char* model, const char* texture, const Vector& scale, core::graphics::ShaderHandle* shader )

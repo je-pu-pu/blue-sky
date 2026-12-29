@@ -70,6 +70,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 		if ( enemy.pursuit.since_detected < 0.5f )
 		{
 			run.alarm_cause = enemy.pursuit.cause;
+			chase::record_notice( game, enemy.pursuit.cause_sound.empty() ? & enemy : nullptr, enemy.pursuit.cause_sound );
 			if ( run.is_alarm_raised ) { debug_log( "[追いかけっこ] また見つかった : " + enemy.pursuit.cause ); }
 			chase::raise_alarm( game, enemy.pursuit.cause, enemy.pursuit.known_position );
 		}

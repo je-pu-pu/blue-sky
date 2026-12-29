@@ -4,6 +4,7 @@
 #include <core/math/Vector.h>
 #include <core/type.h>
 
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -36,11 +37,25 @@ struct ChaseRunComponent : public core::ecs::Component
 	float end_timer = 0.f;
 	core::math::Vector end_position;
 	std::size_t attacker = 0;						///< 最後に撃った・捕まえた敵（倒れたとき、そちらを向く）
-	string_t caught_text;							///< 捕まったときに出す文
+	string_t caught_text;							///< 捕まった・倒れた理由（ログに出す）
+
+	/// 気づかれた瞬間。捕まった後に見せ直して、理由を文字なしで伝える
+	struct Notice
+	{
+		bool is_valid = false;
+		core::math::Vector place;					///< 気づかれたときの、自分の足元
+		float yaw = 0.f;
+		bool is_crouched = false;
+		std::optional< core::math::Vector > eye;	///< 見られたときの、敵の目。無ければ、音や仕掛けで気づかれた
+		string_t sound;								///< そのとき鳴った音（見られたなら、敵の声）
+	};
+	Notice notice;
+	static constexpr float replay_time = 2.4f;
+	bool  is_replaying = false;						///< 見せ直している間か（残り時間は end_timer）
+	core::math::Vector replay_eye, replay_target;	///< 見せ直すときの、視点と見る所
 
 	// 表示の残り時間 (s)
 	float escaped_timer = 0.f;						///< 「逃げ切った」
-	float caught_timer = 0.f;						///< 捕まった・倒れた理由
 	float fade_in_timer = 0.f;						///< 最初の位置へ戻った後、明るくなるまで
 
 	float quiet_timer = 0.f;						///< どちらかの敵がしゃべっていて、もう 1 体の独り言を待たせる残り時間 (s)

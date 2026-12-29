@@ -79,6 +79,7 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 		auto is_seen = [&] ( const Vector& point ) { return ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) && chase::is_open_to_player( * physics_manager_, player, eye, point + Vector( 0.f, 0.1f, 0.f ) ); };
 		const bool is_body_seen = is_seen( ppos ) || is_seen( ppos + player.perceivable.body_offset );
 		enemy.pursuit.cause = is_body_seen ? ( enemy.sentry ? "屋根の見張りに見られた" : "姿を見られた" ) : player.posture.noise_cause;
+		enemy.pursuit.cause_sound = is_body_seen ? "" : player.posture.noise_sound;
 	}
 	else if ( enemy.perception.target_visible )
 	{
@@ -171,6 +172,7 @@ void EnemySenseSystem::see_roof( chase::Game& game, chase::Enemy& enemy ) const
 			enemy.pursuit.known_position = ppos;
 			if ( const auto floor = chase::find_floor( * physics_manager_, player, ppos + Vector( 0.f, 0.3f, 0.f ), 8.f ) ) { enemy.pursuit.known_position.set_y( * floor ); }
 			enemy.pursuit.cause = enemy.pursuit.is_roof_seen ? "屋根にいる姿を見られた" : "屋根の足音を聞かれた";
+			enemy.pursuit.cause_sound = enemy.pursuit.is_roof_seen ? "" : player.posture.noise_sound;
 			enemy.alert.awareness = ( std::min )( 1.f, enemy.alert.awareness + enemy.alert.gain_per_sec * dt );
 			enemy.perception.last_seen_position = ppos;
 			enemy.perception.has_last_seen = true;

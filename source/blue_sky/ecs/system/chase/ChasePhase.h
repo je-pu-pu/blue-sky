@@ -37,6 +37,8 @@ enum Priority : int
 	FOCUS_GLOW = 300,
 	STAGE_VISUAL,
 	HELD_CAN,
+	HIDEOUT_VIEW,			///< 視点が決まった後
+	REPLAY,
 	ROBOT_BODY,				///< 銃口の位置が決まる（GUN の前）
 
 	// 敵が考えて動く

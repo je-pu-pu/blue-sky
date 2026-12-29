@@ -26,6 +26,7 @@ void TrapSystem::update()
 			if ( ppos.y() < trap.top && trap.rect.contains( ppos.x(), ppos.z() ) )
 			{
 				chase::raise_alarm( game, trap.cause, ppos );
+				chase::record_notice( game, nullptr, "alarm" );
 				break;
 			}
 		}

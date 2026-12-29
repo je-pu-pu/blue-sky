@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <Scene/ChaseHideoutInterior.h>
 #include <Scene/ChaseStageLayout.h>
 #include <blue_sky/ai/JumpArc.h>
 
@@ -608,4 +609,39 @@ TEST( ChaseStageLayout, 空き缶と植木鉢は_床や棚に載っていて_触
 	for ( const auto& p : l.pots ) { if ( p.position.y < 1.6f ) { avoid( p.position.x, p.position.z ); } }
 	const auto d = WalkGrid( l, nullptr, false, 0.01f ).distances_from( item_x, item_z );
 	for ( const auto& gate : l.gates ) { EXPECT_GT( gate_distance( d, gate ), 0.f ); }
+}
+
+TEST( ChaseStageLayout, 隠れ場所の中からは_すき間のほかは外が見えない )
+{
+	const auto l = make_layout();
+	for ( const auto& h : l.hideouts )
+	{
+		const auto parts = make_interior( h );
+		const auto slit = get_slit( h );
+		const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f;
+
+		// 目から pitch の向きへ進んで、どれかに当たるか
+		auto is_blocked = [&] ( float yaw, float pitch )
+		{
+			for ( float d = 0.05f; d < 2.f; d += 0.004f )
+			{
+				const float px = x + std::sin( yaw ) * std::cos( pitch ) * d, pz = z + std::cos( yaw ) * std::cos( pitch ) * d, py = h.eye_height + std::sin( pitch ) * d;
+				if ( py < 0.f ) { return true; }
+				for ( const auto& p : parts ) { if ( p.rect.contains( px, pz, 0.003f ) && py > p.bottom - 0.003f && py < p.top + 0.003f ) { return true; } }
+			}
+			return false;
+		};
+
+		EXPECT_LT( slit.bottom, h.eye_height );
+		EXPECT_GT( slit.top, h.eye_height );
+		int open = 0;
+		for ( int i = 0; i < 24; ++i )
+		{
+			const float yaw = 6.2831853f * static_cast< float >( i ) / 24.f;
+			EXPECT_TRUE( is_blocked( yaw, 0.35f ) ) << h.name << " 上 " << i;
+			EXPECT_TRUE( is_blocked( yaw, -0.6f ) ) << h.name << " 下 " << i;
+			open += ! is_blocked( yaw, h.has_lid ? -0.08f : 0.f );    // ふたのある所は、水平より少し下だけが見える
+		}
+		EXPECT_GE( open, 12 ) << h.name << " : すき間から、まわりが見える";
+	}
 }

@@ -200,6 +200,18 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 	}
 }
 
+void record_notice( Game& game, const Enemy* enemy, const string_t& sound )
+{
+	auto& notice = game.run.notice;
+	notice.is_valid = true;
+	notice.place = game.player.get_position();
+	notice.yaw = game.player.fps.yaw;
+	notice.is_crouched = game.player.posture.is_crouched;
+	notice.sound = enemy ? enemy->voice.get_sound_name( "found" ) : sound;
+	notice.eye.reset();
+	if ( enemy ) { notice.eye = enemy->transform.transform.get_position() + Vector( 0.f, enemy->perception.eye_height + 0.25f, 0.f ); }
+}
+
 void begin_run_end( Game& game, ChaseRunComponent::End kind )
 {
 	auto& stage = game.stage;
@@ -313,6 +325,8 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	run.is_alarm_raised = false;
 	run.alarm_hold_timer = 0.f;
 	run.alarm_cause.clear();
+	run.notice = {};
+	run.is_replaying = false;
 	player.posture.roof_noise_radius = 0.f;
 	player.view.timer = 0.f;
 	player.hiding.shutter = 0.f;

@@ -70,6 +70,19 @@ void PlayerViewSystem::update()
 
 	if ( player.hiding.phase == HidingComponent::Phase::Inside && stage.hideouts[ player.hiding.hideout ].has_lid ) { player.fps.pitch = ( std::max )( 0.f, player.fps.pitch ); }    // ふたがあるので、上は向けない
 
+	// 見せ直し : 気づかれた瞬間を、敵の目（または上）から見る。だんだん寄る
+	if ( run.is_replaying )
+	{
+		const Vector to = run.replay_target - run.replay_eye;
+		const float t = std::clamp( ( 1.f - run.end_timer / ChaseRunComponent::replay_time ) * 1.8f, 0.f, 1.f );
+		const float near_fov = std::clamp( std::atan( 1.9f / ( std::max )( 0.5f, to.length() ) ) * 2.f * 57.2958f, 16.f, 75.f );
+		player.camera.fov = 80.f + ( near_fov - 80.f ) * t * t * ( 3.f - 2.f * t );
+		player.fps.yaw = std::atan2( to.x(), to.z() );
+		player.fps.pitch = - std::atan2( to.y(), std::hypot( to.x(), to.z() ) );
+		player.fps.roll = 0.f;
+		eye = run.replay_eye;
+	}
+
 	player.camera.eye_offset = eye - ppos;
 
 	// 覆い : 視点が中へ入りかけてから閉じ、出るときはすぐ開く

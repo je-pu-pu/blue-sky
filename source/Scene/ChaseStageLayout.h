@@ -54,7 +54,7 @@ enum class Paint
 };
 
 /// 貼る模様。Auto は Paint から決める
-enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp };
+enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp, Seat };
 
 struct Block
 {
@@ -98,6 +98,9 @@ struct Trap
 	const char* cause;      ///< 画面に出す理由
 };
 
+/// 隠れ場所の種類（中から見た形が違う。ChaseHideoutInterior.h）
+enum class HideoutKind { Bin, Car, Tin, Boxes };
+
 /// 入って隠れる所
 struct Hideout
 {
@@ -108,6 +111,7 @@ struct Hideout
 	Point exit;         ///< 出入りする位置
 	float eye_height = 0.9f;    ///< 隠れている間の目の高さ（rect の真ん中から見る）
 	bool has_lid = false;       ///< ふたがあり、水平より上が見えないか
+	HideoutKind kind = HideoutKind::Bin;
 };
 
 /// 敵が屋根へ上がり下りする道の両端
@@ -579,7 +583,7 @@ inline Layout make_layout()
 		part( r, 1.2f, 1.32f, true, false, Skin::Tin );
 		const float x = ( r.min_x + r.max_x ) * 0.5f, z = ( r.min_z + r.max_z ) * 0.5f;
 		part( { x - 0.18f, z - 0.05f, x + 0.18f, z + 0.05f }, 1.3f, 1.39f, false, false, Skin::Metal );    // ふたの取っ手
-		l.hideouts.push_back( { "ゴミ箱", r, false, exit, exit, 1.05f, true } );
+		l.hideouts.push_back( { "ゴミ箱", r, false, exit, exit, 1.05f, true, HideoutKind::Bin } );
 	};
 	bin( { -5.5f, -1.15f, -4.5f, -0.05f }, { -5.f, 0.05f, 0.5f } );
 	bin( { -2.f, -8.6f, -1.f, -7.5f },     { -2.6f, 0.05f, -8.05f } );
@@ -595,12 +599,12 @@ inline Layout make_layout()
 		part( { x - 0.015f, -12.93f, x + 0.015f, -12.07f }, 0.40f, 0.75f, false, false, Skin::Tin );    // 前と後ろの面
 		for ( const float z : { -12.8f, -12.2f } ) { part( { x - 0.03f, z - 0.1f, x + 0.03f, z + 0.1f }, 0.46f, 0.62f, false, false, Skin::Lamp ); }
 	}
-	l.hideouts.push_back( { "壊れた車", { -1.3f, -13.f, 1.3f, -12.f }, false, { 0.f, 0.05f, -11.3f }, { 0.f, 0.05f, -11.3f } } );
+	l.hideouts.push_back( { "壊れた車", { -1.3f, -13.f, 1.3f, -12.f }, false, { 0.f, 0.05f, -11.3f }, { 0.f, 0.05f, -11.3f }, 0.9f, false, HideoutKind::Car } );
 
 	// トタン板の陰（北東の建物の奥）。壁と板の間に入る
 	part( { 9.1f, 9.f, 9.65f, 9.06f }, 0.f, 1.9f, true, true, Skin::Tin );
 	part( { 9.6f, 9.08f, 10.1f, 9.14f }, 0.f, 2.1f, true, true, Skin::Tin );
-	l.hideouts.push_back( { "トタン板の陰", { 9.1f, 9.f, 10.1f, 10.1f }, false, { 9.6f, 0.05f, 9.65f }, { 8.6f, 0.05f, 9.5f }, 1.4f } );
+	l.hideouts.push_back( { "トタン板の陰", { 9.1f, 9.f, 10.1f, 10.1f }, false, { 9.6f, 0.05f, 9.65f }, { 8.6f, 0.05f, 9.5f }, 1.4f, false, HideoutKind::Tin } );
 
 	// 段ボールの束。敵はよけて歩き、人は入れる（当たりは無い）
 	auto boxes = [&] ( const Rect& r, const Point& exit )
@@ -611,7 +615,7 @@ inline Layout make_layout()
 		part( { r.min_x + 0.05f, r.min_z + 0.1f, r.max_x - 0.15f, r.min_z + d }, 0.7f, 1.15f, false, false, Skin::Cardboard );
 		part( { r.min_x + 0.12f, r.min_z + d + 0.1f, r.max_x - 0.05f, r.min_z + d * 2.f }, 0.66f, 1.35f, false, false, Skin::Cardboard );
 		part( { r.min_x + 0.03f, r.min_z + d * 2.f + 0.15f, r.max_x - 0.2f, r.max_z - 0.05f }, 0.62f, 1.05f, false, false, Skin::Cardboard );
-		l.hideouts.push_back( { "段ボールの束", r, true, { ( r.min_x + r.max_x ) * 0.5f, 0.05f, ( r.min_z + r.max_z ) * 0.5f }, exit } );
+		l.hideouts.push_back( { "段ボールの束", r, true, { ( r.min_x + r.max_x ) * 0.5f, 0.05f, ( r.min_z + r.max_z ) * 0.5f }, exit, 0.9f, false, HideoutKind::Boxes } );
 	};
 	boxes( { -13.f, -2.4f, -12.f, 0.2f }, { -11.5f, 0.05f, -1.1f } );    // 西の環。南西の屋根（4.6m）の下
 	boxes( { 12.f, -1.f, 13.f, 1.6f },    { 11.5f, 0.05f, 0.3f } );      // 東の環。北東の屋根（4.3m）の下。普通に落ちるとけがをする高さ

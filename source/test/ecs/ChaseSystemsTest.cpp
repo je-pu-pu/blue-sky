@@ -583,3 +583,39 @@ TEST( ChaseSystemsTest, 花火は_数に限りがあり_やり直すと戻る )
 	EXPECT_FALSE( g.player.tool.held_can.has_value() );
 	EXPECT_NEAR( position_of( can ).x(), 2.f, 0.001f ) << "空き缶も最初の所へ戻る";
 }
+
+TEST( ChaseSystemsTest, 捕まると_気づかれた瞬間を見せ直してから_最初の状態に戻る )
+{
+	ChaseFixture f;
+	f.manager.add_system< ChaseRunSystem >( 1, & f.physics, & f.time );
+	auto g = f.game();
+	g.stage.spawn = Vector( 3.f, 0.f, 3.f );
+	g.player.transform.transform.set_position( Vector( 1.f, 0.f, 2.f ) );
+	chase::record_notice( g, & g.enemies[ 0 ], "" );    // 見られた
+
+	chase::fail_run( g );
+	f.run( 1, 90 );
+	EXPECT_TRUE( g.run.is_replaying );
+	EXPECT_NEAR( g.run.replay_eye.z(), 10.f, 0.01f ) << "見つけた敵の目から見る";
+	EXPECT_NEAR( g.run.replay_target.x(), 1.f, 0.01f );
+	EXPECT_TRUE( ChaseFixture::has_sound( f.player, "found-0" ) );
+
+	f.run( 1, 160 );
+	EXPECT_FALSE( g.run.is_replaying );
+	EXPECT_TRUE( g.is_playing() );
+	EXPECT_FALSE( g.run.notice.is_valid );
+
+	// 音で気づかれた : 上から見下ろす。天井があれば、その下から
+	f.add_wall( Vector( 0.f, 3.f, 0.f ), Vector( 5.f, 0.1f, 5.f ) );
+	f.sync();
+	chase::record_notice( g, nullptr, "plate" );
+	chase::fail_run( g );
+	f.run( 1, 90 );
+	EXPECT_TRUE( g.run.is_replaying );
+	EXPECT_LT( g.run.replay_eye.y(), 2.9f );
+	EXPECT_GT( g.run.replay_eye.y(), 1.5f );
+	EXPECT_TRUE( ChaseFixture::has_sound( f.player, "plate" ) );
+	g.player.input.use = true;
+	f.run( 1 );
+	EXPECT_TRUE( g.is_playing() ) << "クリックで飛ばせる";
+}

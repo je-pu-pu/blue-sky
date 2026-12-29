@@ -19,7 +19,12 @@ void ChaseInputSystem::update()
 	player.input = {};
 	const int wheel = input_->pop_mouse_wheel_queue();    // 使わないときも、溜まらないように取り出す
 	player.input.jump = input_->push( core::input::Button::JUMP );
-	if ( input_->is_blocked() || ! game.is_playing() ) { return; }
+	if ( input_->is_blocked() ) { return; }
+	if ( ! game.is_playing() )
+	{
+		player.input.use = input_->is_key_pushed( VK_LBUTTON );    // 終わりの演出を飛ばす
+		return;
+	}
 
 	player.input.wheel    = wheel;
 	player.input.use      = input_->is_key_pushed( VK_LBUTTON );

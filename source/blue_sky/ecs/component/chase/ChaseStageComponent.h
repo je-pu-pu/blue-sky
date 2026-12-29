@@ -39,6 +39,10 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< core::ecs::EntityId > gate_doors;
 	std::vector< core::math::Vector > gate_door_positions;	///< 閉じたときの底の中心（gate_doors と同順）
 
+	// 見せ直すときの、自分の姿
+	struct FigurePart { core::ecs::EntityId entity_id; core::math::Vector offset, size; };
+	std::vector< FigurePart > figure;
+
 	// 地形
 	const core::nav::NavMesh* navmesh = nullptr;		///< 歩ける面（持ち主はシーン）
 	std::vector< chase_stage::Plank > planks;

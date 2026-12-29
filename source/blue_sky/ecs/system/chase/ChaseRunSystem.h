@@ -23,6 +23,7 @@ public:
 	void update() override;
 
 private:
+	void begin_replay( chase::Game& game ) const;		///< 気づかれた瞬間を見せ直す
 	void update_end( chase::Game& game ) const;
 
 	core::physics::PhysicsManager* physics_manager_;

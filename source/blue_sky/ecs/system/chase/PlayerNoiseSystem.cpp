@@ -63,6 +63,7 @@ void PlayerNoiseSystem::update()
 
 	pv->emitting_noise = ( is_running && ! is_high ) || ( is_on_plate && is_moving );
 	pv->noise_loudness = is_running ? 1.f : player.posture.is_crouched ? 0.3f : 0.75f;    // 走ると 10m、鉄板を歩くと 7.5m、しゃがんで歩くと 3m。区画が狭いので、ほかのステージ（15m）より短くする
+	player.posture.noise_sound = is_on_plate ? "plate" : player.posture.is_on_plank ? "creak" : is_high ? "step-roof-1" : "step-stone-1";
 	player.posture.noise_cause = is_on_plate ? "鉄板を踏む音を聞かれた" : "走る足音を聞かれた";
 
 	// 屋根の上の音は、敵の動き方が違う（真下ではなく、見える所へ回る）ので分けて扱う。品物を持つと、歩いても響く

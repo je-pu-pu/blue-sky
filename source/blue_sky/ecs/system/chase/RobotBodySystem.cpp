@@ -23,6 +23,23 @@ void RobotBodySystem::update()
 	auto& game = * found;
 	auto& enemies = game.enemies;
 
+	// 気づかれた瞬間を見せ直す間 : 今のロボットは自分の姿を遮るので、見た目だけを消す（当たりの体は動かさない）
+	const Vector hidden_size( 0.0001f, 0.0001f, 0.0001f );
+	if ( game.run.is_replaying )
+	{
+		for ( auto& enemy : enemies )
+		{
+			enemy.transform.scale = hidden_size;
+			for ( auto& power : enemy.body.lamp_power ) { power = 0.f; }
+			for ( const auto& part : enemy.body.parts )
+			{
+				if ( auto* t = chase::find_transform( game, part.entity_id ) ) { t->transform.set_position( Vector( 0.f, -1000.f, 0.f ) ); }
+			}
+		}
+		return;
+	}
+	for ( auto& enemy : enemies ) { if ( enemy.transform.scale.y() < 0.01f ) { enemy.transform.scale = robot::body_size; } }
+
 	// 倒れた敵 : 崩れるように沈む。起きるときは戻る
 	for ( auto& enemy : enemies )
 	{

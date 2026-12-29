@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <imgui.h>
+#include <optional>
 #include <sstream>
 
 namespace blue_sky::ecs
@@ -25,6 +26,13 @@ void ChaseHudSystem::update()
 
 	draws_over_.clear();
 	draws_over_.reserve( 16 );    // 描くときに指すので、場所を動かさない
+
+	if ( game.run.is_replaying )
+	{
+		draw_replay( game );
+		draw_run_end( game );
+		return;
+	}
 
 	draw_hiding_view( game );
 	binocular_view::draw( player.tool.binoculars );
@@ -46,38 +54,13 @@ void ChaseHudSystem::update()
 
 void ChaseHudSystem::draw_hiding_view( chase::Game& game ) const
 {
-	auto& stage = game.stage;
 	auto& player = game.player;
 
 	if ( player.hiding.shutter <= 0.f ) { return; }
 
-	// 細いすき間だけ外が見える。覆いは、画面の端から端まで、上下から閉じる（文字と道具の欄は、この上に描く）
-	const ImVec2 size = ImGui::GetIO().DisplaySize;
-	const bool is_soft = stage.hideouts[ player.hiding.hideout ].is_soft;
-	const ImU32 color = is_soft ? IM_COL32( 70, 55, 25, 255 ) : IM_COL32( 10, 14, 30, 255 );
-	auto* draw = ImGui::GetForegroundDrawList();
-	auto fill = [&] ( float from, float to ) { draw->AddRectFilled( ImVec2( 0.f, size.y * from ), ImVec2( size.x, size.y * to ), color ); };
-
-	if ( stage.hideouts[ player.hiding.hideout ].has_lid )
-	{
-		// 少し持ち上げたふたと、入れ物の縁の間から見る（下を向くほど、すき間は画面の上へ動く）
-		const auto& frame = graphics_manager_->get_frame_render_data()->data();
-		const Vector forward( std::sin( player.fps.yaw ), 0.f, std::cos( player.fps.yaw ) );
-		const Vector eye = player.get_eye();
-		auto to_screen = [&] ( float height )
-		{
-			const Vector p = eye + forward * 10.f + Vector( 0.f, height, 0.f );
-			const Vector clip = ( Vector( p.x(), p.y(), p.z(), 1.f ) * frame.view ) * frame.projection;
-			return clip.w() > 0.01f ? std::clamp( 0.5f - clip.y() / clip.w() * 0.5f, 0.f, 1.f ) : 0.f;
-		};
-		fill( 0.f, to_screen( 0.f ) * player.hiding.shutter );
-		fill( 1.f - ( 1.f - to_screen( -3.f ) ) * player.hiding.shutter, 1.f );    // 入れ物の縁。すぐ前の地面は見えない
-		return;
-	}
-
-	fill( 0.f, 0.45f * player.hiding.shutter );
-	const float slit = is_soft ? 0.47f : 0.49f;
-	fill( 1.f - ( 1.f - slit ) * player.hiding.shutter, 1.f );
+	// 入る・出る途中で、内側の形（HideoutViewSystem）と入れ替わる瞬間だけ、暗くする
+	const float dark = 1.f - std::abs( player.hiding.shutter * 2.f - 1.f );
+	ImGui::GetForegroundDrawList()->AddRectFilled( ImVec2( 0.f, 0.f ), ImGui::GetIO().DisplaySize, IM_COL32( 5, 6, 10, static_cast< int >( 235.f * dark ) ) );
 }
 
 void ChaseHudSystem::draw_tool_panel( chase::Game& game )
@@ -186,7 +169,6 @@ string_t ChaseHudSystem::get_text( const chase::Game& game ) const
 	std::stringstream ss;
 
 	if ( run.escaped_timer > 0.f )     { ss << ( run.is_quiet_escape ? "気づかれずに盗み出した！" : "逃げ切った！" ) << " もう一度、別の道でも盗めます\n"; }
-	else if ( run.caught_timer > 0.f ) { ss << run.caught_text << "\n"; }
 	else if ( run.gate_timer > 0.f )   { ss << "警報 : " << run.alarm_cause << "！　門が開くまで あと " << static_cast< int >( std::ceil( run.gate_timer ) ) << " 秒\n"; }
 	else if ( run.has_item && run.is_alarm_raised ) { ss << "門が開いた！ 緑の柱の門（3 か所のどれでも）から外へ\n"; }
 	else if ( run.has_item )           { ss << "盗んだ。まだ気づかれていない。見つからないように、緑の柱の門から外へ\n"; }
@@ -220,21 +202,85 @@ void ChaseHudSystem::draw_run_end( chase::Game& game )
 		const float width = graphics_manager_->measure_text_width( s.c_str(), font_size );
 		draw_over( [this, s, font_size, top, width, style] { graphics_manager_->draw_text( 960.f - width * 0.5f, top, 1910.f, top + font_size * 1.4f, s.c_str(), style ); } );
 	};
-	text( run.end == ChaseRunComponent::End::Escaped ? "逃げ切った！" : run.end == ChaseRunComponent::End::Caught ? "捕まった" : "倒れた", 84.f, 400.f );
-	if ( run.end != ChaseRunComponent::End::Escaped ) { text( run.caught_text, 36.f, 530.f ); }
+	if ( ! run.is_replaying ) { text( run.end == ChaseRunComponent::End::Escaped ? "逃げ切った！" : run.end == ChaseRunComponent::End::Caught ? "捕まった" : "倒れた", 84.f, 400.f ); }
+	else { fade( 1.f - ( ChaseRunComponent::replay_time - run.end_timer ) / 0.2f ); }
 
 	fade( 1.f - run.end_timer / 0.25f );
 }
 
+void ChaseHudSystem::draw_replay( const chase::Game& game ) const
+{
+	const auto& run = game.run;
+	const auto& frame = graphics_manager_->get_frame_render_data()->data();
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float unit = size.y / 1080.f;
+	const float time = ChaseRunComponent::replay_time - run.end_timer;
+	auto* draw = ImGui::GetForegroundDrawList();
+
+	auto to_screen = [&] ( const Vector& p ) -> std::optional< ImVec2 >
+	{
+		const Vector clip = ( Vector( p.x(), p.y(), p.z(), 1.f ) * frame.view ) * frame.projection;
+		if ( clip.w() < 0.05f ) { return std::nullopt; }
+		return ImVec2( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x, ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y );
+	};
+
+	if ( run.notice.eye )
+	{
+		// ロボットの目で見た画 : 赤い走査線と、自分の姿を捉える枠
+		draw->AddRectFilled( ImVec2( 0.f, 0.f ), size, IM_COL32( 255, 40, 20, 38 ) );
+		for ( float y = std::fmod( time * 60.f, 6.f ) * unit; y < size.y; y += 6.f * unit ) { draw->AddLine( ImVec2( 0.f, y ), ImVec2( size.x, y ), IM_COL32( 60, 0, 0, 60 ), 1.5f * unit ); }
+
+		const auto feet = to_screen( run.notice.place ), head = to_screen( run.notice.place + Vector( 0.f, run.notice.is_crouched ? 1.0f : 1.75f, 0.f ) );
+		if ( feet && head )
+		{
+			const float close = std::clamp( time / 0.5f, 0.f, 1.f );    // 広い枠が、縮んで捉える
+			const float half_h = ( feet->y - head->y ) * 0.5f * ( 1.15f + 1.6f * ( 1.f - close ) * ( 1.f - close ) ), half_w = half_h * 0.6f;
+			const ImVec2 c( ( feet->x + head->x ) * 0.5f, ( feet->y + head->y ) * 0.5f );
+			const bool is_lit = close < 1.f || std::fmod( time, 0.3f ) < 0.2f;
+			for ( const float sx : { -1.f, 1.f } )
+			{
+				for ( const float sy : { -1.f, 1.f } )
+				{
+					const ImVec2 corner( c.x + sx * half_w, c.y + sy * half_h );
+					const ImU32 color = IM_COL32( 255, 70, 40, is_lit ? 255 : 110 );
+					draw->AddLine( corner, ImVec2( corner.x - sx * half_w * 0.45f, corner.y ), color, 5.f * unit );
+					draw->AddLine( corner, ImVec2( corner.x, corner.y - sy * half_w * 0.45f ), color, 5.f * unit );
+				}
+			}
+		}
+	}
+	else
+	{
+		// 音・仕掛け : その場所から、床に沿って輪が広がる
+		for ( int ring = 0; ring < 4; ++ring )
+		{
+			const float age = time - 0.35f * static_cast< float >( ring );
+			if ( age <= 0.f ) { continue; }
+			const float radius = 0.4f + age * 4.5f;
+			const int alpha = static_cast< int >( 230.f * std::clamp( 1.f - age / 1.5f, 0.f, 1.f ) );
+			std::vector< ImVec2 > points;
+			for ( int i = 0; i <= 48; ++i )
+			{
+				const float a = 6.2831853f * static_cast< float >( i ) / 48.f;
+				if ( const auto p = to_screen( run.notice.place + Vector( std::sin( a ) * radius, 0.05f, std::cos( a ) * radius ) ) ) { points.push_back( * p ); }
+			}
+			if ( points.size() > 2 && alpha > 0 ) { draw->AddPolyline( points.data(), static_cast< int >( points.size() ), IM_COL32( 255, 170, 40, alpha ), 0, 6.f * unit ); }
+		}
+	}
+
+	// 上下の黒い帯 : いまの出来事ではなく、見せ直していると分かるように
+	const float bar = size.y * 0.1f * std::clamp( time / 0.25f, 0.f, 1.f );
+	draw->AddRectFilled( ImVec2( 0.f, 0.f ), ImVec2( size.x, bar ), IM_COL32( 0, 0, 0, 255 ) );
+	draw->AddRectFilled( ImVec2( 0.f, size.y - bar ), size, IM_COL32( 0, 0, 0, 255 ) );
+}
+
 void ChaseHudSystem::draw_damage( const chase::Game& game ) const
 {
-	auto& run = game.run;
 	auto& player = game.player;
 
 	float a = 0.f;
 	if ( player.health.hit_flash > 0.f )  { a = ( std::max )( a, ( player.health.hit_flash / 0.35f ) * 0.35f ); }    // 弾が当たった
 	if ( player.health.fall_flash > 0.f ) { a = ( std::max )( a, ( player.health.fall_flash / 0.5f ) * 0.45f ); }    // 高い所から落ちた
-	if ( run.caught_timer > 0.f )         { a = ( std::max )( a, ( std::max )( 0.f, run.caught_timer - 4.f ) * 0.55f ); }
 	if ( player.health.hp < 30.f )        { a = ( std::max )( a, ( 1.f - player.health.hp / 30.f ) * 0.22f ); }    // 体力が少ない
 	if ( a <= 0.002f ) { return; }
 

@@ -30,7 +30,7 @@ void BellSystem::update()
 		auto& transform = * std::get< core::ecs::TransformComponent* >( tuple );
 		auto& perceivable = * std::get< PerceivableComponent* >( tuple );
 		auto* entity = manager->find( id );
-		const Vector center = transform.transform.get_position() - Vector( 0.f, BellComponent::drop, 0.f );
+		const Vector center = transform.transform.get_position() - Vector( 0.f, BellComponent::drop * bell.size, 0.f );
 
 		bell.noise_timer = ( std::max )( 0.f, bell.noise_timer - dt );
 		bell.cooldown = ( std::max )( 0.f, bell.cooldown - dt );
@@ -49,7 +49,7 @@ void BellSystem::update()
 
 		perceivable.emitting_noise = bell.noise_timer > 0.f;
 		perceivable.is_hidden = ! perceivable.emitting_noise;
-		perceivable.noise_loudness = BellComponent::loudness;
+		perceivable.noise_loudness = bell.loudness;
 
 		// 振り子のように揺れて、だんだん止まる
 		bell.swing_velocity += ( - 26.f * bell.swing - 0.9f * bell.swing_velocity ) * dt;
@@ -62,7 +62,7 @@ void BellSystem::update()
 
 bool BellSystem::strike( BellComponent& bell, core::ecs::Entity* entity, const Vector& center, const Vector& from, const Vector& to ) const
 {
-	if ( bell.cooldown > 0.f || throwing::get_distance( from, to, center ) > BellComponent::radius ) { return false; }
+	if ( bell.cooldown > 0.f || throwing::get_distance( from, to, center ) > BellComponent::radius * bell.size ) { return false; }
 
 	const Vector direction = to - from;
 	bell.yaw = std::atan2( direction.x(), direction.z() );

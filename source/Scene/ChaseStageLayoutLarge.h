@@ -629,7 +629,7 @@ inline Layout make_large_layout()
 	{
 		const float px = wall_x + dx * 0.75f, pz = wall_z + dz * 0.75f, half_x = std::abs( dx ) > 0.f ? 0.45f : 0.04f, half_z = std::abs( dz ) > 0.f ? 0.45f : 0.04f;
 		l.blocks.push_back( { { wall_x + dx * 0.45f - half_x + 0.f, wall_z + dz * 0.45f - half_z, wall_x + dx * 0.45f + half_x, wall_z + dz * 0.45f + half_z }, y, y + 0.08f, Paint::Iron, false, false } );
-		l.bells.push_back( { px, y, pz } );
+		l.bells.push_back( { { px, y, pz } } );
 		b.reserve( Builder::around( px, pz, 0.7f ), 2.f, y - 1.7f );    // 下から見上げる所にも、洗濯物などを置かない
 	};
 	bell( -28.f + building, 3.f, 5.2f, 1.f, 0.f );       // 西の塔の、広場側の壁（赤い塔の門番を引き離せる）
@@ -638,6 +638,13 @@ inline Layout make_large_layout()
 	bell( -28.f - building, -28.f, 4.6f, -1.f, 0.f );    // 南西の路地
 	bell( -42.f + building, 17.f, 2.9f, 1.f, 0.f );      // 西の門の手前の路地
 	bell( 14.f - building, 37.f, 2.9f, -1.f, 0.f );      // 北の門の手前の路地
+
+	// 赤い塔のてっぺんの大きな鐘 : 広場の屋根の見張りが、そろって塔の上を向く。広場の巡回と塔の門番にも聞こえる
+	{
+		constexpr float y = top_floor + 2.7f;
+		l.blocks.push_back( { { -0.06f, -1.5f, 0.06f, -0.26f }, y, y + 0.12f, Paint::Iron, false, false } );
+		l.bells.push_back( { { 0.f, y, -1.1f }, 1.8f, 3.65f } );
+	}
 
 	// --- 滑車 : 高い所から、遠くの屋根へ一気に滑り降りる。滑る音は聞こえる ---
 	auto zipline = [&] ( const Point& from, const Point& to )

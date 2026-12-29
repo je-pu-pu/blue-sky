@@ -860,9 +860,11 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 {
 	for ( const auto& p : layout.bells )
 	{
-		auto* bell = spawn_round_model( "chase-bell", "brass", Vector( 0.75f, 0.75f, 0.75f ) );
-		bell->get_component< TransformComponent >()->transform.set_position( to_vector( p ) );
-		bell->add_component< ecs::BellComponent >();
+		auto* bell = spawn_round_model( "chase-bell", "brass", Vector( 0.75f, 0.75f, 0.75f ) * p.size );
+		bell->get_component< TransformComponent >()->transform.set_position( to_vector( p.position ) );
+		auto* state = bell->add_component< ecs::BellComponent >();
+		state->size = p.size;
+		state->loudness = p.loudness;
 		auto* perceivable = bell->add_component< ecs::PerceivableComponent >();
 		perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
 		perceivable->is_minor = true;     // 見つかって追われている間は、気をそらせない

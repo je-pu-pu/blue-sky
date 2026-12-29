@@ -141,6 +141,14 @@ struct Prop
 	float scale = 1.f;
 };
 
+/// つり下げた鐘。大きいほど、遠くまで聞こえるようにする
+struct Bell
+{
+	Point position;             ///< つり下げる所
+	float size = 1.f;           ///< 大きさ（路地の鐘が 1）
+	float loudness = 2.6f;      ///< 聞こえる距離（10m の何倍か）
+};
+
 /// 敵が屋根へ上がり下りする道の両端
 struct Climb
 {
@@ -232,7 +240,7 @@ struct Layout
 
 	std::vector< EnemyPlan > enemies;
 	std::vector< Beam > beams;
-	std::vector< Point > bells;         ///< 鐘をつり下げる所
+	std::vector< Bell > bells;
 	std::vector< Zipline > ziplines;
 
 	std::vector< Point > roof_lookouts;    ///< 敵が屋根に上がったときに、見て回る所

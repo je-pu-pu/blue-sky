@@ -40,11 +40,11 @@ void SentrySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 
 	if ( enemy.is_gatekeeper() ) { keep_attention( enemy, dt ); }
 
-	// 見つけた相手（赤い灯の間）は、どこにいても追う。別の屋根なら板を渡るか跳び移り、地上なら飛び降りる。もう 1 体に知らされただけなら、屋根から見張る。探し終えたら、持ち場の屋根へ歩いて戻る（歩くのは PatrolSystem）
+	// 自分で見つけた相手（赤い灯の間）は、どこにいても追う。別の屋根なら板を渡るか跳び移り、地上なら飛び降りる。もう 1 体に知らされただけ・鐘などの物音がしただけなら、持ち場を離れず、そちらを向いて屋根から見張る。探し終えたら、持ち場の屋根へ歩いて戻る（歩くのは PatrolSystem）
 	{
 		const Vector p = enemy.transform.transform.get_position();
 		const bool is_home = std::abs( p.y() - enemy.sentry->posts.front().position.y ) < 1.f && enemy.sentry->area.contains( p.x(), p.z(), 0.3f );
-		const bool pursues = ! enemy.is_gatekeeper() && is_alert && enemy.pursuit.since_detected < 100.f && ( enemy.pursuit.known_position.y() > 2.f || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed ) && enemy.pursuit.is_reachable;
+		const bool pursues = ! enemy.is_gatekeeper() && is_alert && enemy.pursuit.since_detected < 100.f && ( ( enemy.pursuit.has_sensed && enemy.pursuit.known_position.y() > 2.f ) || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed ) && enemy.pursuit.is_reachable;
 		if ( enemy.patrol.is_airborne() ) { return; }
 		if ( pursues || ! is_home )
 		{

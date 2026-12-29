@@ -475,7 +475,7 @@ TEST( ChaseStageLayoutLarge, 主な道は_どれも門番の目をそらさな�
 		const auto& p = e->posts.front().position;
 		EXPECT_EQ( e->posts.size(), 1u ) << "向きを変えない";
 		EXPECT_GE( std::count_if( l.cans.begin(), l.cans.end(), [&] ( const auto& a ) { return std::hypot( a.x - p.x, a.z - p.z ) < 20.f; } ), 2 ) << "近くに空き缶がある " << p.x << ", " << p.z;
-		EXPECT_TRUE( std::any_of( l.bells.begin(), l.bells.end(), [&] ( const Point& b ) { return std::hypot( b.x - p.x, b.z - p.z ) < 24.f; } ) ) << "音の届く鐘がある " << p.x << ", " << p.z;
+		EXPECT_TRUE( std::any_of( l.bells.begin(), l.bells.end(), [&] ( const Bell& b ) { return std::hypot( b.position.x - p.x, b.position.z - p.z ) < 24.f; } ) ) << "音の届く鐘がある " << p.x << ", " << p.z;
 	}
 
 	constexpr float range = 5.f;
@@ -564,14 +564,21 @@ TEST( ChaseStageLayoutLarge, 滑車は両端が立てる屋根で_滑る間に�
 	}
 }
 
-TEST( ChaseStageLayoutLarge, 鐘は_壁の前の空中にあり_下から見上げて狙える )
+TEST( ChaseStageLayoutLarge, 鐘は_壁や柱の前の空中にあり_塔の上の大きな鐘は屋根の見張りみんなに聞こえる )
 {
 	const auto& l = layout();
-	ASSERT_EQ( l.bells.size(), 6u );
-	for ( const auto& p : l.bells )
+	ASSERT_EQ( l.bells.size(), 7u );
+	const auto& big = l.bells.back();
+	for ( const auto& e : l.enemies )
 	{
-		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z, 0.4f ) && b.bottom < p.y - 0.02f && b.top > 2.5f; } ) ) << p.x << ", " << p.z;
-		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.8f ) && b.top > p.y && b.bottom < p.y; } ) ) << "支える壁 " << p.x << ", " << p.z;
+		if ( e.posts.empty() || e.kind == RobotKind::Gatekeeper ) { continue; }
+		for ( const auto& post : e.posts ) { EXPECT_LT( std::hypot( post.position.x - big.position.x, post.position.y - big.position.y, post.position.z - big.position.z ), 10.f * big.loudness ); }
+	}
+	for ( const auto& bell : l.bells )
+	{
+		const auto& p = bell.position;
+		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z, 0.4f ) && b.bottom < p.y - 0.02f && b.top > ( std::max )( 2.5f, p.y - 2.5f ); } ) ) << p.x << ", " << p.z;
+		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.9f ) && b.top > p.y && b.bottom < p.y; } ) ) << "支える壁 " << p.x << ", " << p.z;
 	}
 }
 

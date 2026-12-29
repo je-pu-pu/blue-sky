@@ -63,7 +63,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 		constexpr float give_up_time = 22.f, approach_limit = 40.f;
 		if ( enemy.pursuit.since_detected <= dt * 1.5f ) { enemy.pursuit.has_arrived = false; enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f; enemy.pursuit.searched.clear(); enemy.pursuit.peek = SIZE_MAX; }    // たったいま見失った
 
-		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.is_lookout() || is_on_roof || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
+		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.is_lookout() || ( is_on_roof && enemy.pursuit.has_sensed ) || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
 		if ( ! enemy.pursuit.has_arrived )
 		{
 			if ( can_walk_there && knows ) { enemy.perception.last_seen_position = enemy.pursuit.climb_goal.value_or( enemy.pursuit.known_position ); }

@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\chase\EscapeSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\TrapSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\ToolSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -31,6 +37,9 @@
     <ClCompile Include="blue_sky\ecs\system\chase\GunSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\GateSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\FocusSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -43,7 +52,13 @@
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ChaseRunSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\ChaseInputSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\CatchSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\BinocularsSystem.cpp">
@@ -560,6 +575,12 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\system\chase\EscapeSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\TrapSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ToolSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
@@ -590,6 +611,9 @@
     <ClInclude Include="blue_sky\ecs\system\chase\GunSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\GateSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\FocusSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
@@ -602,10 +626,16 @@
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChaseRunSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ChaseInputSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\CatchSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\BinocularsSystem.h">

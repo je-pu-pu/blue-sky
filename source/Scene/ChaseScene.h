@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Scene.h"
-#include "ChaseStageLayout.h"
+#include <blue_sky/chase/ChaseStageLayout.h>
 
 #include <GameObject/GameObjectContext.h>
 

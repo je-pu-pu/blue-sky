@@ -1,6 +1,6 @@
 #include "HidingSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 #include <blue_sky/DebugLog.h>
 
 #include <core/TimeManager.h>

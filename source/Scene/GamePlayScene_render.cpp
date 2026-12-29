@@ -1,6 +1,6 @@
 #include "GamePlayScene.h"
 
-#include "BinocularView.h"
+#include <blue_sky/chase/BinocularView.h>
 #include <blue_sky/GameMain.h>
 #include <game/Config.h>
 

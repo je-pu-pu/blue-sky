@@ -1,7 +1,7 @@
 #include "pch.h"
 
 #include <filesystem>
-#include <Scene/ChaseStageLayoutLarge.h>
+#include <blue_sky/chase/ChaseStageLayoutLarge.h>
 
 #include <blue_sky/ecs/component/chase/RideComponent.h>
 

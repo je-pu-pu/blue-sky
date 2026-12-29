@@ -1,6 +1,6 @@
 #include "FallDamageSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 #include <blue_sky/ecs/SoundRequest.h>
 
 #include <core/TimeManager.h>

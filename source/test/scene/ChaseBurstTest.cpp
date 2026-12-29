@@ -1,7 +1,7 @@
 #include "pch.h"
 
-#include <Scene/ChaseBurst.h>
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseBurst.h>
+#include <blue_sky/chase/ChaseRun.h>
 
 // 敵の連射（追いかけっこ）
 

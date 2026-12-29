@@ -1,7 +1,7 @@
 #include "PlayerViewSystem.h"
 
-#include <Scene/ChaseLean.h>
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseLean.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 
 #include <blue_sky/ecs/chase/Replay.h>
 

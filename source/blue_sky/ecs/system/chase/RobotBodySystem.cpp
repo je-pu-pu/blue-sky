@@ -1,6 +1,6 @@
 #include "RobotBodySystem.h"
 
-#include <Scene/ChaseBurst.h>
+#include <blue_sky/chase/ChaseBurst.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
 #include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 #include <blue_sky/graphics/GraphicsManager.h>

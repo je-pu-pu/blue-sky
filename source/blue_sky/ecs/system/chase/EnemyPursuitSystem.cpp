@@ -1,6 +1,6 @@
 #include "EnemyPursuitSystem.h"
 
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/DebugLog.h>
 
 #include <core/TimeManager.h>

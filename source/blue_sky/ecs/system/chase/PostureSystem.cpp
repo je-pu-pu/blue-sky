@@ -1,7 +1,7 @@
 #include "PostureSystem.h"
 
-#include <Scene/ChaseLean.h>
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseLean.h>
+#include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/SoundRequest.h>
 

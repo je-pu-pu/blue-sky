@@ -1,6 +1,6 @@
 #include "SentrySystem.h"
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>

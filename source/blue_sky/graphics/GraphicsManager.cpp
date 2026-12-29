@@ -11,7 +11,6 @@
 
 #include <blue_sky/graphics/shader/AllShaders.h>
 
-#include <Scene/Scene.h>
 
 #include <core/animation/AnimationPlayer.h>
 #include <core/graphics/ShadowMap.h>

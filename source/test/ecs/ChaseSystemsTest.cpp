@@ -42,8 +42,8 @@
 #include <blue_sky/ecs/system/chase/TrailSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowAimSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
-#include <Scene/ChasePresence.h>
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChasePresence.h>
+#include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/ecs/system/chase/EnemyMotorSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>

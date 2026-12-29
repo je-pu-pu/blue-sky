@@ -1,6 +1,6 @@
 #include "ChaseScene.h"
-#include "ChaseHideoutInterior.h"
-#include "ChaseStageLayoutLarge.h"
+#include <blue_sky/chase/ChaseHideoutInterior.h>
+#include <blue_sky/chase/ChaseStageLayoutLarge.h>
 #include "NavMeshBoxes.h"
 
 #include <blue_sky/Fader.h>

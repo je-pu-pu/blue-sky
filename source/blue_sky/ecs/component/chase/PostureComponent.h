@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseRun.h>
 
 #include <core/ecs/Component.h>
 #include <core/math/Vector.h>

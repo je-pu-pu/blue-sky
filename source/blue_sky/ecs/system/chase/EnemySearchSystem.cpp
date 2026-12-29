@@ -1,6 +1,6 @@
 #include "EnemySearchSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 #include <blue_sky/ai/EnemyPerception.h>
 
 #include <core/TimeManager.h>

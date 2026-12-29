@@ -1,9 +1,9 @@
 #include "pch.h"
 
 #include <filesystem>
-#include <Scene/ChaseHideoutInterior.h>
-#include <Scene/ChaseStageLayout.h>
-#include <Scene/ChaseStageLayoutLarge.h>
+#include <blue_sky/chase/ChaseHideoutInterior.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayoutLarge.h>
 #include <blue_sky/ai/JumpArc.h>
 
 #include <algorithm>

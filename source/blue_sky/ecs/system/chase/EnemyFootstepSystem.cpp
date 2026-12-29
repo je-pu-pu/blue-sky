@@ -3,7 +3,7 @@
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/chase/Floor.h>
 
-#include <Scene/ChasePresence.h>
+#include <blue_sky/chase/ChasePresence.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>

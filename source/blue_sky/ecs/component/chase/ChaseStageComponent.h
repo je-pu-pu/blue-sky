@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 
 #include <blue_sky/ecs/component/PatrolComponent.h>
 

@@ -1,6 +1,6 @@
 #include "ChaseHudSystem.h"
 
-#include <Scene/BinocularView.h>
+#include <blue_sky/chase/BinocularView.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/ecs/chase/Replay.h>
 #include <blue_sky/ecs/chase/Throwing.h>

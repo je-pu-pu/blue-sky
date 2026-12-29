@@ -1,6 +1,7 @@
 #include "PatrolSystem.h"
 
 #include <blue_sky/ai/EnemyPerception.h>
+#include <blue_sky/ai/JumpArc.h>
 
 #include <core/TimeManager.h>
 #include <core/math/Quaternion.h>
@@ -64,9 +65,25 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 	auto* alert      = std::get< AlertComponent* >( tuple );
 	auto* perception = std::get< PerceptionComponent* >( tuple );
 
-	if ( perception->downed )
+	// 跳んでいる間は、状態が変わっても、着地するまで弧の上を進む
+	if ( patrol->jump_timer >= 0.f )
 	{
-		return; // 無力化中は動かない
+		const float jump_dt = time_manager_->get_delta_time();
+		patrol->jump_timer += jump_dt;
+		transform->transform.set_position( ai::jump_arc::position( patrol->jump_from, patrol->jump_to, patrol->jump_timer ) );
+		face_toward( transform, patrol->jump_to, 8.f, jump_dt );
+		if ( patrol->jump_timer >= ai::jump_arc::duration( patrol->jump_from, patrol->jump_to ) )
+		{
+			patrol->jump_timer = -1.f;
+			patrol->path.clear();
+		}
+		return;
+	}
+	if ( patrol->is_falling || patrol->is_led ) { return; }
+
+	if ( perception->downed || patrol->is_stationed )
+	{
+		return; // 無力化中は動かない。持ち場にいるものは、ゲーム側が動かす
 	}
 
 	const float dt  = time_manager_->get_delta_time();
@@ -134,19 +151,27 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 		// ゴールが大きく動いた or 経路が無ければ張り直す（リンク横断中を除く）
 		Vector goal_delta = goal - patrol->path_goal;
 		goal_delta.set_y( 0.f );
-		if ( ! mid_link && ( patrol->path.empty() || goal_delta.length() > 1.0f ) )
+		// 経路を歩き終えているのに目標が少しずれているときも張り直す（そのままだと、手前で止まり続ける）
+		const bool is_ended = patrol->keeps_to_path && patrol->current_path_point >= patrol->path.size() && goal_delta.length() > 0.1f;
+		if ( ! mid_link && ( patrol->path.empty() || goal_delta.length() > 1.0f || is_ended ) )
 		{
 			navmesh_->find_path( pos, goal, patrol->path, & patrol->path_flags );
 			patrol->current_path_point = 0;
 			patrol->path_goal = goal;
+			patrol->passed_via = SIZE_MAX;
 		}
 
 		// 到達した経路点をスキップして、次の点を目標にする
+		const std::size_t first_point = patrol->current_path_point;
 		while ( patrol->current_path_point < patrol->path.size() )
 		{
 			Vector d = patrol->path[ patrol->current_path_point ] - pos;
 			d.set_y( 0.f );
-			if ( d.length() <= 0.6f ) { ++patrol->current_path_point; }
+			// 板や階段の渡り口には、正確に乗る（手前で曲がると、板の横の宙を歩いてしまう）
+			const std::size_t point = patrol->current_path_point;
+			const bool is_link_entry = patrol->keeps_to_path && point < patrol->path_flags.size() && ( patrol->path_flags[ point ] & core::nav::NavMesh::off_mesh_connection_flag() );
+			const bool is_link_exit = patrol->keeps_to_path && mid_link && point == first_point;
+			if ( d.length() <= ( is_link_entry || is_link_exit ? 0.08f : 0.6f ) ) { ++patrol->current_path_point; }
 			else { break; }
 		}
 		if ( patrol->current_path_point < patrol->path.size() )
@@ -159,6 +184,12 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 			{
 				on_link = ( patrol->path_flags[ prev ] & core::nav::NavMesh::off_mesh_connection_flag() ) != 0;
 			}
+		}
+		else if ( patrol->keeps_to_path )
+		{
+			// 目標が屋根の外などにあっても、経路の終わりより先へは歩かない
+			if ( patrol->path.empty() ) { return; }
+			move_target = patrol->path.back();
 		}
 	}
 
@@ -182,6 +213,32 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 
 	if ( on_link )
 	{
+		const Vector entry = patrol->path[ patrol->current_path_point - 1 ];
+		for ( const auto& crossing : patrol->crossings )
+		{
+			auto is_near = [] ( const Vector& p, const Vector& q ) { return ( p - q ).length() < 0.5f; };
+			const bool is_forward = is_near( entry, crossing.a ) && is_near( move_target, crossing.b );
+			if ( ! is_forward && ! ( is_near( entry, crossing.b ) && is_near( move_target, crossing.a ) ) ) { continue; }
+
+			if ( crossing.is_jump )
+			{
+				if ( patrol->move_speed <= 0.f ) { return; }    // 撃つ・立ち止まる間は、跳ばずに待つ
+
+				patrol->jump_from = pos;
+				patrol->jump_to = is_forward ? crossing.b : crossing.a;    // 歩く面は床より少し高いので、配置に書いた床の高さへ下りる
+				patrol->jump_timer = 0.f;
+				return;
+			}
+
+			if ( crossing.via && patrol->passed_via != patrol->current_path_point )
+			{
+				const Vector to_via = * crossing.via - pos;
+				if ( std::hypot( to_via.x(), to_via.z() ) < 0.08f ) { patrol->passed_via = patrol->current_path_point; }
+				else { move_target = * crossing.via; }
+			}
+			break;
+		}
+
 		// --- リンク横断（階段/ジャンプ）: 歩行面スナップせず move_target へ 3D 直進 ---
 		// リンクの下には地面 navmesh があるため、スナップすると地面に張り付いて登れない。
 		// 入口→出口を 3D で直進し、階段を上る/下りるように高さも変える。

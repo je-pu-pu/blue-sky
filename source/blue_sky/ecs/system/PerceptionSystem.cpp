@@ -62,31 +62,44 @@ void PerceptionSystem::perceive( ComponentTuple& tuple, const TargetRegistrySyst
 			continue;
 		}
 
-		bool detected = false;
-
-		// 1. 視覚: 視界錐の内側 かつ 遮蔽(LOS)なし
-		if ( dist >= 1e-4f && ai::is_in_view_cone( eye, forward, perception->cone, tpos ) )
+		// 点が見えるか : 視界錐の内側 かつ 遮蔽(LOS)なし。対象自身に当たらないよう、ふつうは margin だけ手前で止める
+		auto is_visible = [&] ( const Vector& point, const ai::ViewCone& cone, float margin )
 		{
-			// 対象カプセルの手前まで遮蔽が無いか（対象自身に当たらないよう手前で止める）
-			const Vector dir     = to / dist;
-			const Vector los_end = tpos - dir * 0.6f;
+			const Vector to_point = point - eye;
+			const float length = to_point.length();
 
-			bool blocked = ( physics && physics->ray_test( eye, los_end ) );
+			if ( length < 1e-4f || ! ai::is_in_view_cone( eye, forward, cone, point ) ) { return false; }
+
+			// 点まで調べるときは、対象自身の剛体だけを通り抜ける。足元の点は、床に当たらないよう少し上げる
+			const Vector los_end = target.is_traced_to_end ? point + Vector( 0.f, 0.1f, 0.f ) : point - to_point * ( margin / length );
+
+			if ( physics && target.is_traced_to_end )
+			{
+				const auto hit = physics->ray_test_closest( eye, los_end, nullptr, nullptr, [&] ( std::optional< core::ecs::EntityId > id ) { return id != target.id; } );
+				if ( hit.hit ) { return false; }
+			}
+			else if ( physics && physics->ray_test( eye, los_end ) ) { return false; }
 
 			// 煙で視線が遮られるか（聴覚は遮らない）
-			if ( ! blocked && smoke_registry )
+			if ( smoke_registry )
 			{
 				for ( const auto& s : smoke_registry->smokes() )
 				{
-					if ( ai::segment_intersects_sphere( eye, los_end, s.center, s.radius ) )
-					{
-						blocked = true;
-						break;
-					}
+					if ( ai::segment_intersects_sphere( eye, los_end, s.center, s.radius ) ) { return false; }
 				}
 			}
 
-			detected = ! blocked; // 見えた
+			return true;
+		};
+
+		// 1. 視覚: 足元か上半身
+		ai::ViewCone cone = perception->cone;
+		cone.view_distance *= target.visibility;
+		bool detected = is_visible( tpos, cone, 0.6f );
+
+		if ( ! detected && ( target.body_position - tpos ).length() > 0.01f )
+		{
+			detected = is_visible( target.body_position, cone, 0.35f );
 		}
 
 		// 2. 聴覚: 対象が発音中で可聴半径内（向き・遮蔽は無関係）

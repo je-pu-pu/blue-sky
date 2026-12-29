@@ -458,6 +458,8 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::TessellationMatcapShader >( "tess_matcap" )->set_texture( matcap_texture );
 	create_named_shader< shader::SkinningTessellationMatcapShader >( "tess_matcap_skin" )->set_texture( matcap_texture );
 	create_named_shader< shader::UnicolorShader >( "unicolor", "main", "unicolor" );
+	create_named_shader< shader::BoxSurfaceShader >( "box_surface", "main", "box_surface" );	// 箱にテクスチャを貼る
+	create_named_shader< shader::ParticleEffectShader >( "particle_effect", "sprite", "particle_effect" );	// 煙・土ぼこりなど
 	create_named_shader< shader::UnicolorShader >( "lit_unicolor", "main", "lit_unicolor" );	// 単色＋面陰影
 	create_named_shader< shader::VelocityShader >( "velocity", "main", "velocity" );	// モーションベクトル ( 案B / 段階0b )
 

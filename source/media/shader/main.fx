@@ -1,5 +1,6 @@
 #include "common.hlsl"
 #include "unicolor.hlsl"
+#include "box_surface.hlsl"
 #include "matcap.hlsl"
 #include "drawing_line.hlsl"
 
@@ -644,6 +645,7 @@ technique11 line_cube
 #include "sky_box.hlsl"
 #include "ground.hlsl"
 #include "billboard.hlsl"
+#include "particle_effect.hlsl"
 
 #include "2d.hlsl"
 #include "sprite.hlsl"

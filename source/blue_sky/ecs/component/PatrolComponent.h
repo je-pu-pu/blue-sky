@@ -4,6 +4,8 @@
 #include <core/math/Vector.h>
 
 #include <vector>
+#include <optional>
+#include <cstdint>
 #include <cstddef>
 
 namespace blue_sky::ecs
@@ -24,6 +26,9 @@ struct PatrolComponent : public core::ecs::Component
 	/// 現在の目標ウェイポイントの添字
 	std::size_t current = 0;
 
+	/// true なら PatrolSystem は動かさない（屋根の見張りなど、動きをゲーム側が決めるもの）
+	bool is_stationed = false;
+
 	/// 移動速度 (m/s)
 	float move_speed = 2.f;
 
@@ -38,6 +43,30 @@ struct PatrolComponent : public core::ecs::Component
 
 	/// 待機の残り時間 (s)
 	float wait_timer = 0.f;
+
+	// --- 足元に床があるところだけを歩き、跳ぶ・落ちるもの（追いかけっこ。ほかのステージは使わない） ---
+
+	/// true なら、経路から外れて歩かず、板や階段の渡り口へ正確に乗ってから渡る
+	bool keeps_to_path = false;
+
+	/// オフメッシュ接続の渡り方
+	struct Crossing
+	{
+		core::math::Vector a, b;                    ///< 両端
+		bool is_jump = false;                       ///< 歩いて渡らず、弧を描いて跳ぶ・飛び降りる
+		std::optional< core::math::Vector > via;    ///< 歩いて渡る途中で通る点（階段の最上段から、屋根へ折れる所 など）
+	};
+	std::vector< Crossing > crossings;
+	std::size_t passed_via = SIZE_MAX;              ///< via を通り終えた、path の点の番号
+
+	core::math::Vector jump_from, jump_to;          ///< いま跳んでいる弧の両端
+	float jump_timer = -1.f;                        ///< 跳びはじめてからの時間 (s)。負なら跳んでいない
+	bool  is_falling = false;                       ///< 足場を失って落ちている間は歩かない（落とすのはゲーム側）
+
+	/// true なら、いまはゲーム側が直に動かしている（歩ける面の外にいる相手の、すぐそばまで寄るとき）
+	bool is_led = false;
+
+	bool is_airborne() const { return is_falling || jump_timer >= 0.f; }
 
 	// --- navmesh 経路追従のキャッシュ（PatrolSystem が管理） ---
 	std::vector< core::math::Vector >  path;        ///< 現在たどっている navmesh 経路

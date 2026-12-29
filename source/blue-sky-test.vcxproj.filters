@@ -60,6 +60,24 @@
     <ClCompile Include="test\script\ScriptBindingsTest.cpp">
       <Filter>test\script</Filter>
     </ClCompile>
+    <ClCompile Include="test\scene\ChaseRunTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseBurstTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\effect\ParticleEffectTest.cpp">
+      <Filter>test\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\BinocularViewTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseLeanTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
     <ClCompile Include="test\scene\SceneStackTest.cpp">
       <Filter>test\scene</Filter>
     </ClCompile>

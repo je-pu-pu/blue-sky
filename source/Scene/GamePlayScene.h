@@ -114,7 +114,6 @@ private:
 	TextureHandle						ui_texture_;			///< UI テクスチャ (GraphicsManager)
 	core::graphics::ShaderHandle		debug_texture_shader_;	///< デバッグシェーダー (GraphicsManager)
 	ModelHandle							far_billboards_;		///< 遠景ビルボード (GraphicsManager)
-	ModelHandle							scope_mesh_;			///< 双眼鏡 (GraphicsManager)
 	ModelHandle							rectangle_;				///< 矩形モデル (GraphicsManager)
 	SoundHandle							bgm_;					///< BGM (SoundManager)
 

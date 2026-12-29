@@ -162,6 +162,12 @@
     <ClCompile Include="test\graphics\Direct3DBoundaryTest.cpp" />
     <ClCompile Include="test\dev\DevToolsTest.cpp" />
     <ClCompile Include="test\script\ScriptBindingsTest.cpp" />
+    <ClCompile Include="test\scene\ChaseRunTest.cpp" />
+    <ClCompile Include="test\scene\ChaseBurstTest.cpp" />
+    <ClCompile Include="test\effect\ParticleEffectTest.cpp" />
+    <ClCompile Include="test\scene\BinocularViewTest.cpp" />
+    <ClCompile Include="test\scene\ChaseLeanTest.cpp" />
+    <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />

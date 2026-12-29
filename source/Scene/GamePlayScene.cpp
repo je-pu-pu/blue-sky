@@ -134,8 +134,6 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 
 	rectangle_ = get_graphics_manager()->get_model_handle( rectangle );
 
-	scope_mesh_ = load_model_handle( "scope" );
-
 	bgm_ = get_sound_manager()->get_sound_handle( "bgm" );	// 無ければ空（ステージの bgm で読む）
 
 	if ( Sound* bgm = resolve( bgm_, "bgm" ) )

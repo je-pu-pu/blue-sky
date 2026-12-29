@@ -1,5 +1,6 @@
 #include "GamePlayScene.h"
 
+#include "BinocularView.h"
 #include <blue_sky/GameMain.h>
 #include <game/Config.h>
 
@@ -326,23 +327,7 @@ void GamePlayScene::render_sprite( float_t ortho_offset ) const
 {
 	if ( get_player().action_mode == ecs::PlayerBehaviorComponent::ActionMode::SCOPE )
 	{
-		get_graphics_manager()->set_input_layout( "main" );
-
-		ObjectConstantBufferData buffer_data;
-		buffer_data.world = Matrix().set_orthographic( camera_->aspect() * 2.f, 2.f, 0.f, 1.f );
-		buffer_data.world *= Matrix().set_translation( ortho_offset, 0.f, 0.f );
-
-		get_graphics_manager()->get_shared_object_render_data()->update( & buffer_data );
-
-		render_technique( "|main2d", [this]
-		{
-			bind_shared_object_render_data();
-
-			if ( const Model* scope = resolve( scope_mesh_, "scope" ) )
-			{
-				scope->render();
-			}
-		} );
+		binocular_view::draw( 1.f );
 	}
 
 	auto* sprite = get_graphics_manager()->get_sprite();

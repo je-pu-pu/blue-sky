@@ -19,6 +19,10 @@ struct PerceptibleTarget
 	core::math::Vector position;
 	bool  emitting_noise = false;
 	float noise_loudness = 0.f;
+	core::ecs::EntityId id = 0;           ///< 対象の番号（視線を調べるとき、対象自身の剛体を通り抜ける）
+	float visibility = 1.f;               ///< 見える距離の割合
+	bool  is_traced_to_end = false;       ///< 視線を、対象の所まで調べるか
+	core::math::Vector body_position;     ///< 上半身の位置（position と同じなら、足元だけを見る）
 };
 
 /**

@@ -54,7 +54,7 @@ enum class Paint
 };
 
 /// 貼る模様。Auto は Paint から決める
-enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp, Seat };
+enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp, Seat, Unit, ClothRed, ClothWhite, ClothYellow };
 
 struct Block
 {
@@ -95,7 +95,8 @@ struct Trap
 {
 	Rect rect;
 	float top;              ///< 足元がこの高さより上なら触れない（床は跳び越せる。光は飛べば越えられる）
-	const char* cause;      ///< 画面に出す理由
+	const char* cause;      ///< 気づかれた理由（ログに出す）
+	float bottom = -1.f;    ///< 足元がこの高さより下なら触れない（上の階にある仕掛け）
 };
 
 /// 隠れ場所の種類（中から見た形が違う。ChaseHideoutInterior.h）
@@ -112,6 +113,7 @@ struct Hideout
 	float eye_height = 0.9f;    ///< 隠れている間の目の高さ（rect の真ん中から見る）
 	bool has_lid = false;       ///< ふたがあり、水平より上が見えないか
 	HideoutKind kind = HideoutKind::Bin;
+	float floor = 0.f;          ///< 置いてある床の高さ（rect の高さの基準。inside と exit の y は、これを足した値）
 };
 
 /// 敵が屋根へ上がり下りする道の両端
@@ -135,8 +137,29 @@ struct Pot
 	float fall_x, fall_z;       ///< 落ちていく向き
 };
 
+/// 敵 1 体の持ち場
+struct EnemyPlan
+{
+	std::vector< Point > patrol;    ///< 歩いて回る所（見張りなら空）
+	Rect area{};                    ///< 見張りが歩ける屋根の範囲
+	std::vector< Post > posts;      ///< 見張りが順に立つ所。空でなければ、屋根の見張り
+};
+
+/// 高い所に渡した、体の幅ほどの細い渡り道。風に押されて揺れ、落ちたら助からない
+struct Beam
+{
+	Rect rect;
+	float top;
+};
+
 struct Layout
 {
+	float half = 0.f;                   ///< 外壁の内側の 1 辺の半分
+	float escape_half = 0.f;            ///< ここより外へ出たら逃げ切り
+	const char* goal = "";              ///< 品物のある所（画面の文に使う）
+	float gate_time = 8.f;              ///< 警報で門が閉まっている時間 (s)
+	float alarm_radius = 0.f;           ///< 警報や「見つけた！」の声が、ほかの敵に届く距離 (m)。0 なら全員に届く
+
 	std::vector< Block > blocks;
 
 	/// 門（外壁の切れ目）。北・東・西の順
@@ -162,10 +185,9 @@ struct Layout
 	Rect crawl_hole{};                  ///< しゃがまないと通れない穴（敵は通れない）
 	std::vector< Rect > low_walls;      ///< しゃがむと隠れられる低い壁
 
-	Rect sentry_area;                   ///< 見張りが歩ける屋根の範囲
-	std::vector< Post > sentry_posts;
+	std::vector< EnemyPlan > enemies;
+	std::vector< Beam > beams;
 
-	std::vector< Point > patrol;    ///< 敵の巡回。中央の建物の 2 つの入口の前で立ち止まり、中を確かめる
 	std::vector< Point > roof_lookouts;    ///< 敵が屋根に上がったときに、見て回る所
 	std::vector< Climb > climbs;           ///< 敵が屋根へ上がり下りする道（外階段と板）
 	std::vector< Point > lookouts;  ///< 屋根の上を探すときに立つ所の候補
@@ -222,8 +244,9 @@ inline void add_mark( Layout& l, const Rect& r, float bottom, float top, Paint p
 }
 
 /// 入口の枠（左右の柱と上の梁）を、壁から少し出して付ける
-inline void add_door_frame( Layout& l, const Rect& opening, float height = door_height )
+inline void add_door_frame( Layout& l, const Rect& opening, float height = door_height, float base = 0.f )
 {
+	const float foot = base > 0.f ? base - 0.012f : 0.f;    // 上の階では、枠の底を床の面とずらす
 	constexpr float out = 0.08f, width = 0.15f, into = 0.02f;    // into : 壁の中へ少し入れて、面が重ならないようにする
 	const bool along_x = ( opening.max_x - opening.min_x ) > ( opening.max_z - opening.min_z );
 	Rect a = opening, b = opening, top = opening;
@@ -247,9 +270,9 @@ inline void add_door_frame( Layout& l, const Rect& opening, float height = door_
 		b.min_z = opening.max_z - width;
 	}
 
-	add_mark( l, a, 0.f, height, Paint::Doorway );
-	add_mark( l, b, 0.f, height, Paint::Doorway );
-	add_mark( l, top, height - width, height + 0.05f, Paint::Doorway );
+	add_mark( l, a, foot, base + height, Paint::Doorway );
+	add_mark( l, b, foot, base + height, Paint::Doorway );
+	add_mark( l, top, base + height - width, base + height + 0.05f, Paint::Doorway );
 }
 
 /// 中に入れる建物。入口は各辺に 1 つまで。hole があれば屋根に穴を開ける
@@ -378,8 +401,8 @@ inline void add_plank( Layout& l, const Rect& r, const Point& low, const Point& 
 }
 
 /// 鉄の外階段。start から、x か z の大きい方へ上がる。段の数は高さから、長さは段の数から決まる。上の段の高さが屋根と同じになる
-/// 段の裏は空いている（見た目も当たりも、薄い踏み板だけ）。rail_side : 手すりを付ける側（進む向きに直角な軸の、-1 か 1）
-inline void add_stairs( Layout& l, float start, float side_min, float side_max, float height, bool along_x, int rail_side )
+/// base : 上りはじめる床の高さ。段の裏は空いている（見た目も当たりも、薄い踏み板だけ）。rail_side : 手すりを付ける側（進む向きに直角な軸の、-1 か 1）
+inline void add_stairs( Layout& l, float start, float side_min, float side_max, float height, bool along_x, int rail_side, float base = 0.f )
 {
 	constexpr float plate = 0.04f, nosing = 0.025f, post = 0.025f;    // 踏み板の厚さ・縁の出（段鼻）・支柱の太さの半分
 	const int count = static_cast< int >( std::ceil( height / stair_step ) );
@@ -390,11 +413,11 @@ inline void add_stairs( Layout& l, float start, float side_min, float side_max, 
 
 	for ( int i = 0; i < count; ++i )
 	{
-		const float from = start + stair_tread * i, top = rise * ( i + 1 );
-		l.blocks.push_back( { make_rect( from - nosing, from + stair_tread, side_min + 0.03f, side_max - 0.03f ), top - plate, top, Paint::StairTread, true, true } );
+		const float from = start + stair_tread * i, top = base + rise * ( i + 1 );
+		l.blocks.push_back( { make_rect( from - nosing, from + stair_tread, side_min + 0.03f, side_max - 0.03f ), top - plate, top, Paint::StairTread, true, base < 0.01f } );
 	}
 
-	auto make_point = [&] ( float i, float up, float side ) { const float p = start + stair_tread * ( i + 0.5f ), y = rise * ( i + 1.f ) + up; return along_x ? Point{ p, y, side } : Point{ side, y, p }; };
+	auto make_point = [&] ( float i, float up, float side ) { const float p = start + stair_tread * ( i + 0.5f ), y = base + rise * ( i + 1.f ) + up; return along_x ? Point{ p, y, side } : Point{ side, y, p }; };
 
 	// 段を両側から支える、斜めの鉄骨
 	const float last = count - 1.f;
@@ -412,7 +435,7 @@ inline void add_stairs( Layout& l, float start, float side_min, float side_max, 
 	add_post( last, -1.f, 0.88f );
 
 	// 地面から鉄骨を支える柱
-	for ( const float i : { last * 0.55f, last - 0.3f } ) { add_post( i, 0.f, -0.12f ); }
+	for ( const float i : { last * 0.55f, last - 0.3f } ) { add_post( i, base, -0.12f ); }
 }
 
 } // namespace detail
@@ -422,6 +445,9 @@ inline Layout make_layout()
 	using namespace detail;
 
 	Layout l;
+	l.half = inner_half;
+	l.escape_half = escape_half;
+	l.goal = "赤い塔の下の建物";
 
 	// --- 外壁 ---
 	constexpr float w0 = inner_half, w1 = inner_half + 0.6f;
@@ -669,8 +695,9 @@ inline Layout make_layout()
 	l.pots.push_back( { { 2.75f, center_rim_height, 1.6f }, 1.f, 0.f } );    // 中央の建物の低いふち
 
 	// --- 屋根の見張り。北東の屋根の端を往復し、天井の穴を見る時間と、東の門・南の屋根を見る時間が入れ替わる ---
-	l.sentry_area = { 5.9f, -0.6f, 10.1f, 10.1f };
-	l.sentry_posts = {
+	EnemyPlan sentry;
+	sentry.area = { 5.9f, -0.6f, 10.1f, 10.1f };
+	sentry.posts = {
 		{ { 6.1f, 4.3f, 4.8f },  -1.80f, 6.f },
 		{ { 6.1f, 4.3f, -0.4f }, -2.36f, 0.f },
 		{ { 9.9f, 4.3f, -0.4f },  3.14f, 6.f },
@@ -685,9 +712,12 @@ inline Layout make_layout()
 	l.passages.push_back( { -6.f, -4.f, -5.5f, -2.f } );       // 中庭への入口（内の環の側）
 	l.passages.push_back( { -10.5f, -5.2f, -10.1f, -3.5f } ); // 中庭への入口（外の環の側）
 
-	l.patrol = { { 4.25f, 0.f, -4.25f }, { 4.25f, 0.f, 4.25f }, { 0.f, 0.f, 4.25f }, { -4.25f, 0.f, 4.25f }, { -4.25f, 0.f, -4.25f }, { 0.f, 0.f, -4.25f } };
+	// 路地の巡回 : 中央の建物の 2 つの入口の前で立ち止まり、中を確かめる
+	const std::vector< Point > patrol = { { 4.25f, 0.f, -4.25f }, { 4.25f, 0.f, 4.25f }, { 0.f, 0.f, 4.25f }, { -4.25f, 0.f, 4.25f }, { -4.25f, 0.f, -4.25f }, { 0.f, 0.f, -4.25f } };
 
-	l.lookouts = l.patrol;
+	l.enemies = { { patrol }, sentry };    // 見る所が違うので、2 体とも見ていない時間ができる
+
+	l.lookouts = patrol;
 	for ( const float a : { -11.6f, -6.f, 0.f, 6.f, 11.6f } )
 	{
 		l.lookouts.push_back( { a, 0.f, 11.6f } );

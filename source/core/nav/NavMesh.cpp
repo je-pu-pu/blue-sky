@@ -224,7 +224,7 @@ bool NavMesh::build( const float* verts, int nverts, const int* tris, int ntris,
 	}
 
 	nav_query_ = dtAllocNavMeshQuery();
-	if ( ! nav_query_ || dtStatusFailed( nav_query_->init( nav_mesh_, 2048 ) ) )
+	if ( ! nav_query_ || dtStatusFailed( nav_query_->init( nav_mesh_, 8192 ) ) )
 	{
 		release();
 		return false;
@@ -269,7 +269,7 @@ bool NavMesh::find_path( const core::math::Vector& start, const core::math::Vect
 	}
 
 	// ポリゴン経路
-	static const int MAX_POLYS = 256;
+	static const int MAX_POLYS = 1024;
 	dtPolyRef path[ MAX_POLYS ];
 	int path_count = 0;
 	if ( dtStatusFailed( nav_query_->findPath( start_ref, end_ref, start_nearest, end_nearest, & filter, path, & path_count, MAX_POLYS ) )

@@ -2,6 +2,7 @@
 
 #include <blue_sky/ecs/chase/ChaseGame.h>
 #include <blue_sky/ecs/component/SoundComponent.h>
+#include <blue_sky/ecs/system/chase/BalanceSystem.h>
 #include <blue_sky/ecs/system/chase/CatchSystem.h>
 #include <blue_sky/ecs/system/chase/ChaseRunSystem.h>
 #include <blue_sky/ecs/system/chase/EnemyFootstepSystem.h>
@@ -237,8 +238,59 @@ TEST( ChaseSystemsTest, 捕まるのは_見つけて追ってくる敵の手が�
 
 	f.manager.destroy_entity( f.get_id( wall ) );
 	f.sync();
+	enemy.perception.downed = true;
+	f.run( 1 );
+	EXPECT_TRUE( g.is_playing() ) << "倒れている敵には、警戒が伝わっていても捕まらない";
+
+	enemy.perception.downed = false;
 	f.run( 1 );
 	EXPECT_EQ( g.run.end, ChaseRunComponent::End::Caught );
+}
+
+TEST( ChaseSystemsTest, 警報は_決めた距離より遠くの敵には届かない )
+{
+	// 警報は 1 回だけなので、場所ごとに作り直す
+	for ( const float z : { 0.f, 6.f } )
+	{
+		ChaseFixture f;
+		auto g = f.game();
+		g.stage.alarm_radius = 5.f;
+		g.enemies[ 0 ].footing.position = Vector( 0.f, 0.f, 10.f );
+		chase::raise_alarm( g, "テスト", Vector( 0.f, 0.f, z ) );
+		EXPECT_EQ( g.enemies[ 0 ].alert.state == AlertState::Alarmed, z > 5.f ) << "警報の場所 z = " << z;
+	}
+}
+
+TEST( ChaseSystemsTest, 細い渡り道の風は_前ぶれの後に吹き_立っていると縁を越え_しゃがめば耐えられる )
+{
+	for ( const bool is_crouched : { false, true } )
+	{
+		ChaseFixture f;
+		f.player->add_component< BalanceComponent >();
+		f.manager.add_system< BalanceSystem >( 1, & f.time );
+		auto g = f.game();
+		g.stage.beams.push_back( { { -8.f, -0.25f, 8.f, 0.25f }, 0.f } );
+		g.player.posture.is_crouched = is_crouched;
+
+		float drift = 0.f;
+		int warned = -1, pushed = -1;
+		for ( int i = 0; i < 60 * 4; ++i )
+		{
+			f.run( 1 );
+			if ( warned < 0 && f.has_sound( f.player, "gust" ) ) { warned = i; }
+			if ( pushed < 0 && g.player.fps.push.length() > 0.f ) { pushed = i; }
+			EXPECT_FLOAT_EQ( g.player.fps.push.x(), 0.f ) << "押されるのは、渡り道に直角な向きだけ";
+			drift += g.player.fps.push.z() / 60.f;
+		}
+		ASSERT_GE( warned, 0 );
+		EXPECT_GT( pushed - warned, 45 ) << "音がしてから吹くまでに、身構える間がある";
+		if ( is_crouched ) { EXPECT_LT( std::abs( drift ), 0.15f ); }
+		else               { EXPECT_GT( std::abs( drift ), 0.5f ); }
+
+		g.player.transform.transform.set_position( Vector( 0.f, 0.f, 3.f ) );
+		f.run( 1 );
+		EXPECT_FLOAT_EQ( g.player.fps.push.length(), 0.f ) << "降りれば押されない";
+	}
 }
 
 TEST( ChaseSystemsTest, 自分の足音は_走ると敵に聞こえ_歩くと聞こえない )

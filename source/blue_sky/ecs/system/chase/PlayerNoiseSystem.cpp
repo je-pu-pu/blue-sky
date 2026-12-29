@@ -59,6 +59,7 @@ void PlayerNoiseSystem::update()
 
 	player.posture.is_on_plank = false;
 	for ( const auto& p : stage.planks ) { player.posture.is_on_plank = player.posture.is_on_plank || ( p.rect.contains( ppos.x(), ppos.z(), 0.1f ) && ppos.y() > p.low.y - 0.1f && ppos.y() < p.high.y + 0.3f ); }
+	for ( const auto& b : stage.beams ) { player.posture.is_on_plank = player.posture.is_on_plank || ( b.rect.contains( ppos.x(), ppos.z(), 0.1f ) && std::abs( ppos.y() - b.top ) < 0.3f ); }
 	const bool is_on_plate = ppos.y() < 0.3f && is_grounded && std::any_of( stage.noisy_floors.begin(), stage.noisy_floors.end(), [&] ( const chase_stage::Rect& r ) { return r.contains( ppos.x(), ppos.z() ); } );
 
 	pv->emitting_noise = ( is_running && ! is_high ) || ( is_on_plate && is_moving );

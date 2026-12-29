@@ -168,6 +168,7 @@
     <ClCompile Include="test\effect\ParticleEffectTest.cpp" />
     <ClCompile Include="test\scene\BinocularViewTest.cpp" />
     <ClCompile Include="test\scene\ChaseLeanTest.cpp" />
+    <ClCompile Include="test\scene\ChaseStageLayoutLargeTest.cpp" />
     <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />

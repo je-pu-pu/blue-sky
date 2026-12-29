@@ -1,5 +1,6 @@
 #include "ChaseScene.h"
 #include "ChaseHideoutInterior.h"
+#include "ChaseStageLayoutLarge.h"
 #include "NavMeshBoxes.h"
 
 #include <blue_sky/Fader.h>
@@ -58,10 +59,12 @@
 #include <blue_sky/ecs/system/chase/TrapSystem.h>
 
 #include <core/ecs/Entity.h>
+#include <blue_sky/ecs/component/chase/BalanceComponent.h>
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
 #include <blue_sky/ecs/component/chase/HideoutPartComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/system/chase/BalanceSystem.h>
 #include <blue_sky/ecs/system/chase/CanThrowSystem.h>
 #include <blue_sky/ecs/system/chase/DebrisSystem.h>
 #include <blue_sky/ecs/system/chase/HeldCanSystem.h>
@@ -78,6 +81,7 @@
 #include <core/sound/Sound.h>
 #include <core/sound/SoundManager.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace blue_sky
@@ -95,7 +99,6 @@ using core::physics::RigidBodyShapeType;
 namespace
 {
 
-constexpr std::size_t enemy_count = 2;			///< 路地を巡回する 1 体と、屋根の見張り 1 体
 constexpr bool  uses_jet = false;				///< ジェットを使うか（最終的に入れるか未定なので、いったん切っている。true で戻る）
 constexpr float jump_impulse = 70.f * 3.43f;	///< 跳ぶ力 : 体重 70kg で 0.6m（chase_stage::jump_height）
 const Vector underground( 0.f, -1000.f, 0.f );	///< 使わないときに置いておく所
@@ -140,6 +143,10 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	case Skin::Glass:     return { "glass",     "glass",     1.f, 2.f, 0.00f, core::Color::White };
 	case Skin::Rubber:    return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.18f, 0.18f, 0.20f, 1.f ) };
 	case Skin::Seat:      return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.62f, 0.20f, 0.16f, 1.f ) };
+	case Skin::Unit:       return { "shutter",  "steel",     0.5f, 0.f, 0.00f, core::Color( 0.92f, 0.93f, 0.90f, 1.f ) };
+	case Skin::ClothRed:    return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.05f, 0.30f, 0.24f, 1.f ) };
+	case Skin::ClothWhite:  return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.15f, 1.20f, 1.30f, 1.f ) };
+	case Skin::ClothYellow: return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.20f, 0.86f, 0.26f, 1.f ) };
 	case Skin::Metal:     return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 0.45f, 0.58f, 0.95f, 1.f ) };
 	case Skin::Lamp:      return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 1.3f, 1.2f, 0.85f, 1.f ) };
 	default: break;
@@ -172,8 +179,9 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 
 } // namespace
 
-ChaseScene::ChaseScene( GameMain& game_main )
+ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	: Scene( game_main )
+	, kind_( kind )
 {
 	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
@@ -182,10 +190,11 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
 	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
+	const auto layout = kind == StageKind::Large ? chase_stage::make_large_layout() : chase_stage::make_layout();
+	enemy_count_ = layout.enemies.size();
+
 	load_sounds();
 	add_systems();
-
-	const auto layout = chase_stage::make_layout();
 
 	auto* game = get_entity_manager()->create_entity();
 	stage_ = game->add_component< ecs::ChaseStageComponent >();
@@ -203,25 +212,26 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	stage_->planks = layout.planks;
 	stage_->noisy_floors = layout.noisy_floors;
 	stage_->stairs = layout.stairs;
-	stage_->sentry_area = layout.sentry_area;
-	stage_->sentry_posts = layout.sentry_posts;
+	stage_->beams = layout.beams;
+	stage_->escape_half = layout.escape_half;
+	stage_->gate_time = layout.gate_time;
+	stage_->alarm_radius = layout.alarm_radius;
+	stage_->goal = layout.goal;
 	for ( const auto& p : layout.lookouts )      { stage_->lookouts.push_back( to_vector( p ) ); }
 	for ( const auto& p : layout.roof_lookouts ) { stage_->roof_lookouts.push_back( to_vector( p ) ); }
-	for ( const auto& p : layout.patrol )        { stage_->patrol.push_back( to_vector( p ) ); }
 
 	create_player( layout );
-	create_ground();
+	create_ground( layout );
 	create_tools();
 	create_blocks( layout );
 	create_gates( layout );
+	create_beams( layout );
 	create_hideout_interiors( layout );
 	create_noise_props( layout );
 	create_figure();
 	build_navmesh( layout );
 
-	// 路地を巡回する敵と、屋根の見張り。見る所が違うので、2 体とも見ていない時間ができる
-	create_enemy( stage_->patrol.front(), false );
-	create_enemy( to_vector( stage_->sentry_posts.front().position ), true );
+	for ( const auto& plan : layout.enemies ) { create_enemy( plan ); }
 
 	auto found = ecs::chase::find_game( * get_entity_manager() );
 	ecs::chase::reset( * get_physics_manager(), * found );
@@ -229,7 +239,7 @@ ChaseScene::ChaseScene( GameMain& game_main )
 
 ChaseScene::~ChaseScene()
 {
-	for ( std::size_t i = 0; i < enemy_count; ++i ) { stop_sound( ( "chasing-" + std::to_string( i ) ).c_str() ); }
+	for ( std::size_t i = 0; i < enemy_count_; ++i ) { stop_sound( ( "chasing-" + std::to_string( i ) ).c_str() ); }
 	get_graphics_manager()->unset_sky_box();
 
 	// 複製したモデルとシェーダーを解放する（解放はシーンの切り替えの flush_releases）
@@ -249,6 +259,7 @@ void ChaseScene::load_sounds()
 	}
 	sm->load( "plate",       "chase-plate" );       // 鉄板を踏んだ
 	sm->load( "creak",       "chase-creak" );       // 板の上を歩いた
+	sm->load( "gust",        "chase-gust" );        // 高い渡り道に、横から吹く風
 	sm->load( "jump",        "chase-jump" );
 	sm->load( "land",        "chase-land" );
 	sm->load( "hit",         "chase-hurt" );        // 高い所から落ちて、けがをした
@@ -280,7 +291,7 @@ void ChaseScene::load_sounds()
 
 	// ロボット。敵ごとに別の音として読む（同じ名前だと、2 体目が鳴らしたときに 1 体目の音が切れる）
 	sm->load_3d_sound( "neutralize", "chase-robot-down" );
-	for ( std::size_t i = 0; i < enemy_count; ++i )
+	for ( std::size_t i = 0; i < enemy_count_; ++i )
 	{
 		auto load = [&] ( const char* sound, const string_t& file ) { sm->load_3d_sound( ( string_t( sound ) + "-" + std::to_string( i ) ).c_str(), file.c_str() ); };
 		load( "step1",   "chase-robot-step-1" );
@@ -291,10 +302,10 @@ void ChaseScene::load_sounds()
 		load( "shot",    "chase-gun-shot" );
 		for ( const char* sound : { "rapid1", "rapid2", "rapid3" } ) { load( sound, "chase-gun-rapid" ); }    // 連射。順に鳴らして、前の弾の響きを切らない
 
-		// 独り言 : 0 番（路地）は低い声、1 番（屋根の見張り）は高い声
+		// 独り言 : 低い声と高い声の 2 種類を、交互に使う
 		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "caught", "reboot" } )
 		{
-			load( line, string_t( "chase-voice-" ) + ( i == 0 ? "a-" : "b-" ) + line );
+			load( line, string_t( "chase-voice-" ) + ( i % 2 == 0 ? "a-" : "b-" ) + line );
 		}
 	}
 
@@ -324,6 +335,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::HidingSystem >( phase::HIDING, time );
 	manager->add_system< ecs::EscapeSystem >( phase::ESCAPE );
 	manager->add_system< ecs::PostureSystem >( phase::POSTURE, physics, time );
+	manager->add_system< ecs::BalanceSystem >( phase::BALANCE, time );
 	manager->add_system< ecs::BinocularsSystem >( phase::BINOCULARS, time );
 	manager->add_system< ecs::PlayerViewSystem >( phase::PLAYER_VIEW, time );
 	manager->add_system< ecs::GateSystem >( phase::GATE, time );
@@ -398,21 +410,29 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::HealthComponent >();
 	player_->add_component< ecs::PostureComponent >();
 	player_->add_component< ecs::HidingComponent >();
+	player_->add_component< ecs::BalanceComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
-	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count + layout.hideouts.size() + layout.cans.size(), 0.f );
+	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size(), 0.f );
 
 	get_graphics_manager()->set_main_camera_info( transform, camera );
 }
 
-void ChaseScene::create_ground()
+void ChaseScene::create_ground( const chase_stage::Layout& layout )
 {
-	// 跳ぶのに接地の判定を使う。広い箱だと、足元の短い線の判定が誤差で外れるので、大きくしすぎない
-	auto* body = get_entity_manager()->create_entity();
-	add_transform( body, Vector( 0.f, 0.f, 0.f ) );
-	add_static_body( body, Vector( 40.f, 1.f, 40.f ), Vector( 0.f, -1.f, 0.f ) );
+	// 跳ぶのに接地の判定を使う。広い箱だと、足元の短い線の判定が誤差で外れるので、当たりは 1 枚を大きくしすぎず、並べて敷く
+	constexpr float body_half = 20.f;
+	const float half = layout.half + 27.f;
+	const int count = static_cast< int >( std::ceil( half / body_half ) );
+	for ( int i = 0; i < count * count; ++i )
+	{
+		auto* body = get_entity_manager()->create_entity();
+		add_transform( body, Vector( ( ( i % count ) * 2 + 1 - count ) * body_half, 0.f, ( ( i / count ) * 2 + 1 - count ) * body_half ) );
+		add_static_body( body, Vector( body_half, 1.f, body_half ), Vector( 0.f, -1.f, 0.f ) );
+	}
 
-	const auto box = spawn_surface_box( Vector( 0.f, -0.5f, 0.f ), Vector( 40.f, 0.5f, 40.f ), chase_stage::Paint::Doorway, chase_stage::Skin::Auto, false );
+	const float size = body_half * static_cast< float >( count );
+	const auto box = spawn_surface_box( Vector( 0.f, -0.5f, 0.f ), Vector( size, 0.5f, size ), chase_stage::Paint::Doorway, chase_stage::Skin::Auto, false );
 	if ( auto* shader = get_graphics_manager()->resolve_shader( box.shader ) )
 	{
 		auto* texture = get_graphics_manager()->load_texture( "media/texture/chase/ground.jpg" );
@@ -461,13 +481,13 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 			continue;
 		}
 
-		const auto box = spawn_surface_box( center, half, b.paint, b.skin, b.is_solid );
+		const auto box = spawn_surface_box( center, half, b.paint, b.skin, b.is_solid, b.paint != chase_stage::Paint::Hideout );    // 隠れ場所は、注目すると 1 つずつ光る
 
 		for ( std::size_t i = 0; i < layout.hideouts.size() && b.paint == chase_stage::Paint::Hideout; ++i )
 		{
-			if ( layout.hideouts[ i ].rect.contains( center.x(), center.z(), 0.05f ) )
+			if ( layout.hideouts[ i ].rect.contains( center.x(), center.z(), 0.05f ) && std::abs( b.bottom - layout.hideouts[ i ].floor ) < 2.5f )
 			{
-				set_glow( * box.entity, 1 + enemy_count + i, box.shader, box.color );
+				set_glow( * box.entity, 1 + enemy_count_ + i, box.shader, box.color );
 				auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
 				part->hideout = i;
 				part->scale = half * 2.f;
@@ -504,19 +524,34 @@ void ChaseScene::create_gates( const chase_stage::Layout& layout )
 		const Vector bottom( ( g.min_x + g.max_x ) * 0.5f, 0.f, ( g.min_z + g.max_z ) * 0.5f );
 
 		stage_->gate_door_positions.push_back( bottom );
+		stage_->gate_door_heights.push_back( door.top + 0.1f );
 		stage_->gate_doors.push_back( get_id( spawn_surface_box( bottom + underground + Vector( 0.f, half.y(), 0.f ), half, chase_stage::Paint::GateDoor, chase_stage::Skin::Auto, true ).entity ) );
 	}
 }
 
 void ChaseScene::create_hideout_interiors( const chase_stage::Layout& layout )
 {
+	// 同じ種類・同じ大きさの隠れ場所では、1 組を使い回す（一度に入れるのは 1 か所だけ）
+	std::vector< std::size_t > sources;    // 形の番号ごとの、元にした隠れ場所
 	for ( std::size_t i = 0; i < layout.hideouts.size(); ++i )
 	{
-		for ( const auto& p : chase_stage::make_interior( layout.hideouts[ i ] ) )
+		const auto& h = layout.hideouts[ i ];
+		auto is_same = [&] ( std::size_t other )
 		{
-			const Vector center( ( p.rect.min_x + p.rect.max_x ) * 0.5f, ( p.bottom + p.top ) * 0.5f, ( p.rect.min_z + p.rect.max_z ) * 0.5f );
+			const auto& o = layout.hideouts[ other ];
+			return o.kind == h.kind && std::abs( ( o.rect.max_x - o.rect.min_x ) - ( h.rect.max_x - h.rect.min_x ) ) < 0.01f && std::abs( ( o.rect.max_z - o.rect.min_z ) - ( h.rect.max_z - h.rect.min_z ) ) < 0.01f;
+		};
+		const auto found = std::find_if( sources.begin(), sources.end(), is_same );
+		const std::size_t interior = static_cast< std::size_t >( found - sources.begin() );
+		stage_->hideout_interiors.push_back( interior );
+		if ( found != sources.end() ) { continue; }
+		sources.push_back( i );
+
+		const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f;
+		for ( const auto& p : chase_stage::make_interior( h ) )
+		{
 			const Vector half( ( p.rect.max_x - p.rect.min_x ) * 0.5f, ( p.top - p.bottom ) * 0.5f, ( p.rect.max_z - p.rect.min_z ) * 0.5f );
-			const auto box = spawn_surface_box( center, half, chase_stage::Paint::Cover, p.skin, false );
+			const auto box = spawn_surface_box( underground, half, chase_stage::Paint::Cover, p.skin, false );
 			if ( auto* shader = get_graphics_manager()->resolve_shader( box.shader ) )
 			{
 				shader->set_color( "color", core::Color( box.color.r() * p.light, box.color.g() * p.light, box.color.b() * p.light, 1.f ) );
@@ -524,10 +559,22 @@ void ChaseScene::create_hideout_interiors( const chase_stage::Layout& layout )
 			}
 			box.entity->add_component< ecs::StyleForegroundComponent >();
 			auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
-			part->hideout = i;
+			part->hideout = interior;
 			part->is_interior = true;
+			part->offset = Vector( ( p.rect.min_x + p.rect.max_x ) * 0.5f - x, p.bottom, ( p.rect.min_z + p.rect.max_z ) * 0.5f - z );
 			part->scale = half * 2.f;
 		}
+	}
+}
+
+void ChaseScene::create_beams( const chase_stage::Layout& layout )
+{
+	// 当たりは配置の箱（見えない）。見た目は、風で揺らすので別に作る（BalanceSystem が動かす）
+	for ( const auto& b : layout.beams )
+	{
+		const Vector center( ( b.rect.min_x + b.rect.max_x ) * 0.5f, b.top - 0.08f, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
+		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, 0.08f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
+		stage_->beam_ids.push_back( get_id( spawn_surface_box( center, half, chase_stage::Paint::Doorway, chase_stage::Skin::Auto, false ).entity ) );
 	}
 }
 
@@ -585,7 +632,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 		core::graphics::ShaderHandle shader;
 		auto* can = spawn_round_model( "chase-can", "can", Vector( 1.f, 1.f, 1.f ), & shader );
 		add_prop( can, ecs::NoisePropComponent::Kind::Can, to_vector( p ) + Vector( 0.f, size::can_radius + 0.002f, 0.f ), 0.7f + 1.9f * static_cast< float >( index ) );
-		set_glow( * can, 1 + enemy_count + layout.hideouts.size() + index, shader, core::Color::White );
+		set_glow( * can, 1 + enemy_count_ + layout.hideouts.size() + index, shader, core::Color::White );
 		can->get_component< ecs::GlowComponent >()->bottom = -0.5f;
 		stage_->cans.push_back( get_id( can ) );
 	}
@@ -606,8 +653,10 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 	}
 }
 
-void ChaseScene::create_enemy( const Vector& start, bool is_sentry )
+void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 {
+	const bool is_sentry = ! plan.posts.empty();
+	const Vector start = to_vector( is_sentry ? plan.posts.front().position : plan.patrol.front() );
 	const std::size_t index = stage_->enemies.size();
 	auto* e = get_entity_manager()->create_entity();
 	stage_->enemies.push_back( get_id( e ) );
@@ -626,7 +675,6 @@ void ChaseScene::create_enemy( const Vector& start, bool is_sentry )
 	alert->gain_per_sec  = 1.25f;    // 既定（1.5）より、気づかれるまでの猶予を長くする
 
 	auto* patrol = e->add_component< ecs::PatrolComponent >();
-	if ( ! is_sentry ) { patrol->waypoints = stage_->patrol; }
 	patrol->move_speed    = 2.5f;
 	patrol->is_stationed  = is_sentry;
 	patrol->keeps_to_path = true;
@@ -634,11 +682,19 @@ void ChaseScene::create_enemy( const Vector& start, bool is_sentry )
 	patrol->navmesh       = navmesh_.get();
 
 	e->add_component< ecs::SoundComponent >();
-	e->add_component< ecs::PursuitComponent >()->home = start;
+	auto* pursuit = e->add_component< ecs::PursuitComponent >();
+	pursuit->home = start;
+	for ( const auto& p : plan.patrol ) { pursuit->route.push_back( to_vector( p ) ); }
+	patrol->waypoints = pursuit->route;
 	e->add_component< ecs::FootingComponent >()->prev_position = start;
 	e->add_component< ecs::GunComponent >();
 	e->add_component< ecs::VoiceComponent >()->index = index;
-	if ( is_sentry ) { e->add_component< ecs::SentryComponent >(); }
+	if ( is_sentry )
+	{
+		auto* sentry = e->add_component< ecs::SentryComponent >();
+		sentry->area = plan.area;
+		sentry->posts = plan.posts;
+	}
 
 	// 体 : 胴は敵の Entity 自身。ほかの部分は飾りの Entity で、RobotBodySystem が動かす
 	auto* body = e->add_component< ecs::RobotBodyComponent >();
@@ -676,7 +732,7 @@ void ChaseScene::create_enemy( const Vector& start, bool is_sentry )
 void ChaseScene::build_navmesh( const chase_stage::Layout& layout )
 {
 	NavMeshBoxes boxes;
-	boxes.add_ground( chase_stage::inner_half );    // 敵は外壁の外へ出ない
+	boxes.add_ground( layout.half );    // 敵は外壁の外へ出ない
 
 	for ( const auto& b : layout.blocks )
 	{
@@ -685,15 +741,21 @@ void ChaseScene::build_navmesh( const chase_stage::Layout& layout )
 		const Vector center( ( b.rect.min_x + b.rect.max_x ) * 0.5f, 0.f, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
 		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, 0.f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
 
+		// 箱の中は空洞として扱われ、床が歩ける所として残る。敵が壁の中へ入らないよう、1m ごとに床を張って埋める
+		auto fill = [&] ( float bottom ) { for ( float y = bottom + 1.f; y < b.top - 0.5f; y += 1.f ) { boxes.add_box( center, half, y - 0.1f, y ); } };
+
 		// 屋根や入口の上の壁は、地面の道をふさがない（渡すと、その下の床が歩けなくなる）
 		if ( b.blocks_path )
 		{
 			boxes.add_box( center, half, 0.05f, b.top );
 
-			// 箱の中は空洞として扱われ、床が歩ける所として残る。敵が壁の中へ入らないよう、1m ごとに床を張って埋める
-			for ( float y = 1.f; y < b.top - 0.5f; y += 1.f ) { boxes.add_box( center, half, y - 0.1f, y ); }
+			fill( 0.f );
 		}
-		else if ( b.is_solid && b.bottom >= 3.f ) { boxes.add_box( center, half, b.bottom, b.top ); }    // 建物の屋根・煙突・踏み台
+		else if ( b.is_solid && b.bottom >= 2.5f )    // 建物の屋根・煙突・踏み台・上の階の壁
+		{
+			boxes.add_box( center, half, b.bottom, b.top );
+			fill( b.bottom );
+		}
 	}
 
 	// 階段・板・飛び降りる所は、端から端へ渡す
@@ -733,7 +795,7 @@ ChaseScene::Box ChaseScene::spawn_box( const Vector& center, const Vector& half,
 	return { e, handle, color };
 }
 
-ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vector& half, chase_stage::Paint paint, chase_stage::Skin skin, bool is_solid )
+ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vector& half, chase_stage::Paint paint, chase_stage::Skin skin, bool is_solid, bool is_shared )
 {
 	const auto surface = get_surface( paint, skin );
 
@@ -742,14 +804,20 @@ ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vecto
 	e->add_component< RenderComponent >();
 	e->add_component< ModelComponent >();
 
+	if ( is_solid ) { add_static_body( e, half, Vector( 0.f, half.y(), 0.f ) ); }
+	if ( const auto found = shared_models_.find( { paint, skin } ); is_shared && found != shared_models_.end() )
+	{
+		e->get_component< ModelComponent >()->model = found->second;
+		return { e, core::graphics::ShaderHandle(), surface.color };
+	}
+
 	auto* shader = clone_painted_shader( surface.side, surface.top );
 	shader->set_color( "color", surface.color );
 	shader->set_float( "tile", surface.tile );
 	shader->set_float( "fit", surface.fit );
 	shader->set_float( "grime", surface.grime );
 	const auto handle = set_shader( * e, shader );
-
-	if ( is_solid ) { add_static_body( e, half, Vector( 0.f, half.y(), 0.f ) ); }
+	if ( is_shared ) { shared_models_[ { paint, skin } ] = e->get_component< ModelComponent >()->model; }
 	return { e, handle, surface.color };
 }
 
@@ -760,7 +828,7 @@ void ChaseScene::spawn_beam( const chase_stage::Point& from, const chase_stage::
 	const float  run = std::hypot( to.x(), to.z() );
 	const float  yaw = std::atan2( to.x(), to.z() ), pitch = - std::atan2( to.y(), run );
 
-	auto* e = spawn_surface_box( Vector( 0.f, 0.f, 0.f ), Vector( width * 0.5f, thickness * 0.5f, to.length() * 0.5f + over ), paint, chase_stage::Skin::Auto, false ).entity;
+	auto* e = spawn_surface_box( Vector( 0.f, 0.f, 0.f ), Vector( width * 0.5f, thickness * 0.5f, to.length() * 0.5f + over ), paint, chase_stage::Skin::Auto, false, true ).entity;
 	auto* transform = e->get_component< TransformComponent >();
 	core::math::Quaternion q;
 	q.set_yaw_pitch_roll( yaw, pitch, 0.f );
@@ -842,6 +910,7 @@ void ChaseScene::render()
 void ChaseScene::on_function_key_down( int key )
 {
 	style_lab_->on_function_key_down( key );
+	if ( key == 8 ) { set_next_scene( kind_ == StageKind::Small ? large_name : name ); }
 }
 
 } // namespace blue_sky

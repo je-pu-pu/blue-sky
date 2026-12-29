@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <blue_sky/ecs/component/chase/BalanceComponent.h>
+
 #include <imgui.h>
 #include <optional>
 #include <sstream>
@@ -34,6 +36,7 @@ void ChaseHudSystem::update()
 		return;
 	}
 
+	draw_wind( game );
 	draw_hiding_view( game );
 	binocular_view::draw( player.tool.binoculars );
 	draw_tool_panel( game );
@@ -172,8 +175,8 @@ string_t ChaseHudSystem::get_text( const chase::Game& game ) const
 	else if ( run.gate_timer > 0.f )   { ss << "警報 : " << run.alarm_cause << "！　門が開くまで あと " << static_cast< int >( std::ceil( run.gate_timer ) ) << " 秒\n"; }
 	else if ( run.has_item && run.is_alarm_raised ) { ss << "門が開いた！ 緑の柱の門（3 か所のどれでも）から外へ\n"; }
 	else if ( run.has_item )           { ss << "盗んだ。まだ気づかれていない。見つからないように、緑の柱の門から外へ\n"; }
-	else if ( run.is_alarm_raised )    { ss << "赤い塔の下の建物から、黄色い品物を盗め（仕掛けは切れた）\n"; }
-	else                            { ss << "赤い塔の下の建物から、黄色い品物を盗め。赤い光と赤い床に触れると警報が鳴る\n"; }
+	else if ( run.is_alarm_raised )    { ss << game.stage.goal << "から、黄色い品物を盗め（仕掛けは切れた）\n"; }
+	else                            { ss << game.stage.goal << "から、黄色い品物を盗め。赤い光と赤い床に触れると警報が鳴る\n"; }
 
 	ss << "体力 " << static_cast< int >( player.health.hp ) << ( player.health.slow_timer > 0.f ? "（足が鈍っている）" : "" );
 	if ( player.fps.fly_enabled ) { ss << "　燃料 " << static_cast< int >( player.fps.fly_fuel * 100.f ) << "%"; }
@@ -206,6 +209,29 @@ void ChaseHudSystem::draw_run_end( chase::Game& game )
 	else { fade( 1.f - ( ChaseRunComponent::replay_time - run.end_timer ) / 0.2f ); }
 
 	fade( 1.f - run.end_timer / 0.25f );
+}
+
+void ChaseHudSystem::draw_wind( const chase::Game& game ) const
+{
+	const auto& player = game.player;
+	const auto* balance = player.entity->get_component< BalanceComponent >();
+	if ( ! balance || balance->gust_time < 0.f ) { return; }
+
+	const ImVec2 size = ImGui::GetIO().DisplaySize;
+	const float total = BalanceComponent::warn_time + BalanceComponent::blow_time;
+	const float strength = std::clamp( balance->gust_time / 0.4f, 0.f, 1.f ) * std::clamp( ( total - balance->gust_time ) / 0.4f, 0.f, 1.f );
+	const Vector right( std::cos( player.fps.yaw ), 0.f, - std::sin( player.fps.yaw ) );
+	const float side = balance->wind.dot( right );    // 画面の右へ吹くなら正
+	auto* draw = ImGui::GetBackgroundDrawList();
+	for ( int i = 0; i < 26; ++i )
+	{
+		const float k = static_cast< float >( i );
+		const float y = std::fmod( k * 0.6180f, 1.f ), depth = 0.5f + 0.5f * std::fmod( k * 0.37f, 1.f );
+		const float x = std::fmod( k * 0.271f + balance->gust_time * ( 1.1f + depth ), 1.f ) * 1.4f - 0.2f;
+		const float length = size.x * ( 0.05f + 0.10f * depth ) * ( 0.25f + std::abs( side ) );
+		const float px = side >= 0.f ? x * size.x : ( 1.f - x ) * size.x, py = y * size.y + 6.f * std::sin( balance->gust_time * 9.f + k );
+		draw->AddLine( ImVec2( px, py ), ImVec2( px - ( side >= 0.f ? length : - length ), py ), IM_COL32( 255, 255, 255, static_cast< int >( 105.f * strength * depth ) ), size.y / 1080.f * ( 1.5f + 2.f * depth ) );
+	}
 }
 
 void ChaseHudSystem::draw_replay( const chase::Game& game ) const

@@ -792,6 +792,18 @@ def make_places():
     write_sound("chase-hide-boxes", out, 0.6)
 
 
+def make_gust():
+    """高い渡り道の横風 : 0.9 秒かけて近づき（ここで構える）、1.1 秒の間、強く吹きつけて抜ける"""
+    seconds = 2.3
+    t = t_(seconds)
+    near = np.clip(t / 0.9, 0, 1) ** 2 * 0.45
+    blow = np.where(t > 0.9, np.sin(np.pi * np.clip((t - 0.9) / 1.15, 0, 1)) ** 0.6, 0)
+    fade = 1 - step(t, 1.9, 2.3)
+    out = hiss(seconds, 481, 120, 700) * (near + blow) + hiss(seconds, 482, 700, 2600) * (near * 0.35 + blow * 0.5)
+    out += band(hiss(seconds, 483, 500, 1100) * (0.4 + 0.6 * blow), 520, 900) * (near * 0.8 + blow * 0.6)
+    write_sound("chase-gust", out * fade * step(t, 0, 0.06), 0.8)
+
+
 def make_wind():
     """背景 : 青空の下の、静かな裏通り。壁の間を抜ける風と、遠い町のうなり。24 秒で継ぎ目なく繰り返す"""
     seconds = 24.0
@@ -1102,5 +1114,5 @@ if __name__ == "__main__":
                  make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props):
         make()
     for make in (make_aim, make_lost, make_plate, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_robot_sounds, make_voices, make_noise_props):
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props):
         make()

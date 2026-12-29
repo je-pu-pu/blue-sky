@@ -36,7 +36,7 @@ void FallDamageSystem::update()
 		const Vector ppos = player.get_position();
 		for ( std::size_t i = 0; i < stage.hideouts.size(); ++i )
 		{
-			if ( stage.hideouts[ i ].is_soft && ppos.y() < 1.f && stage.hideouts[ i ].rect.contains( ppos.x(), ppos.z(), 0.2f ) )
+			if ( stage.hideouts[ i ].is_soft && std::abs( ppos.y() - stage.hideouts[ i ].floor ) < 1.f && stage.hideouts[ i ].rect.contains( ppos.x(), ppos.z(), 0.2f ) )
 			{
 				chase::begin_hiding( game, i );
 				return;

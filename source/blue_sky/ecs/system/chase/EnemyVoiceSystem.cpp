@@ -55,7 +55,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 		{
 			for ( auto& other : enemies )
 			{
-				if ( & other == & enemy || other.perception.downed || other.pursuit.since_detected < 0.5f ) { continue; }
+				if ( & other == & enemy || other.perception.downed || other.pursuit.since_detected < 0.5f || ! game.stage.is_alarm_heard( enemy.footing.position, other.footing.position ) ) { continue; }
 				other.perception.last_seen_position = other.pursuit.known_position = enemy.pursuit.known_position;
 				other.perception.has_last_seen = true;
 				other.pursuit.since_detected = 0.f;

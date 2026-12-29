@@ -183,7 +183,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( i < roofs )    { return stage.lookouts[ i ]; }
 		if ( i < hideouts ) { return stage.roof_lookouts[ i - roofs ]; }
 		const auto& e = stage.hideouts[ i - hideouts ].exit;
-		return Vector( e.x, 0.f, e.z );
+		return Vector( e.x, stage.hideouts[ i - hideouts ].floor, e.z );
 	};
 
 	std::size_t best = count;
@@ -192,7 +192,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	for ( std::size_t i = 0; i < count; ++i )
 	{
 		const Vector point = get_point( i );
-		if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > search_radius || ( point.y() > 2.f ) != ( enemy.pursuit.known_position.y() > 2.f ) ) { continue; }
+		if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > search_radius || std::abs( point.y() - enemy.pursuit.known_position.y() ) > 2.f ) { continue; }
 		if ( std::find( enemy.pursuit.searched.begin(), enemy.pursuit.searched.end(), i ) != enemy.pursuit.searched.end() || ! stage.navmesh->find_path( pos, point, path ) || path.empty() || ( path.back() - point ).length() > 1.2f ) { continue; }
 
 		float length = 0.f;

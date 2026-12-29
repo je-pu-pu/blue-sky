@@ -23,7 +23,7 @@ void TrapSystem::update()
 	{
 		for ( const auto& trap : stage.traps )
 		{
-			if ( ppos.y() < trap.top && trap.rect.contains( ppos.x(), ppos.z() ) )
+			if ( ppos.y() < trap.top && ppos.y() > trap.bottom && trap.rect.contains( ppos.x(), ppos.z() ) )
 			{
 				chase::raise_alarm( game, trap.cause, ppos );
 				chase::record_notice( game, nullptr, "alarm" );

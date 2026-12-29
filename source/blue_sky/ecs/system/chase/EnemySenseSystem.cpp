@@ -164,7 +164,7 @@ void EnemySenseSystem::see_roof( chase::Game& game, chase::Enemy& enemy ) const
 		const Vector chest = player.get_chest();
 		const Vector to = chest - eye;
 		enemy.pursuit.is_roof_seen = ! enemy.sentry && pos.y() < 2.f && is_searching && to.length() <= enemy.perception.cone.view_distance * player.perceivable.visibility && chase::is_open_to_player( * physics_manager_, player, eye, chest );
-		const bool is_heard = std::hypot( to.x(), to.z() ) < player.posture.roof_noise_radius;
+		const bool is_heard = std::hypot( to.x(), to.z() ) < player.posture.roof_noise_radius && std::abs( to.y() ) < 7.f;    // 上下に 2 階より離れると、聞こえない
 
 		if ( enemy.pursuit.is_roof_seen || is_heard )
 		{

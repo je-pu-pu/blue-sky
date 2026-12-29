@@ -15,6 +15,7 @@ namespace blue_sky::ecs
 struct PursuitComponent : public core::ecs::Component
 {
 	core::math::Vector home;						///< やり直しで戻す位置
+	std::vector< core::math::Vector > route;		///< ふだん歩いて回る所（見張りなら空）
 	int   prev_state = 0;							///< 前のフレームの警戒の状態（ai::AlertState）
 
 	// 知っていること

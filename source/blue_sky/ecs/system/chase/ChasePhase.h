@@ -20,6 +20,7 @@ enum Priority : int
 	HIDING,
 	ESCAPE,
 	POSTURE,
+	BALANCE,				///< 覗き込みの傾き（POSTURE）に、揺れを足す
 	BINOCULARS,
 	PLAYER_VIEW,
 	GATE,					///< ここまでに頼まれた、門の開け閉めを行う（物理の前）

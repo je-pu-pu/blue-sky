@@ -203,13 +203,13 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 	};
 
 	// 巡回の道の 4 辺（品物の建物のまわり）を、辺ごとに数える
-	ASSERT_EQ( l.patrol.size(), 6u );
+	ASSERT_EQ( l.enemies[ 0 ].patrol.size(), 6u );
 	const std::pair< std::size_t, std::size_t > sides[] = { { 0, 1 }, { 1, 3 }, { 3, 4 }, { 4, 0 } };    // 東・北・西・南
 	int all = 0, seen = 0;
 	for ( const auto& [ from, to ] : sides )
 	{
-		const auto& a = l.patrol[ from ];
-		const auto& b = l.patrol[ to ];
+		const auto& a = l.enemies[ 0 ].patrol[ from ];
+		const auto& b = l.enemies[ 0 ].patrol[ to ];
 		int part = 0;
 		for ( int k = 0; k < 80; ++k )
 		{
@@ -221,7 +221,7 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 		seen += part;
 	}
 	EXPECT_GT( seen, all * 7 / 10 );
-	for ( const auto& p : l.sentry_posts ) { EXPECT_TRUE( is_seen( p.position.x, p.position.y + 1.3f, p.position.z ) ) << p.position.x << ", " << p.position.z; }
+	for ( const auto& p : l.enemies[ 1 ].posts ) { EXPECT_TRUE( is_seen( p.position.x, p.position.y + 1.3f, p.position.z ) ) << p.position.x << ", " << p.position.z; }
 	std::cout << "展望塔から見える巡回の道 : " << seen * 100 / all << " %\n";
 }
 
@@ -473,11 +473,11 @@ TEST( ChaseStageLayout, 高い屋根へは板か階段でしか上がれない )
 TEST( ChaseStageLayout, 屋根の見張りは_屋根の上だけを歩き_持ち場ごとに違う方を見る )
 {
 	const auto l = make_layout();
-	ASSERT_GE( l.sentry_posts.size(), 2u );
+	ASSERT_GE( l.enemies[ 1 ].posts.size(), 2u );
 	bool looks_west = false, looks_south = false;
-	for ( const auto& p : l.sentry_posts )
+	for ( const auto& p : l.enemies[ 1 ].posts )
 	{
-		EXPECT_TRUE( l.sentry_area.contains( p.position.x, p.position.z ) );
+		EXPECT_TRUE( l.enemies[ 1 ].area.contains( p.position.x, p.position.z ) );
 		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.position.x, p.position.z ) && std::abs( b.top - p.position.y ) < 0.05f; } ) );
 		if ( p.stay > 0.f && std::sin( p.yaw ) < -0.8f ) { looks_west = true; }
 		if ( p.stay > 0.f && std::cos( p.yaw ) < -0.8f ) { looks_south = true; }

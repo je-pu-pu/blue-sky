@@ -46,15 +46,16 @@ void FocusSystem::update()
 
 	if ( ! run.has_item && ( stage.item_position - eye ).length() < 2.2f ) { consider( FocusComponent::Kind::Item, stage.item_position ); }
 
-	for ( std::size_t i = 0; i < stage.hideouts.size() && ppos.y() < 1.f; ++i )
+	for ( std::size_t i = 0; i < stage.hideouts.size(); ++i )
 	{
 		const auto& h = stage.hideouts[ i ];
+		if ( std::abs( ppos.y() - h.floor ) > 1.f ) { continue; }
 		const float dx = ppos.x() - std::clamp( ppos.x(), h.rect.min_x, h.rect.max_x );
 		const float dz = ppos.z() - std::clamp( ppos.z(), h.rect.min_z, h.rect.max_z );
 		if ( std::hypot( dx, dz ) > 1.4f ) { continue; }
 
 		// 大きい物はどこを見ていてもよいように、目に一番近い所と真ん中の間を狙いとする
-		const Vector target( ( h.rect.min_x + h.rect.max_x ) * 0.25f + ( ppos.x() - dx ) * 0.5f, 0.9f, ( h.rect.min_z + h.rect.max_z ) * 0.25f + ( ppos.z() - dz ) * 0.5f );
+		const Vector target( ( h.rect.min_x + h.rect.max_x ) * 0.25f + ( ppos.x() - dx ) * 0.5f, h.floor + 0.9f, ( h.rect.min_z + h.rect.max_z ) * 0.25f + ( ppos.z() - dz ) * 0.5f );
 		if ( consider( FocusComponent::Kind::Hideout, target ) ) { player.focus.hideout = i; }
 	}
 

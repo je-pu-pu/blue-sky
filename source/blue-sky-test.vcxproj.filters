@@ -45,6 +45,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="test\scene\ChaseStageLayoutLargeTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
     <ClCompile Include="test\ecs\ChaseSystemsTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>

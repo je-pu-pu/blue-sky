@@ -32,7 +32,7 @@ void PlayerViewSystem::update()
 	if ( is_inside )
 	{
 		const auto& h = stage.hideouts[ player.hiding.hideout ];
-		eye = Vector( ( h.rect.min_x + h.rect.max_x ) * 0.5f, h.eye_height, ( h.rect.min_z + h.rect.max_z ) * 0.5f );
+		eye = Vector( ( h.rect.min_x + h.rect.max_x ) * 0.5f, h.floor + h.eye_height, ( h.rect.min_z + h.rect.max_z ) * 0.5f );
 	}
 	else
 	{

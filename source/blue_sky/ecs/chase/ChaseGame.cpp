@@ -176,7 +176,7 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 	run.alarm_cause = cause;
 	debug_log( "[追いかけっこ] 警報 : " + cause );
 
-	run.gate_timer = 8.f;
+	run.gate_timer = game.stage.gate_time;
 	run.is_gate_request = run.wants_gate_closed = true;
 	run.alarm_hold_timer = 0.6f;    // 敵は少し立ち止まる（逃げる向きを選ぶ間を作る）
 	sound_request::play( player.entity, "gate-close" );
@@ -184,6 +184,8 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 
 	for ( auto& enemy : enemies )
 	{
+		if ( ! game.stage.is_alarm_heard( position, enemy.footing.position ) ) { continue; }    // 広いステージでは、遠くの敵は持ち場を離れない
+
 		auto* perception = & enemy.perception;
 		auto* alert      = & enemy.alert;
 
@@ -407,7 +409,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 		enemy.perception.has_last_seen = false;
 		enemy.perception.target_visible = false;
 
-		if ( ! enemy.sentry ) { enemy.patrol.waypoints = stage.patrol; }
+		if ( ! enemy.sentry ) { enemy.patrol.waypoints = enemy.pursuit.route; }
 		enemy.patrol.current = 0;
 		enemy.patrol.wait_timer = 0.f;
 		enemy.patrol.jump_timer = -1.f;

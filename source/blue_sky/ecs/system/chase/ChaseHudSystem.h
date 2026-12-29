@@ -28,6 +28,7 @@ private:
 	string_t get_text( const chase::Game& game ) const;
 	void draw_run_end( chase::Game& game );
 	void draw_replay( const chase::Game& game ) const;		///< 気づかれた瞬間の見せ直し（ロボットの目の画・音の輪）
+	void draw_wind( const chase::Game& game ) const;			///< 細い渡り道に吹く風の筋（吹いてくる向きが、押される前に分かる）
 	void draw_damage( const chase::Game& game ) const;    ///< 撃たれた・落ちた・体力が少ないとき、画面が赤くなる
 	void draw_umbrella() const;    ///< 傘の内側
 	void draw_over( std::function< void() > draw );    ///< imgui の覆いの上に描く

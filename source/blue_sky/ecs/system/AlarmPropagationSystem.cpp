@@ -7,11 +7,6 @@ namespace blue_sky::ecs
 
 void AlarmPropagationSystem::update()
 {
-	if ( ! enabled )
-	{
-		return;
-	}
-
 	using core::math::Vector;
 
 	auto& list = get_component_list();
@@ -19,9 +14,9 @@ void AlarmPropagationSystem::update()
 	for ( auto& src : list )
 	{
 		auto* src_alert = std::get< AlertComponent* >( src.second );
-		if ( src_alert->state != ai::AlertState::Alarmed )
+		if ( src_alert->state != ai::AlertState::Alarmed || src_alert->alarm_radius <= 0.f )
 		{
-			continue; // 発信源は警報中の敵のみ
+			continue; // 発信源は、警報中で、伝える敵のみ
 		}
 
 		auto* src_tf   = std::get< TransformComponent* >( src.second );
@@ -43,7 +38,7 @@ void AlarmPropagationSystem::update()
 
 			auto* dst_tf = std::get< TransformComponent* >( dst.second );
 			Vector d = dst_tf->transform.get_position() - src_pos;
-			if ( d.length() > radius )
+			if ( d.length() > src_alert->alarm_radius )
 			{
 				continue; // 伝播範囲外
 			}

@@ -42,17 +42,11 @@ void ObjectRenderDataSystem::add_entity_component_if_all_components_ready( const
 
 	// 描く対象の並びが変わったので、このフレームのまとめは使わない（このフレームの残りは 1 個ずつ描く）
 	instances_ready_ = false;
-
-	if ( animation )
-	{
-		animation_list_.insert( { added.first, animation } );
-	}
 }
 
 void ObjectRenderDataSystem::on_remove_entity( core::ecs::EntityId id, ComponentTuple& )
 {
 	render_target_list_.erase( id );
-	animation_list_.erase( id );
 
 	// 描く対象の並びが変わる（次に読むときに詰める）ので、このフレームのまとめは使わない
 	instances_ready_ = false;
@@ -77,12 +71,10 @@ void ObjectRenderDataSystem::on_watched_component_changed( const core::ecs::Enti
 	if ( is_added )
 	{
 		target->animation = entity->get_component< AnimationComponent >();
-		animation_list_.insert( { id, target->animation } );
 	}
 	else
 	{
 		target->animation = nullptr;
-		animation_list_.erase( id );
 	}
 }
 
@@ -96,18 +88,6 @@ const AnimationComponent* ObjectRenderDataSystem::get_animation( core::ecs::Enti
 	const RenderTarget* target = render_target_list_.find( id );
 
 	return target ? target->animation : nullptr;
-}
-
-/// アニメーションを持つ物体だけを回す（以前は描く対象すべてについて、Entity とアニメーションの部品を引いていた）
-void ObjectRenderDataSystem::update_animations()
-{
-	for ( const auto& target : animation_list_.get() )
-	{
-		if ( target.animation->player )
-		{
-			target.animation->player->update();
-		}
-	}
 }
 
 core::Matrix ObjectRenderDataSystem::make_world_matrix( const core::Transform& transform )

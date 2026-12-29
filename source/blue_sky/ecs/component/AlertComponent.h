@@ -32,6 +32,9 @@ struct AlertComponent : public core::ecs::Component
 	/// 捜索を開始したときにセットする制限時間 (s)。
 	float search_duration = 8.f;
 
+	/// 警報中に、周りの敵へ警戒を伝える半径 (m)。0 なら伝えない（AlarmPropagationSystem が読む）
+	float alarm_radius = 14.f;
+
 }; // struct AlertComponent
 
 } // namespace blue_sky::ecs

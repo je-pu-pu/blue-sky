@@ -1,5 +1,7 @@
 #include "TranslationSystem.h"
 
+#include <GameObject/GameObjectContext.h>
+
 #include <blue_sky/ecs/EntityObject.h>
 #include <blue_sky/ecs/component/SimpleObjectComponent.h>
 
@@ -14,8 +16,10 @@
 namespace blue_sky::ecs
 {
 
-void TranslationSystem::update_translations( float_t delta_time )
+void TranslationSystem::update()
 {
+	const float_t delta_time = context_->get_delta_time();
+
 	// 剛体へ送るときに部品を引くので、番号を集めてから回す（回している間に対象は増減しないが、念のため一覧を写す）
 	std::vector< std::pair< core::ecs::EntityId, TranslationComponent* > > targets;
 	targets.reserve( get_component_list().size() );

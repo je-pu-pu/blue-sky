@@ -1,9 +1,11 @@
 #include "BalloonHoldSystem.h"
 
+#include <GameObject/GameObjectContext.h>
+
 #include <blue_sky/ecs/EntityObject.h>
 #include <blue_sky/ecs/Flicker.h>
+#include <blue_sky/ecs/PlayerObject.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
 
 #include <core/ecs/EntityManager.h>
 
@@ -12,26 +14,13 @@
 namespace blue_sky::ecs
 {
 
-void BalloonHoldSystem::update_balloons( float_t scene_elapsed_time )
+namespace
 {
-	id_list_.clear();
 
-	for ( const auto& i : get_component_list() )
-	{
-		id_list_.push_back( i.first );
-	}
-
-	std::sort( id_list_.begin(), id_list_.end() );
-
-	for ( const core::ecs::EntityId id : id_list_ )
-	{
-		update_balloon( id, scene_elapsed_time );
-	}
-}
-
-void BalloonHoldSystem::update_balloon( core::ecs::EntityId id, float_t scene_elapsed_time )
+/// 1 つの風船を動かす（風船でなければ何もしない）
+void update_balloon( core::ecs::EntityManager& entity_manager, core::ecs::EntityId id, float_t scene_elapsed_time )
 {
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
+	core::ecs::Entity* entity = entity_manager.find( id );
 	auto* balloon = entity ? entity->get_component< BalloonHoldComponent >() : nullptr;
 
 	if ( ! balloon )
@@ -47,7 +36,7 @@ void BalloonHoldSystem::update_balloon( core::ecs::EntityId id, float_t scene_el
 	}
 
 	// つかんだプレイヤー（消えていれば、持たれていないのと同じ扱いで割れる）
-	core::ecs::Entity* holder_entity = balloon->holder_id ? get_entity_manager()->find( * balloon->holder_id ) : nullptr;
+	core::ecs::Entity* holder_entity = balloon->holder_id ? entity_manager.find( * balloon->holder_id ) : nullptr;
 	const PlayerBehaviorComponent* holder = holder_entity ? holder_entity->get_component< PlayerBehaviorComponent >() : nullptr;
 
 	if ( balloon->is_held() )
@@ -56,7 +45,7 @@ void BalloonHoldSystem::update_balloon( core::ecs::EntityId id, float_t scene_el
 		if ( holder && holder->balloon == id )
 		{
 			object.set_velocity( core::Vector( 0, 0, 0 ) );
-			object.set_location( PlayerBehaviorSystem::get_balloon_hold_location( * holder_entity ) );
+			object.set_location( PlayerObject( holder_entity ).get_balloon_hold_location() );
 			object.set_direction_degree( 0 );
 
 			// 風船の動作が終わると割れる
@@ -84,41 +73,34 @@ void BalloonHoldSystem::update_balloon( core::ecs::EntityId id, float_t scene_el
 	}
 }
 
-bool BalloonHoldSystem::grab( core::ecs::EntityId balloon_id, core::ecs::EntityId holder_id )
-{
-	core::ecs::Entity* entity = get_entity_manager()->find( balloon_id );
-	auto* balloon = entity ? entity->get_component< BalloonHoldComponent >() : nullptr;
+} // namespace
 
-	if ( ! balloon || balloon->is_held() )
+void BalloonHoldSystem::update()
+{
+	id_list_.clear();
+
+	for ( const auto& i : get_component_list() )
 	{
-		return false;
+		id_list_.push_back( i.first );
 	}
 
-	balloon->holder_id = holder_id;
+	std::sort( id_list_.begin(), id_list_.end() );
 
-	return true;
-}
-
-void BalloonHoldSystem::burst( core::ecs::EntityId id )
-{
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
-
-	if ( ! entity || ! entity->get_component< BalloonHoldComponent >() )
+	for ( const core::ecs::EntityId id : id_list_ )
 	{
-		return;
+		update_balloon( * get_entity_manager(), id, context_->get_scene_elapsed_time() );
 	}
-
-	EntityObject object( entity );
-
-	object.kill();
-	object.play_sound( sound_manager_, "balloon-burst" );
 }
 
-bool BalloonHoldSystem::is_balloon( core::ecs::EntityId id ) const
+void HeldBalloonSystem::update()
 {
-	const core::ecs::Entity* entity = get_entity_manager()->find( id );
-
-	return entity && entity->get_component< BalloonHoldComponent >();
+	for ( const auto& i : get_component_list() )
+	{
+		if ( const auto balloon = std::get< PlayerBehaviorComponent* >( i.second )->balloon )
+		{
+			update_balloon( * get_entity_manager(), * balloon, context_->get_scene_elapsed_time() );
+		}
+	}
 }
 
 } // namespace blue_sky::ecs

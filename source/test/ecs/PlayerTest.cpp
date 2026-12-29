@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/ContactRules.h>
@@ -15,9 +17,10 @@
 #include <blue_sky/ecs/component/PlayerBehaviorComponent.h>
 #include <blue_sky/ecs/component/PlayerInventoryComponent.h>
 #include <blue_sky/ecs/component/PlayerInputComponent.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerInputSystem.h>
-#include <blue_sky/ecs/system/PlayerInventorySystem.h>
+#include <blue_sky/ecs/PlayerObject.h>
+#include <blue_sky/ecs/PlayerInventoryObject.h>
+#include <blue_sky/ecs/component/PlayerControlComponent.h>
+#include <blue_sky/ecs/component/SoundComponent.h>
 
 #include <core/ecs/EntityManager.h>
 
@@ -35,7 +38,7 @@ using blue_sky::ObjectFactory;
 using blue_sky::GameObjectRef;
 using blue_sky::ecs::PlayerBehaviorComponent;
 using blue_sky::ecs::PlayerInputComponent;
-using blue_sky::ecs::PlayerInputSystem;
+using blue_sky::ecs::PlayerControlComponent;
 using core::ecs::EntityManager;
 using core::ecs::EntityId;
 using core::Vector;
@@ -51,7 +54,11 @@ struct Fixture
 {
 	core::physics::PhysicsManager physics;
 	EntityManager manager;
-	ObjectFactory factory{ & manager, & physics, nullptr };
+	ManualContext context{ & physics };
+	ObjectFactory factory{ & manager, & physics, nullptr, & context };
+
+	/// 1 つの段階の System を動かす
+	void run( int priority, float_t delta = 0.f, float_t elapsed = 0.f ) { context.run( manager, priority, delta, elapsed ); }
 	EntityId player = 0;
 
 	Fixture()
@@ -73,16 +80,29 @@ struct Fixture
 	PlayerBehaviorComponent& p() { return * entity( player )->get_component< PlayerBehaviorComponent >(); }
 	blue_sky::ecs::PlayerInventoryComponent& inv() { return * entity( player )->get_component< blue_sky::ecs::PlayerInventoryComponent >(); }
 	PlayerInputComponent& input() { return * entity( player )->get_component< PlayerInputComponent >(); }
-	blue_sky::ecs::PlayerBehaviorSystem* behavior() { return manager.get_system< blue_sky::ecs::PlayerBehaviorSystem >(); }
-	PlayerInputSystem* input_system() { return manager.get_system< PlayerInputSystem >(); }
+	blue_sky::ecs::PlayerObject actor() { return blue_sky::ecs::PlayerObject( entity( player ) ); }
 	core::physics::RigidBody* body() { return entity( player )->get_component< blue_sky::ecs::PhysicsBodyComponent >()->get(); }
 	Vector velocity() { return factory.get_ref( player ).get_velocity(); }
 
+	/// 音を鳴らすように頼んでいるか（鳴らすのは SoundSystem）
+	bool is_sound_requested( const std::string& name )
+	{
+		for ( const auto& r : entity( player )->get_component< blue_sky::ecs::SoundComponent >()->requests )
+		{
+			if ( r.action == blue_sky::ecs::SoundComponent::Action::PLAY && r.name == name ) { return true; }
+		}
+
+		return false;
+	}
+
 	/// 偽の入力を書いて 1 フレームぶん操作する
-	PlayerInputSystem::Result operate( const PlayerInputComponent& in, const PlayerInputSystem::View& view = PlayerInputSystem::View() )
+	PlayerControlComponent::Result operate( const PlayerInputComponent& in, const PlayerControlComponent::View& view = PlayerControlComponent::View() )
 	{
 		input() = in;
-		return input_system()->update_player( player, view );
+		auto* control = entity( player )->get_component< PlayerControlComponent >();
+		control->view = view;
+		run( phase::PLAYER_INPUT );
+		return control->result;
 	}
 
 	EntityId create( const char* kind )
@@ -175,7 +195,7 @@ TEST( PlayerTest, マウスの横の移動で向きが変わり_ロケットで�
 	PlayerInputComponent in;
 	in.mouse_dx = 0.1f;
 
-	PlayerInputSystem::View view;
+	PlayerControlComponent::View view;
 	view.rotation_speed_rate = 0.5f;
 	f.operate( in, view );
 
@@ -231,7 +251,7 @@ TEST( PlayerTest, A_を押すと選んだ持ち物で跳ぶ_望遠鏡をのぞ�
 	f.inv().item_count[ static_cast< int >( ItemType::ROCKET ) ] = 1;
 	f.inv().selected_item_type = ItemType::ROCKET;
 
-	PlayerInputSystem::View view;
+	PlayerControlComponent::View view;
 	view.camera_front = Vector( 1.f, 0.f, 0.f );
 	f.operate( push_a, view );
 
@@ -270,12 +290,12 @@ TEST( PlayerTest, 見下ろす角度が上下の向きになり_死んでいる�
 {
 	Fixture f;
 
-	PlayerInputSystem::View view;
+	PlayerControlComponent::View view;
 	view.camera_rotate_x = 45.f;
 	f.operate( PlayerInputComponent(), view );
 	EXPECT_FLOAT_EQ( f.p().pitch, -0.5f );
 
-	f.behavior()->kill( f.player );
+	f.actor().kill();
 
 	PlayerInputComponent in;
 	in.up = true;
@@ -298,7 +318,7 @@ TEST( PlayerTest, 死ぬと描かず当たりも起こさず倒れるように�
 	// スクリプトの kill（GameObjectRef → EntityObject::kill）もプレイヤーの死に方になる（以前は仮想関数の Player::kill）
 	f.factory.get_ref( f.player ).kill();
 
-	EXPECT_TRUE( f.behavior()->is_dead( f.player ) );
+	EXPECT_TRUE( f.actor().is_dead() );
 	EXPECT_TRUE( f.entity( f.player )->get_component< blue_sky::ecs::CollisionTraitsComponent >()->is_dead );
 	EXPECT_FALSE( f.entity( f.player )->get_component< blue_sky::ecs::ObjectRenderComponent >()->is_visible );
 	EXPECT_TRUE( is_near( Vector( f.body()->get_angular_factor() ), Vector( 1.f, 1.f, 1.f ) ) );
@@ -306,7 +326,7 @@ TEST( PlayerTest, 死ぬと描かず当たりも起こさず倒れるように�
 
 	// やり直すと生き返る
 	f.factory.restart();
-	EXPECT_FALSE( f.behavior()->is_dead( f.player ) );
+	EXPECT_FALSE( f.actor().is_dead() );
 	EXPECT_TRUE( f.entity( f.player )->get_component< blue_sky::ecs::ObjectRenderComponent >()->is_visible );
 }
 
@@ -349,11 +369,11 @@ TEST( PlayerTest, 石を投げると石は生き返り_目の高さの前から�
 
 	// 前に壁があると投げられない
 	f.p().can_throw = false;
-	f.behavior()->throw_stone( f.player, Vector( 0.f, 0.f, 1.f ) );
+	f.actor().throw_stone( Vector( 0.f, 0.f, 1.f ) );
 	EXPECT_EQ( f.inv().get_item_count( ItemType::STONE ), 1 );
 
 	f.p().can_throw = true;
-	f.behavior()->throw_stone( f.player, Vector( 0.f, 0.f, 1.f ) );
+	f.actor().throw_stone( Vector( 0.f, 0.f, 1.f ) );
 
 	EXPECT_EQ( f.inv().get_item_count( ItemType::STONE ), 0 );
 	EXPECT_EQ( f.inv().selected_item_type, ItemType::NONE );
@@ -376,12 +396,12 @@ TEST( PlayerTest, 梯子に触れると梯子につかまり重力が無くな�
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( ladder ), * f.entity( f.player ) );
 	EXPECT_TRUE( f.p().is_on_ladder );
 
-	f.behavior()->update_player( f.player, 0.1f, 1.f );
+	f.run( phase::PLAYER, 0.1f, 1.f );
 	EXPECT_TRUE( is_near( Vector( f.body()->get_gravity() ), Vector::Zero ) );
 	EXPECT_FALSE( f.p().is_on_ladder );
 
 	// 次のフレームに触れていなければ重力が戻る
-	f.behavior()->update_player( f.player, 0.1f, 1.f );
+	f.run( phase::PLAYER, 0.1f, 1.f );
 	EXPECT_TRUE( is_near( Vector( f.body()->get_gravity() ), Vector( 0.f, -9.8f, 0.f ) ) );
 
 	// ロケットで飛んでいるときに動かない物に当たると止まる（跳んでいる扱い）
@@ -395,6 +415,37 @@ TEST( PlayerTest, 梯子に触れると梯子につかまり重力が無くな�
 	EXPECT_EQ( f.p().action_mode, ActionMode::NONE );
 }
 
+TEST( PlayerTest, 風船をつかんだ音はステージの設定で決まり_音階は続けてつかんだ数で_8_つ目からは_7_番目 )
+{
+	using Type = PlayerBehaviorComponent::BalloonSoundType;
+
+	Fixture f;
+	const auto touch = [ & ] ( Type type )
+	{
+		f.p().balloon_sound_type = type;
+		f.entity( f.player )->get_component< blue_sky::ecs::SoundComponent >()->requests.clear();
+		f.actor().on_touch_balloon( f.player );
+	};
+
+	touch( Type::NONE );
+	EXPECT_FALSE( f.is_sound_requested( "balloon" ) );
+
+	touch( Type::SCALE );		// 続けて 2 つ目
+	EXPECT_TRUE( f.is_sound_requested( "balloon-2" ) );
+	EXPECT_FALSE( f.is_sound_requested( "balloon-1" ) );
+	EXPECT_FALSE( f.is_sound_requested( "balloon" ) );
+
+	for ( int n = 3; n <= 8; n++ ) { touch( Type::SCALE ); }
+	EXPECT_TRUE( f.is_sound_requested( "balloon-7" ) );
+
+	touch( Type::SOLO );
+	EXPECT_TRUE( f.is_sound_requested( "balloon" ) );
+
+	// やり直すと、まだ鳴らしていない音は捨てる
+	f.factory.restart();
+	EXPECT_FALSE( f.is_sound_requested( "balloon" ) );
+}
+
 TEST( PlayerTest, 風船の動作では上へ秒速_3_まで上がり_5_m_上がると終わって跳ぶ )
 {
 	Fixture f;
@@ -404,21 +455,20 @@ TEST( PlayerTest, 風船の動作では上へ秒速_3_まで上がり_5_m_上が
 
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( f.player ), * f.entity( balloon ) );
 	ASSERT_EQ( f.p().action_mode, ActionMode::BALLOON );
-	EXPECT_EQ( f.p().pop_balloon_sound_request(), 1 );
-	EXPECT_EQ( f.p().pop_balloon_sound_request(), 0 );
+	EXPECT_TRUE( f.is_sound_requested( "balloon" ) );
 
 	// 上がる速さは 0 から 0.25 ずつ 3 まで（以前の Player::update の風船）
-	f.behavior()->update_player( f.player, 0.1f, 1.f );
+	f.run( phase::PLAYER, 0.1f, 1.f );
 	EXPECT_NEAR( f.velocity().y(), 0.25f, 0.0001f );
 	EXPECT_TRUE( is_near( Vector( f.body()->get_gravity() ), Vector::Zero ) );
 
 	// 4 m（0.75）上がると終わりかけ、5 m 上がると終わって跳ぶ
 	f.factory.get_ref( f.player ).set_location( Vector( 0.f, 14.f, 0.f ) );
-	f.behavior()->update_player( f.player, 0.1f, 1.f );
+	f.run( phase::PLAYER, 0.1f, 1.f );
 	EXPECT_TRUE( f.p().is_action_pre_finish );
 
 	f.factory.get_ref( f.player ).set_location( Vector( 0.f, 15.f, 0.f ) );
-	f.behavior()->update_player( f.player, 0.1f, 1.f );
+	f.run( phase::PLAYER, 0.1f, 1.f );
 	EXPECT_EQ( f.p().action_mode, ActionMode::NONE );
 	EXPECT_TRUE( f.p().is_jumping );
 	EXPECT_FALSE( f.p().is_action_pre_finish );
@@ -428,39 +478,39 @@ TEST( PlayerTest, 持ち物は拾うと増えて選ばれ_使うと最後に拾�
 {
 	Fixture f;
 
-	auto* inventory = f.manager.get_system< blue_sky::ecs::PlayerInventorySystem >();
-	ASSERT_NE( inventory, nullptr );
+	blue_sky::ecs::PlayerInventoryObject inventory( f.entity( f.player ) );
+	ASSERT_NE( inventory.inventory, nullptr );
 
 	const auto first = f.create( "stone" );
 	const auto second = f.create( "stone" );
 
-	inventory->pick_stone( f.player, f.factory.get_ref( first ) );
-	inventory->pick_stone( f.player, f.factory.get_ref( second ) );
-	inventory->pick_up( f.player, blue_sky::ecs::PickupKind::ROCKET );
+	inventory.pick_stone( f.factory.get_ref( first ) );
+	inventory.pick_stone( f.factory.get_ref( second ) );
+	inventory.pick_up( blue_sky::ecs::PickupKind::ROCKET );
 
 	EXPECT_EQ( f.inv().get_item_count( ItemType::STONE ), 2 );
 	EXPECT_EQ( f.inv().selected_item_type, ItemType::ROCKET );
 
 	// ロケット : 1 つ使うと無くなり、選ぶのが戻る。無ければ使えない
-	EXPECT_TRUE( inventory->use_rocket( f.player ) );
+	EXPECT_TRUE( inventory.use_rocket() );
 	EXPECT_EQ( f.inv().selected_item_type, ItemType::NONE );
-	EXPECT_FALSE( inventory->use_rocket( f.player ) );
+	EXPECT_FALSE( inventory.use_rocket() );
 
 	// 石 : 最後に拾った石から使う
 	f.inv().selected_item_type = ItemType::STONE;
-	auto stone = inventory->use_stone( f.player );
+	auto stone = inventory.use_stone();
 	ASSERT_TRUE( stone.has_value() );
 	EXPECT_EQ( stone->get_entity_id(), second );
 	EXPECT_EQ( f.inv().selected_item_type, ItemType::STONE );
 
-	stone = inventory->use_stone( f.player );
+	stone = inventory.use_stone();
 	ASSERT_TRUE( stone.has_value() );
 	EXPECT_EQ( stone->get_entity_id(), first );
 	EXPECT_EQ( f.inv().selected_item_type, ItemType::NONE );
-	EXPECT_FALSE( inventory->use_stone( f.player ).has_value() );
+	EXPECT_FALSE( inventory.use_stone().has_value() );
 
 	// やり直すと空になり、望遠鏡を 1 つ持つ
-	inventory->pick_up( f.player, blue_sky::ecs::PickupKind::MEDAL );
+	inventory.pick_up( blue_sky::ecs::PickupKind::MEDAL );
 	f.factory.restart();
 	EXPECT_FALSE( f.inv().has_medal );
 	EXPECT_EQ( f.inv().get_item_count( ItemType::SCOPE ), 1 );

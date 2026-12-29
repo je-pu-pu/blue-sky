@@ -25,12 +25,14 @@
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/Fader.h>
-#include <blue_sky/ecs/system/SwitchSystem.h>
+#include <blue_sky/ecs/component/StageActionComponent.h>
+#include <blue_sky/ecs/component/SwitchComponent.h>
 #include <blue_sky/ecs/EntityObject.h>
 #include <blue_sky/ecs/component/BalloonHoldComponent.h>
-#include <blue_sky/ecs/system/RobotBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerInputSystem.h>
+#include <blue_sky/ecs/component/RobotBehaviorComponent.h>
+#include <blue_sky/ecs/PlayerObject.h>
+#include <blue_sky/ecs/component/PlayerInputComponent.h>
+#include <blue_sky/ecs/component/PlayerControlComponent.h>
 #include <core/ecs/EntityManager.h>
 
 #include <core/graphics/OculusRift.h>
@@ -57,7 +59,6 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 	, camera_( new Camera() )
 	, action_bgm_after_timer_( 0.f )
 	, bpm_( 120.f )
-	, balloon_sound_type_( BalloonSoundType::MIX )
 	, is_blackout_( false )
 	, blackout_timer_( 0.f )
 {
@@ -187,16 +188,16 @@ GamePlayScene::~GamePlayScene()
 	get_graphics_manager()->get_sprite()->set_ortho_offset( 0.f );
 }
 
-ecs::PlayerBehaviorSystem* GamePlayScene::get_player_system() const
+ecs::PlayerObject GamePlayScene::get_player_actor() const
 {
-	return get_entity_manager()->get_system< ecs::PlayerBehaviorSystem >();
+	return ecs::PlayerObject( get_entity_manager()->find( player_id_ ) );
 }
 
 ecs::PlayerBehaviorComponent& GamePlayScene::get_player() const
 {
 	static ecs::PlayerBehaviorComponent empty;		// プレイヤーがいない（作れなかった）ときの空の部品
 
-	ecs::PlayerBehaviorComponent* p = get_player_system() ? get_player_system()->find_player( player_id_ ) : nullptr;
+	ecs::PlayerBehaviorComponent* p = get_player_actor().behavior;
 
 	return p ? * p : empty;
 }
@@ -353,17 +354,16 @@ void GamePlayScene::update()
 	{
 		debug_press_switches_frame_ = -1;
 
-		// 作った順（ステージに書いた順）に押す。スイッチのイベントで物体が作られる（一覧に加わる）ことがあるので、添字で回す
+		// 作った順（ステージに書いた順）に、切り替えを部品に頼む（このフレームの当たりの後に ecs::SwitchSystem が行う）
 		// （スイッチは ECS だけの物体。以前は ActiveObject の一覧から dynamic_cast< BaseSwitch* > で探していた）
 		const auto& objects = get_object_factory()->get_entity_object_list();
-		auto* switches = get_entity_manager()->get_system< ecs::SwitchSystem >();
 
-		for ( size_t i = 0; switches && i < objects.size(); ++i )
+		for ( const auto id : objects )
 		{
-			if ( switches->get_state( objects[ i ] ) )
+			if ( auto* s = get_entity_manager()->find( id )->get_component< ecs::SwitchComponent >() )
 			{
-				const bool switched = switches->do_switch( objects[ i ] );
-				debug_log( string_t( "[Debug] スイッチを押しました : " ) + ( switched ? "入った" : "入らなかった" ) );
+				s->requests.push_back( ecs::SwitchComponent::Request::TOGGLE );
+				debug_log( string_t( "[Debug] スイッチを押しました : " ) + ( s->state != ecs::SwitchComponent::State::BROKEN ? "入った" : "入らなかった" ) );
 			}
 		}
 	}
@@ -392,29 +392,30 @@ void GamePlayScene::update()
 
 	{
 		const ecs::EntityObject player = get_player_object();
-		camera_->update_with_player( player.get_location(), player.get_front(), get_player().eye_height, get_player().eye_depth, get_player_system()->is_dead( player_id_ ) );
+		camera_->update_with_player( player.get_location(), player.get_front(), get_player().eye_height, get_player().eye_depth, get_player_actor().is_dead() );
 	}
 	camera_->update();
 
 
-	// collision_check（当たった組を ecs::CollisionEventSystem に集め、互換の層が二重ディスパッチを呼ぶ。調べる順は以前と同じ : プレイヤー → ゴール → 全部）
-	get_object_updater()->check_collision_with( player_id_ );
+	// 当たり（調べる順は以前と同じ : プレイヤー → ゴール → 全部）
+	get_object_updater()->update_player_contact();
 
 	if ( get_physics_manager()->contact_pair_test( get_player_ref().get_rigid_body(), goal_.get_rigid_body() ) )
 	{
 		on_goal();
 	}
 
-	get_object_updater()->check_collision_all();
+	get_object_updater()->update_contact();
+	run_requested_stage_actions();
 
-	stage_timer_.mark( "当たり（check_collision）" );
+	stage_timer_.mark( "当たり" );
 
 	get_sound_manager()->set_listener_position( camera_->position().xyz() );
 	get_sound_manager()->set_listener_orientation( camera_->front().xyz(), camera_->up().xyz() );
 	get_sound_manager()->commit();
 
 	update_delayed_command();
-	update_balloon_sound();
+	update_action_bgm();
 	update_shadow();
 
 	look_.chase();
@@ -445,9 +446,11 @@ void GamePlayScene::update_main()
 {
 	read_player_input();
 
-	const ecs::PlayerInputComponent* input = get_entity_manager()->get_system< ecs::PlayerInputSystem >() ? get_entity_manager()->get_system< ecs::PlayerInputSystem >()->find_input( player_id_ ) : nullptr;
+	core::ecs::Entity* player = get_entity_manager()->find( player_id_ );
+	const auto* input = player ? player->get_component< ecs::PlayerInputComponent >() : nullptr;
+	auto* control = player ? player->get_component< ecs::PlayerControlComponent >() : nullptr;
 
-	if ( ! input )
+	if ( ! input || ! control )
 	{
 		return;
 	}
@@ -461,14 +464,16 @@ void GamePlayScene::update_main()
 	}
 
 	// プレイヤーの操作（ecs::PlayerInputSystem。以前はここでプレイヤーの関数を直接呼んでいた）。カメラの動きはプレイヤーの操作の結果を変えないので、操作の後にまとめる
-	ecs::PlayerInputSystem::View view;
+	ecs::PlayerControlComponent::View& view = control->view;
 	view.camera_rotate_x = camera_->rotate_degree_target().x();
 	view.camera_front = camera_->front();
 	view.rotation_speed_rate = rotation_speed_rate;
 	view.mouse_rotation_speed = get_mouse_rotation_speed();
 	view.is_mouse_look = ! get_oculus_rift();
 
-	const ecs::PlayerInputSystem::Result result = get_entity_manager()->get_system< ecs::PlayerInputSystem >()->update_player( player_id_, view );
+	get_object_updater()->update_input();
+
+	const ecs::PlayerControlComponent::Result result = control->result;
 
 	if ( ! result.is_dead )
 	{
@@ -494,7 +499,7 @@ void GamePlayScene::update_main()
 
 		camera_->rotate_degree_target().set_y( get_player_object().get_direction_degree() );
 
-		if ( get_player_system()->is_falling_to_die( player_id_ ) )
+		if ( get_player_actor().is_falling_to_die() )
 		{
 			// 落ちて死のうとしている場合は白くフェードアウトする
 
@@ -527,8 +532,8 @@ void GamePlayScene::update_main()
  */
 void GamePlayScene::read_player_input()
 {
-	auto* system = get_entity_manager()->get_system< ecs::PlayerInputSystem >();
-	ecs::PlayerInputComponent* found = system ? system->find_input( player_id_ ) : nullptr;
+	core::ecs::Entity* player = get_entity_manager()->find( player_id_ );
+	auto* found = player ? player->get_component< ecs::PlayerInputComponent >() : nullptr;
 
 	if ( ! found )
 	{
@@ -557,7 +562,7 @@ void GamePlayScene::read_player_input()
 	input.hmd_delta_yaw_degree = get_oculus_rift() ? math::radian_to_degree( get_oculus_rift()->get_delta_yaw() ) : 0.f;
 
 	// ホイールは、プレイヤーが生きている間だけ取り出す（以前と同じ。死んでいる間に回した分は、やり直した後に効く）
-	if ( ! get_player_system()->is_dead( player_id_ ) )
+	if ( ! get_player_actor().is_dead() )
 	{
 		input.wheel = get_input()->pop_mouse_wheel_queue();
 	}
@@ -658,7 +663,7 @@ string_t GamePlayScene::describe_player_state() const
 		p.is_on_footing, p.is_jumping, p.is_jumpable, p.is_on_ladder, p.is_facing_to_block, p.can_clamber, p.is_clambering, p.can_peer_down, p.can_throw,
 		action_modes[ static_cast< int >( p.action_mode ) ], p.is_action_pre_finish, p.step_speed, p.eye_height, p.eye_depth,
 		static_cast< int >( items.selected_item_type ), items.get_item_count( ecs::PlayerBehaviorComponent::ItemType::STONE ), items.get_item_count( ecs::PlayerBehaviorComponent::ItemType::ROCKET ), items.has_medal,
-		get_player_system()->is_dead( player_id_ ), get_player_system()->is_falling_to_die( player_id_ ), p.hp, camera_->fov(), camera_->position().x(), camera_->position().y(), camera_->position().z() );
+		get_player_actor().is_dead(), get_player_actor().is_falling_to_die(), p.hp, camera_->fov(), camera_->position().x(), camera_->position().y(), camera_->position().z() );
 
 	return buffer;
 }
@@ -696,38 +701,37 @@ void GamePlayScene::update_delayed_command()
 	}
 }
 
-void GamePlayScene::update_balloon_sound()
+/// 物体のイベント（スイッチが入った など）で頼まれたステージの動きを行う
+void GamePlayScene::run_requested_stage_actions()
 {
-	int_t balloon_sound_request = get_player().pop_balloon_sound_request();
+	// 行った先で物体が増減することがあるので、取り出してから行う
+	std::map< core::ecs::EntityId, std::vector< stage::Action > > requested;		// 作った順（Entity の番号の順）に行う
 
-	if ( balloon_sound_request >= 1 )
+	get_entity_manager()->for_each< ecs::StageActionComponent >( [ & requested ] ( core::ecs::EntityId id, ecs::StageActionComponent& c )
 	{
-		if ( balloon_sound_type_ == BalloonSoundType::MIX || balloon_sound_type_ == BalloonSoundType::SOLO )
+		if ( ! c.requests.empty() )
 		{
-			Sound* sound = get_sound_manager()->get_sound( "balloon" );
-
-			if ( sound )
-			{
-				sound->play( false );
-			}
+			requested[ id ].swap( c.requests );
 		}
-		else if ( balloon_sound_type_ == BalloonSoundType::SCALE )
+	} );
+
+	for ( const auto& [ id, actions ] : requested )
+	{
+		for ( const auto& action : actions )
 		{
-			int r = math::clamp( balloon_sound_request, 1, 7 );
-
-			for ( int n = 1; n <= 7; n++ )
-			{
-				if ( n != r )
-				{
-					stop_sound( ( std::string( "balloon-" ) + common::serialize( n ) ).c_str() );
-				}
-			}
-
-			play_sound( ( std::string( "balloon-" ) + common::serialize( r ) ).c_str() );
+			run_action( action );
 		}
 	}
+}
 
-	if ( get_player().action_mode == ecs::PlayerBehaviorComponent::ActionMode::BALLOON && ( balloon_sound_type_ == BalloonSoundType::SOLO || balloon_sound_type_ == BalloonSoundType::SCALE ) )
+/// 風船で浮いている間、ステージの設定（風船の音の種類）によって BGM を小さくする
+void GamePlayScene::update_action_bgm()
+{
+	using BalloonSoundType = ecs::PlayerBehaviorComponent::BalloonSoundType;
+
+	const BalloonSoundType type = get_player().balloon_sound_type;
+
+	if ( get_player().action_mode == ecs::PlayerBehaviorComponent::ActionMode::BALLOON && ( type == BalloonSoundType::SOLO || type == BalloonSoundType::SCALE ) )
 	{
 		action_bgm_after_timer_ = get_action_bgm_fade_delay();
 	}
@@ -750,10 +754,7 @@ void GamePlayScene::update_balloon_sound()
 
 	// プレイヤーの位置が決まった後で、持っている風船を手元に合わせ直す
 	// （物体の更新の中だけだと、プレイヤーより先に更新されたときに 1 フレーム遅れてぶれる。以前は const_cast で呼んでいた）
-	if ( const auto balloon = get_player().balloon )
-	{
-		get_object_updater()->update_balloon( * balloon );
-	}
+	get_object_updater()->update_held_balloon();
 }
 
 /**
@@ -791,7 +792,7 @@ void GamePlayScene::on_goal()
  * 開発用 : プレイヤーをメダル・風船・梯子・ゴールの所へ順に動かし、当たった結果をログに出す
  *
  * 環境変数 BLUE_SKY_DEBUG_VISIT_OBJECTS を設定したときだけ動く（本編の動きは変えない）。行き先はメダル・風船・梯子・ロケット・ゴールの順（あるものだけ）。
- * 当たりのイベント（ecs::CollisionEventSystem と互換の層）が、遊ばずに起きることを確かめるため。
+ * 当たりのイベント（ecs::PlayerContactSystem・ContactSystem）が、遊ばずに起きることを確かめるため。
  * 始まってから 60 フレーム後から 40 フレームごとに、次の物体の位置へプレイヤーを置いて速度を 0 にする。
  * 置いてから 3 フレーム後に、その結果（メダルを持っているか・風船につかまっているか・梯子に触れているか・ゴールしたか）を出す。
  * ゴールに着くとステージが終わるので、ゴールは最後にする
@@ -976,7 +977,7 @@ void GamePlayScene::debug_throw_stones()
 
 		get_player_ref().set_location( from );
 		get_player_ref().set_velocity( Vector::Zero );
-		get_player_system()->set_direction_degree( player_id_, math::radian_to_degree( std::atan2( to.x(), to.z() ) ) );
+		get_player_actor().set_direction_degree( math::radian_to_degree( std::atan2( to.x(), to.z() ) ) );
 	}
 	else if ( phase == throw_frame )
 	{
@@ -984,7 +985,7 @@ void GamePlayScene::debug_throw_stones()
 		direction.normalize();
 
 		const int count = get_player_inventory().get_item_count( ecs::PlayerBehaviorComponent::ItemType::STONE );
-		get_player_system()->throw_stone( player_id_, direction );
+		get_player_actor().throw_stone( direction );
 
 		debug_log( "[Debug] 石を" + name + "へ" + ( get_player_inventory().get_item_count( ecs::PlayerBehaviorComponent::ItemType::STONE ) < count ? "投げました" : "投げられませんでした" ) + "（残り " + std::to_string( get_player_inventory().get_item_count( ecs::PlayerBehaviorComponent::ItemType::STONE ) ) + " 個）" );
 	}
@@ -992,17 +993,17 @@ void GamePlayScene::debug_throw_stones()
 	{
 		string_t result = "不明";
 
-		auto* switches = get_entity_manager()->get_system< ecs::SwitchSystem >();
+		auto* entity = get_entity_manager()->find( target.get_entity_id() );
 
-		if ( const auto state = switches ? switches->get_state( target.get_entity_id() ) : std::nullopt )
+		if ( const auto* s = entity ? entity->get_component< ecs::SwitchComponent >() : nullptr )
 		{
-			result = * state == ecs::SwitchComponent::State::ON ? "入" : * state == ecs::SwitchComponent::State::OFF ? "切" : "壊れた";
+			result = s->state == ecs::SwitchComponent::State::ON ? "入" : s->state == ecs::SwitchComponent::State::OFF ? "切" : "壊れた";
 		}
-		else if ( const auto mode = get_entity_manager()->get_system< ecs::RobotBehaviorSystem >() ? get_entity_manager()->get_system< ecs::RobotBehaviorSystem >()->get_mode( target.get_entity_id() ) : std::nullopt )
+		else if ( const auto* robot = entity ? entity->get_component< ecs::RobotBehaviorComponent >() : nullptr )
 		{
-			result = * mode == ecs::RobotBehaviorComponent::Mode::SHUTDOWN ? "止まった" : "止まっていない";
+			result = robot->mode == ecs::RobotBehaviorComponent::Mode::SHUTDOWN ? "止まった" : "止まっていない";
 		}
-		else if ( auto* entity = get_entity_manager()->find( target.get_entity_id() ); entity && entity->get_component< ecs::BalloonHoldComponent >() )
+		else if ( entity && entity->get_component< ecs::BalloonHoldComponent >() )
 		{
 			result = ecs::EntityObject( entity ).is_dead() ? "割れた" : "割れていない";
 		}
@@ -1101,14 +1102,11 @@ void GamePlayScene::debug_log_actors()
 	// 番号 → 種類と状態（作った順 = 番号の順に出す）
 	std::map< core::ecs::EntityId, std::pair< string_t, string_t > > actors;
 
-	if ( auto* robots = get_entity_manager()->get_system< ecs::RobotBehaviorSystem >() )
+	for ( const auto id : get_object_factory()->find_all_of_kind( "robot" ) )
 	{
-		for ( const auto id : get_object_factory()->find_all_of_kind( "robot" ) )
+		if ( const auto* robot = get_entity_manager()->find( id )->get_component< ecs::RobotBehaviorComponent >() )
 		{
-			if ( const auto mode = robots->get_mode( id ) )
-			{
-				actors[ id ] = { "robot", robot_modes[ static_cast< int >( * mode ) ] };
-			}
+			actors[ id ] = { "robot", robot_modes[ static_cast< int >( robot->mode ) ] };
 		}
 	}
 
@@ -1149,7 +1147,7 @@ void GamePlayScene::update_clear()
 	target_position.set_z( target_position.z() - get_goal_camera_z_offset() + get_sound_manager()->get_sound( "fin" )->get_current_position() * get_goal_camera_z_speed() );
 
 	get_player_ref().set_location( get_player_object().get_location() * ( 1.f - get_goal_position_lerp() ) + target_position * get_goal_position_lerp() );
-	get_player_system()->set_direction_degree( player_id_, 0.f );
+	get_player_actor().set_direction_degree( 0.f );
 
 	camera_->rotate_degree_target().set( 0.f, get_player_object().get_direction_degree(), 0.f, 0.f );
 	camera_->set_rotate_chase_speed( get_camera_chase_speed_on_clear() );

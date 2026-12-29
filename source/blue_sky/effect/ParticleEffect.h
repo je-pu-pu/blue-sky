@@ -12,7 +12,7 @@
 /**
  * 粒子の効果（煙・土ぼこりなど、絵を貼った板を重ねて見せるもの）の設定と動き
  *
- * 新しい効果は、ParticleEffectSetting を 1 つ書いて ParticleEffectSystem::emit に渡せば出る（例 : Scene/ChaseSmoke.h）。
+ * 新しい効果は、ParticleEffectSetting を 1 つ書いて ParticleEffectComponent に入れれば出る（例 : Scene/ChaseSmoke.h）。
  * 粒 1 つの場所・大きさ・濃さは、出たときに決めた値と、出てからの時間だけで決まる（1 コマごとに積み上げない）ので、描かずにテストできる。
  */
 namespace blue_sky::effect

@@ -1,6 +1,7 @@
 #include "pch.h"
 
-#include <blue_sky/ecs/system/CollisionEventSystem.h>
+#include <blue_sky/ecs/CollisionQuery.h>
+#include <blue_sky/ecs/ContactEventList.h>
 #include <blue_sky/ecs/component/CollisionTraitsComponent.h>
 
 #include <core/ecs/EntityManager.h>
@@ -11,14 +12,15 @@
 #include <vector>
 
 /**
- * 当たりの振り分け（ecs::CollisionEventSystem）と、剛体の Entity の番号のタグから性質を引くレイ・壁の判定の決まりのテスト
+ * 当たりの振り分け（ecs::ContactEventList）と、剛体の Entity の番号のタグから性質を引くレイ・壁の判定の決まりのテスト
  *
  * 以前は userPointer の ActiveObject* をキャストして、その場で振り分けていた（ActiveObjectPhysics.cpp の on_collide）。
  * 振り分けの決まりは以前と同じ : 片方が地面なら、もう片方（生きていれば）が地面に当たる。両方が物体なら、両方とも生きていれば当たる
  */
 
-using blue_sky::ecs::CollisionEventSystem;
+using blue_sky::ecs::ContactEventList;
 using blue_sky::ecs::CollisionEventHandler;
+namespace collision = blue_sky::ecs::collision;
 using blue_sky::ecs::CollisionTraitsComponent;
 using core::ecs::EntityId;
 using core::ecs::EntityManager;
@@ -26,8 +28,8 @@ using core::ecs::EntityManager;
 namespace
 {
 
-using EventType = CollisionEventSystem::EventType;
-using Contact = CollisionEventSystem::Contact;
+using EventType = ContactEventList::EventType;
+using Contact = ContactEventList::Contact;
 
 /// 当たりの性質を持つ Entity を作る
 EntityId create_object( EntityManager& manager )
@@ -65,99 +67,93 @@ public:
 	}
 };
 
-CollisionEventSystem* add_system( EntityManager& manager )
-{
-	manager.add_system< CollisionEventSystem >( 0 );
-	return manager.get_system< CollisionEventSystem >();
-}
-
 } // namespace
 
 // ---- 振り分け ----
 
-TEST( CollisionEventSystemTest, 片方が地面なら_もう片方が地面に当たる_順はどちらでも )
+TEST( ContactEventListTest, 片方が地面なら_もう片方が地面に当たる_順はどちらでも )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto id = create_object( manager );
 
-	const auto e1 = system->classify( { std::nullopt, id } );
+	const auto e1 = events.classify( { std::nullopt, id } );
 	EXPECT_EQ( EventType::GROUND, e1.type );
 	EXPECT_EQ( id, e1.a );
 
-	const auto e2 = system->classify( { id, std::nullopt } );
+	const auto e2 = events.classify( { id, std::nullopt } );
 	EXPECT_EQ( EventType::GROUND, e2.type );
 	EXPECT_EQ( id, e2.a );
 }
 
-TEST( CollisionEventSystemTest, 両方とも地面なら何も起こさない )
+TEST( ContactEventListTest, 両方とも地面なら何も起こさない )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 
-	EXPECT_EQ( EventType::NONE, system->classify( { std::nullopt, std::nullopt } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { std::nullopt, std::nullopt } ).type );
 }
 
-TEST( CollisionEventSystemTest, 死んだ物体は地面にも物体にも当たらない )
+TEST( ContactEventListTest, 死んだ物体は地面にも物体にも当たらない )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto dead = create_object( manager );
 	const auto alive = create_object( manager );
 	traits_of( manager, dead )->is_dead = true;
 
-	EXPECT_EQ( EventType::NONE, system->classify( { std::nullopt, dead } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { dead, alive } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { alive, dead } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { std::nullopt, dead } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { dead, alive } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { alive, dead } ).type );
 }
 
-TEST( CollisionEventSystemTest, 二つの物体は集めた順のまま当たる )
+TEST( ContactEventListTest, 二つの物体は集めた順のまま当たる )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto a = create_object( manager );
 	const auto b = create_object( manager );
 
-	const auto e = system->classify( { b, a } );
+	const auto e = events.classify( { b, a } );
 	EXPECT_EQ( EventType::PAIR, e.type );
 	EXPECT_EQ( b, e.a );
 	EXPECT_EQ( a, e.b );
 }
 
-TEST( CollisionEventSystemTest, 消えた_Entity_のタグや性質を持たない_Entity_は何も起こさない )
+TEST( ContactEventListTest, 消えた_Entity_のタグや性質を持たない_Entity_は何も起こさない )
 {
 	// 以前なら消えた物を指すポインタだった所。地面としても扱わない
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto vanished = create_object( manager );
 	const auto alive = create_object( manager );
 	const auto plain = manager.create_entity()->get_id();	// 当たりの性質を持たない
 	manager.destroy_entity( vanished );
 
-	EXPECT_EQ( EventType::NONE, system->classify( { std::nullopt, vanished } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { vanished, alive } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { alive, vanished } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { alive, plain } ).type );
-	EXPECT_EQ( EventType::NONE, system->classify( { std::nullopt, 12345u } ).type );	// 作っていない番号
+	EXPECT_EQ( EventType::NONE, events.classify( { std::nullopt, vanished } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { vanished, alive } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { alive, vanished } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { alive, plain } ).type );
+	EXPECT_EQ( EventType::NONE, events.classify( { std::nullopt, 12345u } ).type );	// 作っていない番号
 }
 
 // ---- 集めて渡す ----
 
-TEST( CollisionEventSystemTest, 集めた順に渡し_渡したら空になる )
+TEST( ContactEventListTest, 集めた順に渡し_渡したら空になる )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto a = create_object( manager );
 	const auto b = create_object( manager );
 
-	system->add_contact( Contact{ a, b } );
-	system->add_contact( Contact{ std::nullopt, b } );
-	system->add_contact( Contact{ std::nullopt, std::nullopt } );
-	system->add_contact( Contact{ b, a } );
-	ASSERT_EQ( 4u, system->debug_contact_count() );
+	events.add_contact( Contact{ a, b } );
+	events.add_contact( Contact{ std::nullopt, b } );
+	events.add_contact( Contact{ std::nullopt, std::nullopt } );
+	events.add_contact( Contact{ b, a } );
+	ASSERT_EQ( 4u, events.debug_contact_count() );
 
 	RecordingHandler handler;
-	system->dispatch( handler );
+	events.dispatch( handler );
 
 	const std::vector< std::string > expected = {
 		"pair " + std::to_string( a ) + " " + std::to_string( b ),
@@ -165,61 +161,61 @@ TEST( CollisionEventSystemTest, 集めた順に渡し_渡したら空になる )
 		"pair " + std::to_string( b ) + " " + std::to_string( a ),
 	};
 	EXPECT_EQ( expected, handler.log );
-	EXPECT_EQ( 0u, system->debug_contact_count() );
+	EXPECT_EQ( 0u, events.debug_contact_count() );
 
-	system->dispatch( handler );	// 2 度目は何も渡さない
+	events.dispatch( handler );	// 2 度目は何も渡さない
 	EXPECT_EQ( 3u, handler.log.size() );
 }
 
-TEST( CollisionEventSystemTest, 先に渡した当たりで死んだ物体は後の当たりを起こさない )
+TEST( ContactEventListTest, 先に渡した当たりで死んだ物体は後の当たりを起こさない )
 {
 	// 以前もその場で is_dead を見ていた（例 : プレイヤーがメダルを取って消すと、同じフレームの残りの接点では取らない）
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto player = create_object( manager );
 	const auto medal = create_object( manager );
 
-	system->add_contact( Contact{ player, medal } );
-	system->add_contact( Contact{ player, medal } );	// 同じ組の 2 つ目の接点
-	system->add_contact( Contact{ std::nullopt, medal } );
+	events.add_contact( Contact{ player, medal } );
+	events.add_contact( Contact{ player, medal } );	// 同じ組の 2 つ目の接点
+	events.add_contact( Contact{ std::nullopt, medal } );
 
 	RecordingHandler handler;
 	handler.on_pair = [ & ] ( EntityId, EntityId b ) { traits_of( manager, b )->is_dead = true; };	// メダルを取る（kill）
 
-	system->dispatch( handler );
+	events.dispatch( handler );
 
 	ASSERT_EQ( 1u, handler.log.size() );
 	EXPECT_EQ( "pair " + std::to_string( player ) + " " + std::to_string( medal ), handler.log[ 0 ] );
 }
 
-TEST( CollisionEventSystemTest, 剛体のタグから集め_性質を引く )
+TEST( ContactEventListTest, 剛体のタグから集め_性質を引く )
 {
 	EntityManager manager;
-	auto* system = add_system( manager );
+	ContactEventList events( & manager );
 	const auto id = create_object( manager );
 
 	// PhysicsManager の接触の判定が渡すタグ（地面はタグ無し）
 	const std::optional< EntityId > tagged = id;
 	const std::optional< EntityId > ground;
 
-	system->add_contact( ground, tagged );
+	events.add_contact( ground, tagged );
 
 	RecordingHandler handler;
-	system->dispatch( handler );
+	events.dispatch( handler );
 	ASSERT_EQ( 1u, handler.log.size() );
 	EXPECT_EQ( "ground " + std::to_string( id ), handler.log[ 0 ] );
 
-	EXPECT_EQ( traits_of( manager, id ), CollisionEventSystem::find_traits( & manager, tagged ) );
-	EXPECT_EQ( nullptr, CollisionEventSystem::find_traits( & manager, ground ) );
-	EXPECT_EQ( nullptr, CollisionEventSystem::find_traits( nullptr, tagged ) );
-	EXPECT_FALSE( CollisionEventSystem::is_vanished( & manager, tagged ) );
-	EXPECT_FALSE( CollisionEventSystem::is_vanished( & manager, ground ) );
+	EXPECT_EQ( traits_of( manager, id ), collision::find_traits( & manager, tagged ) );
+	EXPECT_EQ( nullptr, collision::find_traits( & manager, ground ) );
+	EXPECT_EQ( nullptr, collision::find_traits( nullptr, tagged ) );
+	EXPECT_FALSE( collision::is_vanished( & manager, tagged ) );
+	EXPECT_FALSE( collision::is_vanished( & manager, ground ) );
 
 	manager.destroy_entity( id );
-	EXPECT_EQ( nullptr, CollisionEventSystem::find_traits( & manager, tagged ) );
-	EXPECT_TRUE( CollisionEventSystem::is_vanished( & manager, tagged ) );
+	EXPECT_EQ( nullptr, collision::find_traits( & manager, tagged ) );
+	EXPECT_TRUE( collision::is_vanished( & manager, tagged ) );
 }
-// ---- レイの判定（以前の ClosestNotMe。今は PhysicsManager::ray_test_closest と CollisionEventSystem::is_ray_target） ----
+// ---- レイの判定（以前の ClosestNotMe。今は PhysicsManager::ray_test_closest と collision::is_ray_target） ----
 
 namespace
 {
@@ -251,12 +247,12 @@ core::physics::RigidBody make_plate( core::physics::PhysicsManager& physics, flo
 core::physics::RayHit cast_down( const core::physics::PhysicsManager& physics, const EntityManager& manager, const core::physics::RigidBody* me, bool include_soft_footing )
 {
 	return physics.ray_test_closest( core::math::Vector( 0.f, 100.f, 0.f ), core::math::Vector( 0.f, -100.f, 0.f ), me, nullptr,
-		[ & manager, include_soft_footing ] ( std::optional< EntityId > tag ) { return CollisionEventSystem::is_ray_target( & manager, tag, include_soft_footing ); } );
+		[ & manager, include_soft_footing ] ( std::optional< EntityId > tag ) { return collision::is_ray_target( & manager, tag, include_soft_footing ); } );
 }
 
 } // namespace
 
-TEST( CollisionEventSystemTest, レイは自分_死んだ物体_すり抜ける物体_柔らかい物体_消えた物体を通り抜け_地面に当たる )
+TEST( ContactEventListTest, レイは自分_死んだ物体_すり抜ける物体_柔らかい物体_消えた物体を通り抜け_地面に当たる )
 {
 	EntityManager manager;
 	core::physics::PhysicsManager physics;
@@ -299,7 +295,7 @@ TEST( CollisionEventSystemTest, レイは自分_死んだ物体_すり抜ける�
 	EXPECT_EQ( std::optional< EntityId >( me_id ), cast_down( physics, manager, nullptr, false ).entity );
 }
 
-TEST( CollisionEventSystemTest, 壁の判定は消えた物体と塞がない物体を数えず_地面と塞ぐ物体を数える )
+TEST( ContactEventListTest, 壁の判定は消えた物体と塞がない物体を数えず_地面と塞ぐ物体を数える )
 {
 	EntityManager manager;
 
@@ -312,9 +308,9 @@ TEST( CollisionEventSystemTest, 壁の判定は消えた物体と塞がない物
 	manager.destroy_entity( vanished_id );
 
 	// 以前のプレイヤーの WithoutMeContactResultCallback と同じ決まり
-	EXPECT_TRUE( CollisionEventSystem::is_block( & manager, std::nullopt ) );					// 地面・ステージの当たりの形
-	EXPECT_TRUE( CollisionEventSystem::is_block( & manager, block_id ) );
-	EXPECT_FALSE( CollisionEventSystem::is_block( & manager, open_id ) );
-	EXPECT_FALSE( CollisionEventSystem::is_block( & manager, vanished_id ) );
-	EXPECT_TRUE( CollisionEventSystem::is_block( & manager, manager.create_entity()->get_id() ) );	// 性質を持たない Entity は数える
+	EXPECT_TRUE( collision::is_block( & manager, std::nullopt ) );					// 地面・ステージの当たりの形
+	EXPECT_TRUE( collision::is_block( & manager, block_id ) );
+	EXPECT_FALSE( collision::is_block( & manager, open_id ) );
+	EXPECT_FALSE( collision::is_block( & manager, vanished_id ) );
+	EXPECT_TRUE( collision::is_block( & manager, manager.create_entity()->get_id() ) );	// 性質を持たない Entity は数える
 }

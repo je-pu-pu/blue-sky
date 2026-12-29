@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <blue_sky/ecs/system/ObjectAnimationSystem.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
 #include <blue_sky/ecs/component/AnimationComponent.h>
@@ -51,6 +52,7 @@ TEST( ObjectRenderDataSystemTest, 描画の部品と位置の両方を持つ_Ent
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	create_render_entity( manager );
@@ -68,6 +70,7 @@ TEST( ObjectRenderDataSystemTest, 描く対象は作った順に並ぶ )
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	std::vector< core::ecs::EntityId > ids;
@@ -90,6 +93,7 @@ TEST( ObjectRenderDataSystemTest, Entity_を消すと描く対象から外れる
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	auto* a = create_render_entity( manager );
@@ -109,6 +113,7 @@ TEST( ObjectRenderDataSystemTest, 消したり付け直したりしても作っ�
 	// 一覧は、足すときは末尾に足し、外すときは印を付けて次に読むときにまとめて詰める（以前は増減のたびに並べ替えていた）
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	std::vector< core::ecs::Entity* > entities;
@@ -140,7 +145,7 @@ TEST( ObjectRenderDataSystemTest, 消したり付け直したりしても作っ�
 		EXPECT_EQ( nullptr, targets[ n ].animation );
 	}
 
-	system->update_animations();	// 消した物体のアニメーションを回さない（落ちない）
+	manager.update();	// 消した物体のアニメーションを回さない（落ちない）
 }
 
 TEST( ObjectRenderDataSystemTest, System_を後から足すと番号の順に並べる )
@@ -160,6 +165,7 @@ TEST( ObjectRenderDataSystemTest, System_を後から足すと番号の順に並
 	ids.push_back( create_render_entity( manager )->get_id() );
 
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	const auto& targets = manager.get_system< ObjectRenderDataSystem >()->get_render_targets();
 
 	const std::vector< core::ecs::EntityId > expected = { ids[ 1 ], ids[ 3 ], ids[ 4 ], ids[ 5 ], ids[ 6 ] };
@@ -175,6 +181,7 @@ TEST( ObjectRenderDataSystemTest, 部品を外すと描く対象から外れる 
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	auto* entity = create_render_entity( manager );
@@ -192,6 +199,7 @@ TEST( ObjectRenderDataSystemTest, System_を後から足しても既にある_En
 	create_render_entity( manager );
 
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 
 	EXPECT_EQ( 1u, manager.get_system< ObjectRenderDataSystem >()->get_render_targets().size() );
 }
@@ -200,6 +208,7 @@ TEST( ObjectRenderDataSystemTest, アニメーションの部品は後から足�
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	auto* entity = create_render_entity( manager );
@@ -217,6 +226,7 @@ TEST( ObjectRenderDataSystemTest, 描く対象はアニメーションを持ち_
 	// 以前は毎フレーム、描く対象ごとに Entity とアニメーションの部品を引いていた。今は付け外しを知って一覧を作り直す
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	auto* plain = create_render_entity( manager );
@@ -234,7 +244,7 @@ TEST( ObjectRenderDataSystemTest, 描く対象はアニメーションを持ち_
 	EXPECT_EQ( animated->get_id(), system->get_render_targets()[ 1 ].id );
 	EXPECT_EQ( animation, system->get_render_targets()[ 1 ].animation );
 
-	system->update_animations();	// 再生器（player）の無いアニメーションの部品でも落ちない
+	manager.update();	// 再生器（player）の無いアニメーションの部品でも落ちない
 
 	animated->remove_component< AnimationComponent >();
 
@@ -242,7 +252,7 @@ TEST( ObjectRenderDataSystemTest, 描く対象はアニメーションを持ち_
 	EXPECT_EQ( nullptr, system->get_render_targets()[ 1 ].animation );
 	EXPECT_EQ( nullptr, system->get_animation( animated->get_id() ) );
 
-	system->update_animations();
+	manager.update();
 }
 
 TEST( ObjectRenderDataSystemTest, System_を後から足してもアニメーションを引ける )
@@ -252,6 +262,7 @@ TEST( ObjectRenderDataSystemTest, System_を後から足してもアニメーシ
 	auto* animation = entity->add_component< AnimationComponent >();
 
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 	auto* system = manager.get_system< ObjectRenderDataSystem >();
 
 	ASSERT_EQ( 1u, system->get_render_targets().size() );
@@ -263,10 +274,11 @@ TEST( ObjectRenderDataSystemTest, GraphicsManager_が無ければ定数を書か
 {
 	EntityManager manager;
 	manager.add_system< ObjectRenderDataSystem >( 0, nullptr );
+	manager.add_system< blue_sky::ecs::ObjectAnimationSystem >( 1 );
 
 	auto* entity = create_render_entity( manager );
 	manager.get_system< ObjectRenderDataSystem >()->update_render_data();
-	manager.get_system< ObjectRenderDataSystem >()->update_animations();	// アニメーションの部品が無くても落ちない
+	manager.update();	// アニメーションの部品が無くても落ちない
 
 	EXPECT_FALSE( entity->get_component< ObjectRenderComponent >()->prev_world_valid );
 }

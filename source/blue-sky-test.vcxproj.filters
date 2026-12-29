@@ -87,7 +87,7 @@
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
-    <ClCompile Include="test\ecs\CollisionEventSystemTest.cpp">
+    <ClCompile Include="test\ecs\ContactEventListTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
     <ClCompile Include="test\physics\EntityTagTest.cpp">
@@ -109,6 +109,9 @@
       <Filter>test\math</Filter>
     </ClCompile>
     <ClCompile Include="test\ecs\MoveToTargetSystemTest.cpp">
+      <Filter>test\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="test\ecs\SoundSystemTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
     <ClCompile Include="test\ecs\ObjectFactoryTest.cpp">
@@ -251,6 +254,12 @@
       <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="test\pch.h" />
+    <ClInclude Include="test\ecs\ManualContext.h">
+      <Filter>test\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="test\sound\FakeSound.h">
+      <Filter>test\sound</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

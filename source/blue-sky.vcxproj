@@ -26,7 +26,6 @@
     <ClCompile Include="blue_sky\dev\DevOptions.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\EffectStateDesc.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PhysicsSyncSystem.cpp" />
-    <ClCompile Include="blue_sky\ecs\system\CollisionEventSystem.cpp" />
     <ClCompile Include="core\graphics\EffectParser.cpp" />
     <ClCompile Include="blue_sky\RawInput.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\MsdfTextRenderer.cpp" />
@@ -69,6 +68,12 @@
     <ClCompile Include="blue_sky\GameObjectRef.cpp" />
     <ClCompile Include="blue_sky\ecs\ObjectBody.cpp" />
     <ClCompile Include="blue_sky\ecs\EntityObject.cpp" />
+    <ClCompile Include="blue_sky\ecs\PlayerObject.cpp" />
+    <ClCompile Include="blue_sky\ecs\PlayerInventoryObject.cpp" />
+    <ClCompile Include="blue_sky\ecs\MoveToTarget.cpp" />
+    <ClCompile Include="blue_sky\ecs\SoundRequest.cpp" />
+    <ClCompile Include="blue_sky\ecs\CollisionQuery.cpp" />
+    <ClCompile Include="blue_sky\ecs\ContactEventList.cpp" />
     <ClCompile Include="blue_sky\ecs\system\TranslationSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\SpinSystem.cpp" />
     <ClCompile Include="blue_sky\App.cpp" />
@@ -102,13 +107,12 @@
     <ClCompile Include="core\ecs\System.cpp" />
     <ClCompile Include="core\ecs\system\ParticleRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\FpsPlayerControlSystem.cpp" />
-    <ClCompile Include="blue_sky\ecs\system\TargetRegistrySystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PerceptionSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\AlertSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PatrolSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\AlarmPropagationSystem.cpp" />
-    <ClCompile Include="blue_sky\ecs\system\SmokeRegistrySystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ParticleEffectSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\ParticleEffectRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\BalloonSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ObjectRenderDataSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\MoveToTargetSystem.cpp" />
@@ -185,13 +189,15 @@
     <ClCompile Include="blue_sky\ecs\system\ContactCacheSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\SwitchSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\BalloonHoldSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\ContactSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\SoundSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\ObjectAnimationSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\GirlSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\RobotBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerInputSystem.cpp" />
     <ClCompile Include="blue_sky\ObjectUpdater.cpp" />
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp" />
-    <ClCompile Include="blue_sky\ecs\system\PlayerInventorySystem.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="core\graphics\DebugDraw.h" />
@@ -204,7 +210,6 @@
     <ClInclude Include="blue_sky\ecs\component\PhysicsBodyComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\PhysicsSyncSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\CollisionTraitsComponent.h" />
-    <ClInclude Include="blue_sky\ecs\system\CollisionEventSystem.h" />
     <ClInclude Include="core\physics\EntityTag.h" />
     <ClInclude Include="blue_sky\graphics\shader\AllShaders.h" />
     <ClInclude Include="core\graphics\RenderTargetTextureOptions.h" />
@@ -272,6 +277,13 @@
     <ClInclude Include="blue_sky\GameObjectRef.h" />
     <ClInclude Include="blue_sky\ecs\ObjectBody.h" />
     <ClInclude Include="blue_sky\ecs\EntityObject.h" />
+    <ClInclude Include="blue_sky\ecs\PlayerObject.h" />
+    <ClInclude Include="blue_sky\ecs\PlayerInventoryObject.h" />
+    <ClInclude Include="blue_sky\ecs\MoveToTarget.h" />
+    <ClInclude Include="blue_sky\ecs\SoundRequest.h" />
+    <ClInclude Include="blue_sky\ecs\CollisionQuery.h" />
+    <ClInclude Include="blue_sky\ecs\ContactEventList.h" />
+    <ClInclude Include="blue_sky\ecs\SystemPhase.h" />
     <ClInclude Include="blue_sky\ecs\system\TranslationSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\SpinSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\PickupComponent.h" />
@@ -369,13 +381,12 @@
     <ClInclude Include="core\ecs\Entity.h" />
     <ClInclude Include="core\ecs\System.h" />
     <ClInclude Include="blue_sky\ecs\system\FpsPlayerControlSystem.h" />
-    <ClInclude Include="blue_sky\ecs\system\TargetRegistrySystem.h" />
     <ClInclude Include="blue_sky\ecs\system\PerceptionSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\AlertSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\PatrolSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\AlarmPropagationSystem.h" />
-    <ClInclude Include="blue_sky\ecs\system\SmokeRegistrySystem.h" />
     <ClInclude Include="blue_sky\ecs\system\ParticleEffectSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\ParticleEffectRenderSystem.h" />
     <ClInclude Include="blue_sky\ai\EnemyPerception.h" />
     <ClInclude Include="blue_sky\ecs\system\BalloonSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\ObjectRenderDataSystem.h" />
@@ -512,19 +523,24 @@
     <ClInclude Include="blue_sky\ecs\Flicker.h" />
     <ClInclude Include="blue_sky\ecs\component\BalloonHoldComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\BalloonHoldSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\ContactSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\SoundSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\ObjectAnimationSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\FlickerComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\GirlComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\GirlSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\RobotBehaviorComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\RobotBehaviorSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInputComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\PlayerControlComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\StageActionComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\SoundComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerBehaviorComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\PlayerBehaviorSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\PlayerInputSystem.h" />
     <ClInclude Include="blue_sky\ObjectUpdater.h" />
     <ClInclude Include="blue_sky\ecs\ContactRules.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h" />
-    <ClInclude Include="blue_sky\ecs\system\PlayerInventorySystem.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="blue-sky.config">

@@ -47,7 +47,7 @@ namespace blue_sky
 	namespace ecs
 	{
 		class EntityObject;
-		class PlayerBehaviorSystem;
+		struct PlayerObject;
 		struct PlayerBehaviorComponent;
 		struct PlayerInventoryComponent;
 	}
@@ -68,14 +68,6 @@ public:
 	using CommandCall			= std::function< void() >;
 	using CommandCallList		= std::list< CommandCall >;
 	using DelayedCommandList	= std::list< std::unique_ptr< DelayedCommand > >;
-
-	enum class BalloonSoundType
-	{
-		NONE = 0,				// サウンドなし
-		MIX,					// サウンドを BGM とミックス
-		SOLO,					// BGM を消してサウンドのみ再生
-		SCALE,					// BGM を消して音階を再生
-	};
 
 private:
 	int debug_press_switches_frame_ = 0;		///< 開発用 : BLUE_SKY_DEBUG_PRESS_SWITCHES でスイッチを押すまでのフレーム数を数える
@@ -132,8 +124,6 @@ private:
 
 	stage::StageLook					look_;					///< ステージの見た目（光の位置・色・線の揺れ。ステージの set・fade が変える）
 
-	BalloonSoundType					balloon_sound_type_;
-
 	CommandCallList						stage_setup_command_call_list_;
 	DelayedCommandList					delayed_command_list_;
 
@@ -177,8 +167,8 @@ protected:
 
 	void restart();
 
-	/// プレイヤーの行動の System・部品・位置の窓口（部品はプレイヤーがいなければ空の部品）
-	ecs::PlayerBehaviorSystem* get_player_system() const;
+	/// プレイヤーを操作する窓口・部品・位置の窓口（部品はプレイヤーがいなければ空の部品）
+	ecs::PlayerObject get_player_actor() const;
 	ecs::PlayerBehaviorComponent& get_player() const;
 	ecs::PlayerInventoryComponent& get_player_inventory() const;
 	ecs::EntityObject get_player_object() const;
@@ -197,7 +187,8 @@ protected:
 	void update_delayed_command();
 	void clear_delayed_command();
 
-	void update_balloon_sound();
+	void run_requested_stage_actions();
+	void update_action_bgm();
 	void update_shadow();
 	
 	/// ステージの動きを 1 つ行う（時間を置く動きは delayed_command_list_ に預ける）

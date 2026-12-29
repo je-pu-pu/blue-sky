@@ -1,5 +1,10 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
+#include <blue_sky/ecs/component/SoundComponent.h>
+#include <blue_sky/ecs/component/StageActionComponent.h>
+
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/ContactRules.h>
@@ -48,7 +53,11 @@ struct Fixture
 {
 	core::physics::PhysicsManager physics;
 	EntityManager manager;
-	ObjectFactory factory{ & manager, & physics, nullptr };
+	ManualContext context{ & physics };
+	ObjectFactory factory{ & manager, & physics, nullptr, & context };
+
+	/// 1 つの段階の System を動かす
+	void run( int priority, float_t delta = 0.f, float_t elapsed = 0.f ) { context.run( manager, priority, delta, elapsed ); }
 
 	/// プレイヤー（ECS だけの物体）を作り、剛体も作る（段階 6 までは GameObject の仮想関数を実装した偽物を使っていた）
 	EntityId create_player()
@@ -137,13 +146,10 @@ TEST( LadderStoneSwitchTest, 梯子に触れると相手に知らせ_反応し�
 	EXPECT_TRUE( cache->cache.is_cached( player ) );
 
 	// 0.5 秒で忘れる（ContactCacheSystem が減らす）
-	auto* system = f.manager.get_system< blue_sky::ecs::ContactCacheSystem >();
-	ASSERT_NE( system, nullptr );
-
-	system->update_caches( 0.3f );
+	f.run( phase::CONTACT_CACHE, 0.3f );
 	EXPECT_TRUE( cache->cache.is_cached( player ) );
 
-	system->update_caches( 0.3f );
+	f.run( phase::CONTACT_CACHE, 0.3f );
 	EXPECT_FALSE( cache->cache.is_cached( player ) );
 
 	// やり直すと忘れる
@@ -190,12 +196,9 @@ TEST( LadderStoneSwitchTest, 石は毎フレーム_1_度ずつ回る )
 	const auto id = f.create( "stone" );
 	f.factory.restart();
 
-	auto* system = f.manager.get_system< blue_sky::ecs::SpinSystem >();
-	ASSERT_NE( system, nullptr );
-
 	// 以前の Stone::update : set_direction_degree( get_direction_degree() + 1.f )（経った時間によらない）
-	system->update_spins( 0.5f );
-	system->update_spins( 0.001f );
+	f.run( phase::SPIN, 0.5f );
+	f.run( phase::SPIN, 0.001f );
 
 	EXPECT_FLOAT_EQ( f.entity( id )->get_component< blue_sky::ecs::SimpleObjectComponent >()->direction_degree, 2.f );
 }
@@ -253,9 +256,11 @@ TEST( LadderStoneSwitchTest, 拾った石を窓口で投げると生き返り_�
 namespace
 {
 
+/// 部品に頼まれたことを行ってから、状態を見る
 blue_sky::ecs::SwitchComponent::State state_of( Fixture& f, EntityId id )
 {
-	return * f.manager.get_system< blue_sky::ecs::SwitchSystem >()->get_state( id );
+	f.run( phase::SWITCH );
+	return f.entity( id )->get_component< blue_sky::ecs::SwitchComponent >()->state;
 }
 
 } // namespace
@@ -310,44 +315,89 @@ TEST( LadderStoneSwitchTest, 空間スイッチはすり抜ける箱で_足元�
 	EXPECT_TRUE( is_near( e->get_component< blue_sky::ecs::SimpleObjectComponent >()->default_gravity, Vector::Zero ) );
 }
 
-TEST( LadderStoneSwitchTest, スイッチの切り替えで入と切のイベントを加えた順に呼び_壊れると変わらない )
+namespace
 {
-	Fixture f;
 
-	const auto id = f.create( "switch" );
-	auto* system = f.manager.get_system< blue_sky::ecs::SwitchSystem >();
-
-	std::vector< std::string > called;
-	f.factory.get_ref( id ).add_event_handler( "turn-on", [ & ] { called.push_back( "on-1" ); } );
-	f.factory.get_ref( id ).add_event_handler( "turn-on", [ & ] { called.push_back( "on-2" ); } );
-	f.factory.get_ref( id ).add_event_handler( "turn-off", [ & ] { called.push_back( "off" ); } );
-
-	EXPECT_TRUE( system->do_switch( id ) );
-	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::ON );
-	EXPECT_EQ( called, ( std::vector< std::string >{ "on-1", "on-2" } ) );
-
-	EXPECT_TRUE( system->do_switch( id ) );
-	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::OFF );
-	EXPECT_EQ( called.back(), "off" );
-
-	// 壊すと以後は切り替わらない（イベントも呼ばない）
-	EXPECT_TRUE( system->do_break( id ) );
-	EXPECT_FALSE( system->do_break( id ) );
-	EXPECT_FALSE( system->do_switch( id ) );
-	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::BROKEN );
-	EXPECT_EQ( called.size(), 3u );
+/// 名前（where.file）で見分ける、中身の無いステージの動き
+blue_sky::stage::EventHandlerDesc make_handler( const char* event, const char* name )
+{
+	blue_sky::stage::EventHandlerDesc handler;
+	handler.event = event;
+	handler.action.where.file = name;
+	return handler;
 }
 
-TEST( LadderStoneSwitchTest, ステージのアクションの入と切と壊すはイベントを呼ばない_ほかのアクションは受け付けない )
+/// スイッチが頼んでいるステージの動きの名前（行うのはシーン）
+std::vector< std::string > requested_actions( Fixture& f, EntityId id )
+{
+	std::vector< std::string > names;
+
+	for ( const auto& a : f.entity( id )->get_component< blue_sky::ecs::StageActionComponent >()->requests )
+	{
+		names.push_back( a.where.file );
+	}
+
+	return names;
+}
+
+} // namespace
+
+TEST( LadderStoneSwitchTest, スイッチの切り替えで入と切のステージの動きを書いた順に頼み_壊れると変わらない )
+{
+	Fixture f;
+
+	const auto id = f.create( "switch" );
+	using Request = blue_sky::ecs::SwitchComponent::Request;
+	auto& requests = f.entity( id )->get_component< blue_sky::ecs::SwitchComponent >()->requests;
+
+	f.factory.get_ref( id ).add_event_handler( make_handler( "turn-on", "on-1" ) );
+	f.factory.get_ref( id ).add_event_handler( make_handler( "turn-on", "on-2" ) );
+	f.factory.get_ref( id ).add_event_handler( make_handler( "turn-off", "off" ) );
+
+	requests.push_back( Request::TOGGLE );
+	EXPECT_TRUE( requested_actions( f, id ).empty() );		// 頼んだだけでは変わらない
+	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::ON );
+	EXPECT_EQ( requested_actions( f, id ), ( std::vector< std::string >{ "on-1", "on-2" } ) );
+
+	requests.push_back( Request::TOGGLE );
+	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::OFF );
+	EXPECT_EQ( requested_actions( f, id ), ( std::vector< std::string >{ "on-1", "on-2", "off" } ) );
+
+	// 壊すと以後は切り替わらない（動きも頼まない）
+	requests = { Request::BREAK, Request::BREAK, Request::TOGGLE };
+	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::BROKEN );
+	EXPECT_EQ( requested_actions( f, id ).size(), 3u );
+}
+
+TEST( LadderStoneSwitchTest, スイッチの音は_SoundComponent_に頼み_空間スイッチは頼まない )
+{
+	Fixture f;
+
+	const auto id = f.create( "switch" );
+	const auto area = f.factory.create_area_switch( 2.f, 2.f, 2.f );
+
+	for ( const auto s : { id, area } )
+	{
+		f.entity( s )->get_component< blue_sky::ecs::SwitchComponent >()->requests.push_back( blue_sky::ecs::SwitchComponent::Request::TOGGLE );
+	}
+
+	f.run( phase::SWITCH );
+
+	const auto& requests = f.entity( id )->get_component< blue_sky::ecs::SoundComponent >()->requests;
+	ASSERT_EQ( requests.size(), 1u );
+	EXPECT_EQ( requests[ 0 ].name, "switch-on" );
+	EXPECT_EQ( f.entity( area )->get_component< blue_sky::ecs::SoundComponent >(), nullptr );
+}
+
+TEST( LadderStoneSwitchTest, ステージのアクションの入と切と壊すは動きを頼まない_ほかのアクションは受け付けない )
 {
 	Fixture f;
 
 	const auto id = f.create( "switch" );
 
-	int called = 0;
 	GameObjectRef s = f.factory.get_ref( id );
-	s.add_event_handler( "turn-on", [ & ] { called++; } );
-	s.add_event_handler( "turn-off", [ & ] { called++; } );
+	s.add_event_handler( make_handler( "turn-on", "on" ) );
+	s.add_event_handler( make_handler( "turn-off", "off" ) );
 
 	s.action( "turn-on" );
 	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::ON );
@@ -361,7 +411,25 @@ TEST( LadderStoneSwitchTest, ステージのアクションの入と切と壊す
 	s.action( "break" );
 	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::BROKEN );
 
-	EXPECT_EQ( called, 0 );
+	EXPECT_TRUE( requested_actions( f, id ).empty() );
+}
+
+TEST( LadderStoneSwitchTest, やり直すと_まだ行っていない頼みごとを捨てる )
+{
+	Fixture f;
+
+	const auto id = f.create( "switch" );
+	f.factory.get_ref( id ).add_event_handler( make_handler( "turn-on", "on" ) );
+
+	f.entity( id )->get_component< blue_sky::ecs::SwitchComponent >()->requests.push_back( blue_sky::ecs::SwitchComponent::Request::TOGGLE );
+	f.run( phase::SWITCH );
+	f.factory.get_ref( id ).action( "break" );
+	f.factory.restart();
+
+	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::OFF );
+	EXPECT_TRUE( requested_actions( f, id ).empty() );
+	EXPECT_TRUE( f.entity( id )->get_component< blue_sky::ecs::SoundComponent >()->requests.empty() );
+	EXPECT_EQ( f.entity( id )->get_component< blue_sky::ecs::StageActionComponent >()->handlers.size(), 1u );	// 決まりは残る
 }
 
 TEST( LadderStoneSwitchTest, イベントを持たない物体はイベントを受け取らない )
@@ -370,11 +438,11 @@ TEST( LadderStoneSwitchTest, イベントを持たない物体はイベントを
 
 	const auto id = f.create( "ladder" );
 
-	int called = 0;
-	f.factory.get_ref( id ).add_event_handler( "turn-on", [ & ] { called++; } );
+	f.factory.get_ref( id ).add_event_handler( make_handler( "turn-on", "on" ) );
 
-	EXPECT_EQ( f.manager.get_system< blue_sky::ecs::SwitchSystem >()->get_state( id ), std::nullopt );
-	EXPECT_EQ( called, 0 );
+	f.run( phase::SWITCH );
+	EXPECT_EQ( f.entity( id )->get_component< blue_sky::ecs::SwitchComponent >(), nullptr );
+	EXPECT_EQ( f.entity( id )->get_component< blue_sky::ecs::StageActionComponent >(), nullptr );
 }
 
 TEST( LadderStoneSwitchTest, プレイヤーが速く触れると切り替わり_0_5_秒は同じプレイヤーで切り替わらない )
@@ -398,14 +466,14 @@ TEST( LadderStoneSwitchTest, プレイヤーが速く触れると切り替わり
 	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::OFF );
 
 	// 触れ続けると覚え直すので、0.5 秒触れずにいてから
-	f.manager.get_system< blue_sky::ecs::ContactCacheSystem >()->update_caches( 0.6f );
+	f.run( phase::CONTACT_CACHE, 0.6f );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( player ), * f.entity( id ) );
 	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::ON );
 
 	// プレイヤーでない物体（敵）は速くても切り替えない
 	const auto robot = f.create( "robot" );
 	f.factory.get_ref( robot ).set_velocity( Vector( 1.f, 0.f, 0.f ) );
-	f.manager.get_system< blue_sky::ecs::ContactCacheSystem >()->update_caches( 0.6f );
+	f.run( phase::CONTACT_CACHE, 0.6f );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( robot ), * f.entity( id ) );
 	EXPECT_EQ( state_of( f, id ), blue_sky::ecs::SwitchComponent::State::ON );
 }
@@ -425,7 +493,7 @@ TEST( LadderStoneSwitchTest, 速く飛ぶ石はスイッチを切り替え_空�
 	EXPECT_EQ( state_of( f, s ), blue_sky::ecs::SwitchComponent::State::OFF );
 
 	// 速い石（どちらの順で渡しても同じ。覚えている間は変わらないので、忘れてから）
-	f.manager.get_system< blue_sky::ecs::ContactCacheSystem >()->update_caches( 0.6f );
+	f.run( phase::CONTACT_CACHE, 0.6f );
 	f.factory.get_ref( stone ).set_velocity( Vector( 0.f, 0.f, 8.f ) );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( s ), * f.entity( stone ) );
 	EXPECT_EQ( state_of( f, s ), blue_sky::ecs::SwitchComponent::State::ON );

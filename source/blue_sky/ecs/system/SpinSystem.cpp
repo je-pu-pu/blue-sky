@@ -1,5 +1,7 @@
 #include "SpinSystem.h"
 
+#include <GameObject/GameObjectContext.h>
+
 #include <blue_sky/ecs/EntityObject.h>
 
 #include <core/ecs/EntityManager.h>
@@ -7,8 +9,10 @@
 namespace blue_sky::ecs
 {
 
-void SpinSystem::update_spins( float_t delta_time )
+void SpinSystem::update()
 {
+	const float_t delta_time = context_->get_delta_time();
+
 	for ( auto& i : get_component_list() )
 	{
 		const SpinComponent* spin = std::get< SpinComponent* >( i.second );

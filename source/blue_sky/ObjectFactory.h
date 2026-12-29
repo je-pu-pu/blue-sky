@@ -1,5 +1,6 @@
 #pragma once
 
+#include <GameObject/GameObjectContext.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/type.h>
 #include <core/ecs/type.h>
@@ -10,7 +11,6 @@
 #include <vector>
 
 namespace core::ecs { class EntityManager; }
-namespace core::sound { class SoundManager; }
 namespace core::physics { class PhysicsManager; }
 
 namespace blue_sky
@@ -32,7 +32,7 @@ namespace graphics
  *   - 物体の名前の表（以前は ActiveObjectManager の named_active_object_map_ が ActiveObject* を持っていた。今は EntityId を持つ）
  *   - プレイヤー（以前は GamePlayScene が new Player() していた。create_player）
  *
- * 物体はすべて ECS だけの物体（部品 : Transform・SimpleObject・PhysicsBody・TargetMover（mover は nullptr）・CollisionTraits・ObjectRender と、
+ * 物体はすべて ECS だけの物体（部品 : Transform・SimpleObject・PhysicsBody・TargetMover・CollisionTraits・ObjectRender と、
  * 種類ごとの部品）。段階 6 で ActiveObject の種類が無くなり、ActiveObjectManager を消した（毎フレームの System の順は ObjectUpdater）。
  *
  * 物体の寿命は、ここが持つ（clear で Entity を消す。剛体の持ち主も部品なので一緒に消える）
@@ -84,7 +84,8 @@ private:
 	core::ecs::EntityManager*	entity_manager_;
 	core::physics::PhysicsManager*	physics_;				///< 剛体を作る世界（nullptr なら剛体を作らない。テスト）
 	graphics::ResourceLoader*	resources_;					///< モデルを読み・定数バッファを作る先（nullptr ならモデル・定数バッファを用意しない。テスト）
-	core::sound::SoundManager*	sound_manager_;				///< ECS だけの物体の位置で音を鳴らす先（スイッチ。nullptr なら鳴らさない。テスト）
+	const GameObjectContext*	context_;					///< System に渡す物理・音・時間（GameMain のもの。渡されなければ下の空のもの）
+	GameObjectContext			default_context_;			///< 渡されなかったとき（テスト）。音なし・時間 0
 
 	std::vector< EntityId >							entity_object_list_;	///< ここが作った ECS だけの物体（作った順）
 	std::unordered_map< string_t, EntityId >		named_object_map_;		///< 名前 → 物体
@@ -93,7 +94,7 @@ private:
 	void setup_systems();
 
 public:
-	ObjectFactory( core::ecs::EntityManager* entity_manager, core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, core::sound::SoundManager* sound_manager = nullptr );
+	ObjectFactory( core::ecs::EntityManager* entity_manager, core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, const GameObjectContext* context = nullptr );
 
 	/**
 	 * 種類の名前から物体を作る（スクリプトの create_object。以前の GameMain::create_object）
@@ -119,7 +120,7 @@ public:
 	/// 決まりに従って動かない物を作る（動かない物の印を付けて create_entity_object を呼ぶ）
 	EntityId create_static_object( const StaticObjectSpec& spec );
 
-	/// 決まりに従って ECS だけの物体を作る（部品 : Transform・SimpleObject・PhysicsBody（形があれば）・TargetMover（mover は nullptr）・CollisionTraits・ObjectRender）
+	/// 決まりに従って ECS だけの物体を作る（部品 : Transform・SimpleObject・PhysicsBody（形があれば）・TargetMover・CollisionTraits・ObjectRender）
 	EntityId create_entity_object( const ObjectSpec& spec );
 
 	/// 種類の名前の物体のうち、最初に作ったもの（開発用の確かめ。無ければ std::nullopt）

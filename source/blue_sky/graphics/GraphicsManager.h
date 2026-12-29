@@ -520,6 +520,9 @@ public:
 		return Vector( 0.f, 0.f, 1.f );
 	}
 
+	/// 物から日へ向かう、長さ 1 の向き
+	core::Vector get_direction_to_sun() const;
+
 	uint_t get_pass_count() const { return pass_count_; }
 
 	void count_draw() const override { draw_count_++; }

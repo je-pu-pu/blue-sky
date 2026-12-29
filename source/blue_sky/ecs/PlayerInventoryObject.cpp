@@ -1,6 +1,6 @@
-#include "PlayerInventorySystem.h"
+#include "PlayerInventoryObject.h"
 
-#include <blue_sky/ecs/EntityObject.h>
+#include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/PickupComponent.h>
 
 #include <core/ecs/EntityManager.h>
@@ -8,27 +8,20 @@
 namespace blue_sky::ecs
 {
 
-PlayerInventoryComponent* PlayerInventorySystem::find_inventory( core::ecs::EntityId id ) const
+PlayerInventoryObject::PlayerInventoryObject( core::ecs::Entity* e )
+	: object( e )
+	, inventory( e ? e->get_component< PlayerInventoryComponent >() : nullptr )
 {
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
 
-	return entity ? entity->get_component< PlayerInventoryComponent >() : nullptr;
 }
 
-void PlayerInventorySystem::play_sound( core::ecs::EntityId id, const char_t* name ) const
+void PlayerInventoryObject::play_sound( const char_t* name ) const
 {
-	const EntityObject object( get_entity_manager()->find( id ) );
-
-	if ( object.is_valid() )
-	{
-		object.play_sound( sound_manager_, name );
-	}
+	sound_request::play( object.get_entity(), name );
 }
 
-void PlayerInventorySystem::restart( core::ecs::EntityId id )
+void PlayerInventoryObject::restart()
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory )
 	{
 		return;
@@ -46,10 +39,8 @@ void PlayerInventorySystem::restart( core::ecs::EntityId id )
 	inventory->stone_list.clear();
 }
 
-bool PlayerInventorySystem::pick_stone( core::ecs::EntityId id, const GameObjectRef& stone )
+bool PlayerInventoryObject::pick_stone( const GameObjectRef& stone )
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory )
 	{
 		return false;
@@ -60,15 +51,13 @@ bool PlayerInventorySystem::pick_stone( core::ecs::EntityId id, const GameObject
 
 	inventory->stone_list.push_back( stone );
 
-	play_sound( id, "stone-get" );
+	play_sound( "stone-get" );
 
 	return true;
 }
 
-bool PlayerInventorySystem::pick_up( core::ecs::EntityId id, PickupKind kind )
+bool PlayerInventoryObject::pick_up( PickupKind kind )
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory )
 	{
 		return false;
@@ -78,13 +67,13 @@ bool PlayerInventorySystem::pick_up( core::ecs::EntityId id, PickupKind kind )
 	{
 	case PickupKind::MEDAL:
 		inventory->has_medal = true;
-		play_sound( id, "medal-get" );
+		play_sound( "medal-get" );
 		break;
 
 	case PickupKind::ROCKET:
 		inventory->item_count[ static_cast< int >( ItemType::ROCKET ) ]++;
 		inventory->selected_item_type = ItemType::ROCKET;
-		play_sound( id, "rocket-get" );
+		play_sound( "rocket-get" );
 		break;
 
 	case PickupKind::UMBRELLA:
@@ -98,10 +87,8 @@ bool PlayerInventorySystem::pick_up( core::ecs::EntityId id, PickupKind kind )
 	return true;
 }
 
-void PlayerInventorySystem::select_prev_item( core::ecs::EntityId id )
+void PlayerInventoryObject::select_prev_item()
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory )
 	{
 		return;
@@ -112,16 +99,14 @@ void PlayerInventorySystem::select_prev_item( core::ecs::EntityId id )
 		if ( type == static_cast< int >( ItemType::NONE ) || inventory->item_count[ type ] )
 		{
 			inventory->selected_item_type = static_cast< ItemType >( type );
-			play_sound( id, "click" );
+			play_sound( "click" );
 			break;
 		}
 	}
 }
 
-void PlayerInventorySystem::select_next_item( core::ecs::EntityId id )
+void PlayerInventoryObject::select_next_item()
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory )
 	{
 		return;
@@ -132,16 +117,14 @@ void PlayerInventorySystem::select_next_item( core::ecs::EntityId id )
 		if ( inventory->item_count[ type ] )
 		{
 			inventory->selected_item_type = static_cast< ItemType >( type );
-			play_sound( id, "click" );
+			play_sound( "click" );
 			break;
 		}
 	}
 }
 
-bool PlayerInventorySystem::use_rocket( core::ecs::EntityId id )
+bool PlayerInventoryObject::use_rocket()
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory || inventory->get_item_count( ItemType::ROCKET ) <= 0 )
 	{
 		return false;
@@ -157,10 +140,8 @@ bool PlayerInventorySystem::use_rocket( core::ecs::EntityId id )
 	return true;
 }
 
-std::optional< GameObjectRef > PlayerInventorySystem::use_stone( core::ecs::EntityId id )
+std::optional< GameObjectRef > PlayerInventoryObject::use_stone()
 {
-	PlayerInventoryComponent* inventory = find_inventory( id );
-
 	if ( ! inventory || inventory->get_item_count( ItemType::STONE ) <= 0 || inventory->stone_list.empty() )
 	{
 		return std::nullopt;

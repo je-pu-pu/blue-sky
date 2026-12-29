@@ -6,20 +6,21 @@
 #include <blue_sky/graphics/Model.h>
 
 #include <blue_sky/ecs/EntityObject.h>
+#include <blue_sky/ecs/MoveToTarget.h>
 #include <blue_sky/ecs/ObjectBody.h>
 #include <blue_sky/ecs/component/AnimationComponent.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
 #include <blue_sky/ecs/component/SimpleObjectComponent.h>
-#include <blue_sky/ecs/system/MoveToTargetSystem.h>
-#include <blue_sky/ecs/system/SwitchSystem.h>
+#include <blue_sky/ecs/component/StageActionComponent.h>
 #include <blue_sky/ecs/component/SwitchComponent.h>
 #include <blue_sky/ecs/component/FlickerComponent.h>
-#include <blue_sky/ecs/system/GirlSystem.h>
-#include <blue_sky/ecs/system/RobotBehaviorSystem.h>
+#include <blue_sky/ecs/component/GirlComponent.h>
+#include <blue_sky/ecs/component/RobotBehaviorComponent.h>
 
 #include <core/animation/AnimationPlayer.h>
 #include <core/ecs/EntityManager.h>
 
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -246,21 +247,21 @@ void GameObjectRef::action( const string_t& action )
 	}
 
 	// スイッチ（以前の BaseSwitch::action。この 3 つだけを受け付け、イベントは呼ばない）
-	if ( entity->get_component< ecs::SwitchComponent >() )
+	if ( auto* s = entity->get_component< ecs::SwitchComponent >() )
 	{
-		auto* system = entity_manager_->get_system< ecs::SwitchSystem >();
+		using Request = ecs::SwitchComponent::Request;
 
-		if ( system && action == "turn-on" )
+		if ( action == "turn-on" )
 		{
-			system->turn_on( id_ );
+			s->requests.push_back( Request::TURN_ON );
 		}
-		else if ( system && action == "turn-off" )
+		else if ( action == "turn-off" )
 		{
-			system->turn_off( id_ );
+			s->requests.push_back( Request::TURN_OFF );
 		}
-		else if ( system && action == "break" )
+		else if ( action == "break" )
 		{
-			system->do_break( id_ );
+			s->requests.push_back( Request::BREAK );
 		}
 		else
 		{
@@ -270,15 +271,23 @@ void GameObjectRef::action( const string_t& action )
 		return;
 	}
 
-	// 種類ごとのアクション（以前の Girl::action の "float"、Robot::action の "rotation"・"patrol"・"float"）
-	if ( auto* system = entity_manager_->get_system< ecs::GirlSystem >(); system && system->action( id_, action ) )
+	// 種類ごとのアクション（以前の Girl::action の "float"、Robot::action の "rotation"・"patrol"・"float"）。状態を書くだけで、動かすのはそれぞれの System
+	if ( auto* girl = entity->get_component< ecs::GirlComponent >(); girl && action == "float" )
 	{
+		girl->mode = ecs::GirlComponent::Mode::FLOAT;
 		return;
 	}
 
-	if ( auto* system = entity_manager_->get_system< ecs::RobotBehaviorSystem >(); system && system->action( id_, action ) )
+	if ( auto* robot = entity->get_component< ecs::RobotBehaviorComponent >() )
 	{
-		return;
+		using Mode = ecs::RobotBehaviorComponent::Mode;
+
+		if ( const auto mode = action == "rotation" ? std::optional( Mode::ROTATION ) : action == "patrol" ? std::optional( Mode::PATROL ) : action == "float" ? std::optional( Mode::FLOAT ) : std::nullopt )
+		{
+			robot->mode = * mode;
+			robot->is_shutdown_requested = false;
+			return;
+		}
 	}
 
 	// 以前の ActiveObject::action と同じ中身
@@ -382,22 +391,23 @@ bool GameObjectRef::make_model_unique()
 	return true;
 }
 
-void GameObjectRef::add_event_handler( const char_t* name, const EventHandler& handler )
+void GameObjectRef::add_event_handler( const stage::EventHandlerDesc& handler )
 {
 	// スイッチ（以前の BaseSwitch::add_event_handler）
-	if ( auto* system = entity_manager_ ? entity_manager_->get_system< ecs::SwitchSystem >() : nullptr; system && system->add_event_handler( id_, name, handler ) )
+	core::ecs::Entity* entity = find_entity();
+
+	if ( auto* s = entity ? entity->get_component< ecs::StageActionComponent >() : nullptr )
 	{
+		s->handlers.push_back( handler );
 		return;
 	}
 
-	log_unsupported( ( string_t( "イベント \"" ) + name + "\" の受け取り" ).c_str() );
+	log_unsupported( ( string_t( "イベント \"" ) + handler.event + "\" の受け取り" ).c_str() );
 }
 
 void GameObjectRef::set_target_location( const core::Vector& location, float_t speed )
 {
-	auto* system = entity_manager_ ? entity_manager_->get_system< ecs::MoveToTargetSystem >() : nullptr;
-
-	if ( ! system || ! is_alive() || ! system->set_target_location( id_, location, speed ) )
+	if ( ! ecs::move_to_target::set_location( find_entity(), location, speed ) )
 	{
 		debug_log( "[Object] 目標地点を設定できません（物体の Entity が無い。片付けた後）" );
 		return;
@@ -410,9 +420,7 @@ void GameObjectRef::set_target_location( const core::Vector& location, float_t s
 
 void GameObjectRef::set_target_direction( float_t degree, float_t speed )
 {
-	auto* system = entity_manager_ ? entity_manager_->get_system< ecs::MoveToTargetSystem >() : nullptr;
-
-	if ( ! system || ! is_alive() || ! system->set_target_direction( id_, degree, speed ) )
+	if ( ! ecs::move_to_target::set_direction( find_entity(), degree, speed ) )
 	{
 		debug_log( "[Object] 目標の向きを設定できません（物体の Entity が無い）" );
 	}
@@ -420,9 +428,7 @@ void GameObjectRef::set_target_direction( float_t degree, float_t speed )
 
 void GameObjectRef::set_target_direction_to( const GameObjectRef& target, float_t speed )
 {
-	auto* system = entity_manager_ ? entity_manager_->get_system< ecs::MoveToTargetSystem >() : nullptr;
-
-	if ( ! system || ! is_alive() || ! target.is_alive() || ! system->set_target_direction_entity( id_, target.get_entity_id(), speed ) )
+	if ( ! target.is_alive() || ! ecs::move_to_target::set_direction_to_entity( find_entity(), target.get_entity_id(), speed ) )
 	{
 		debug_log( "[Object] 向く先の物体を設定できません（物体の Entity が無い）" );
 	}

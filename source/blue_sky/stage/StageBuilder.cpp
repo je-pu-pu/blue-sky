@@ -115,7 +115,7 @@ StageBuilder::Result StageBuilder::build( const StageData& data, const Context& 
 
 		for ( const auto& e : o.events )
 		{
-			factory->get_ref( id ).add_event_handler( e.event.c_str(), context.make_call( e.action ) );
+			factory->get_ref( id ).add_event_handler( e );
 		}
 	}
 

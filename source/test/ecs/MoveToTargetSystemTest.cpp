@@ -1,107 +1,66 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
+#include <blue_sky/ObjectFactory.h>
+#include <blue_sky/ecs/EntityObject.h>
+#include <blue_sky/ecs/MoveToTarget.h>
 #include <blue_sky/ecs/system/MoveToTargetSystem.h>
 #include <blue_sky/ecs/component/TargetMoverComponent.h>
 #include <blue_sky/ecs/component/TargetLocationComponent.h>
 #include <blue_sky/ecs/component/TargetDirectionComponent.h>
 
-#include <core/ecs/EntityManager.h>
+#include <core/ecs/component/TransformComponent.h>
+#include <core/physics/PhysicsManager.h>
 
-#include <functional>
 #include <vector>
 
+// 目標の設定はコンポーネントの付け外しだけで行い、動かすのは MoveToTargetSystem。
+// 以前は動かす窓口（TargetMover）の偽物で確かめていた。窓口は無くしたので、本物の物体（位置・剛体・向き）で確かめる
+
+using blue_sky::ecs::EntityObject;
 using blue_sky::ecs::MoveToTargetSystem;
-using blue_sky::ecs::TargetMover;
 using blue_sky::ecs::TargetMoverComponent;
 using blue_sky::ecs::TargetLocationComponent;
 using blue_sky::ecs::TargetDirectionComponent;
-using core::ecs::EntityManager;
 using core::Vector;
+using core::ecs::EntityId;
+namespace move_to_target = blue_sky::ecs::move_to_target;
 
 namespace
 {
 
-/// 剛体なしで動きを記録する偽物（ActiveObject の代わり）
-class FakeMover : public TargetMover
+/// 重力の無い、物理で動く物体（少女）を原点に作る
+struct Fixture
 {
-public:
-	Vector location = Vector( 0.f, 0.f, 0.f );
+	core::physics::PhysicsManager physics;
+	core::ecs::EntityManager manager;
+	ManualContext context{ & physics };
+	blue_sky::ObjectFactory factory{ & manager, & physics, nullptr, & context };
 
-	int move_count = 0;					///< 速度を向けた回数
-	Vector last_move_target;
-	float_t last_move_speed = 0.f;
-
-	int stop_count = 0;					///< 止めた回数
-	int arrive_count = 0;				///< 着いたと知らされた回数
-	bool stopped_before_arrive = false;	///< 知らせる前に止めていたか
-
-	int chase_degree_count = 0;
-	float_t last_chase_degree = 0.f;
-
-	int chase_to_count = 0;
-	Vector last_chase_to;
-
-	std::vector< int >* arrive_order = nullptr;	///< 着いた順を記録する先（無ければ記録しない）
-	int name = 0;
-
-	std::function< void () > on_arrive;		///< 着いたときに追加でする事（テストで使う）
-
-	Vector get_target_mover_location() const override { return location; }
-
-	void move_toward_target_location( const Vector& target_location, float_t speed ) override
+	~Fixture()
 	{
-		move_count++;
-		last_move_target = target_location;
-		last_move_speed = speed;
+		factory.clear();
+		manager.clear();
 	}
 
-	void stop_at_target_location( const Vector& target_location ) override
-	{
-		stop_count++;
-		location = target_location;
-	}
+	EntityId create() { return * factory.create_object( "girl" ); }
+	core::ecs::Entity* entity( EntityId id ) { return manager.find( id ); }
+	EntityObject object( EntityId id ) { return EntityObject( manager.find( id ) ); }
+	MoveToTargetSystem* system() { return manager.get_system< MoveToTargetSystem >(); }
 
-	void notify_arrive_at_target_location() override
-	{
-		stopped_before_arrive = stop_count > 0;
-		arrive_count++;
+	bool has_location( EntityId id ) { return entity( id )->get_component< TargetLocationComponent >() != nullptr; }
+	bool has_direction( EntityId id ) { return entity( id )->get_component< TargetDirectionComponent >() != nullptr; }
 
-		if ( arrive_order )
-		{
-			arrive_order->push_back( name );
-		}
-
-		if ( on_arrive )
-		{
-			on_arrive();
-		}
-	}
-
-	void chase_target_direction_degree( float_t degree, float_t ) override
-	{
-		chase_degree_count++;
-		last_chase_degree = degree;
-	}
-
-	void chase_target_direction_to( const Vector& location, float_t ) override
-	{
-		chase_to_count++;
-		last_chase_to = location;
-	}
+	/// 1 フレーム（1/60 秒）進める
+	void update() { context.run( manager, phase::MOVE_TO_TARGET, 1.f / 60.f ); }
 };
 
-/// 動かす窓口を付けた Entity を作る
-core::ecs::EntityId create_mover_entity( EntityManager& manager, FakeMover& mover )
+void expect_near( const Vector& a, const Vector& b )
 {
-	auto* entity = manager.create_entity();
-	entity->add_component< TargetMoverComponent >()->mover = &mover;
-	return entity->get_id();
-}
-
-MoveToTargetSystem* add_system( EntityManager& manager )
-{
-	manager.add_system< MoveToTargetSystem >( 0 );
-	return manager.get_system< MoveToTargetSystem >();
+	EXPECT_NEAR( a.x(), b.x(), 0.0001f );
+	EXPECT_NEAR( a.y(), b.y(), 0.0001f );
+	EXPECT_NEAR( a.z(), b.z(), 0.0001f );
 }
 
 } // namespace
@@ -110,403 +69,276 @@ MoveToTargetSystem* add_system( EntityManager& manager )
 
 TEST( MoveToTargetSystemTest, 残りが_0_1_未満なら着いたことにする )
 {
-	EXPECT_TRUE( MoveToTargetSystem::is_target_location_reached( 0.05f, 1.f, 1.f / 60.f ) );
-	EXPECT_FALSE( MoveToTargetSystem::is_target_location_reached( 0.5f, 1.f, 1.f / 60.f ) );
+	EXPECT_TRUE( move_to_target::is_location_reached( 0.05f, 1.f, 1.f / 60.f ) );
+	EXPECT_FALSE( move_to_target::is_location_reached( 0.5f, 1.f, 1.f / 60.f ) );
 }
 
 TEST( MoveToTargetSystemTest, このフレームで進める距離以内なら着いたことにする )
 {
 	// 速さ 30 で 1/30 秒のフレームなら 1 進む。以前は 0.1 未満に入るまで目標の周りを行ったり来たりしていた
-	EXPECT_TRUE( MoveToTargetSystem::is_target_location_reached( 0.8f, 30.f, 1.f / 30.f ) );
-	EXPECT_FALSE( MoveToTargetSystem::is_target_location_reached( 1.2f, 30.f, 1.f / 30.f ) );
+	EXPECT_TRUE( move_to_target::is_location_reached( 0.8f, 30.f, 1.f / 30.f ) );
+	EXPECT_FALSE( move_to_target::is_location_reached( 1.2f, 30.f, 1.f / 30.f ) );
 }
 
 TEST( MoveToTargetSystemTest, 経過時間が_0_でも_0_1_の判定は効く )
 {
-	EXPECT_TRUE( MoveToTargetSystem::is_target_location_reached( 0.09f, 10.f, 0.f ) );
-	EXPECT_FALSE( MoveToTargetSystem::is_target_location_reached( 0.2f, 10.f, 0.f ) );
+	EXPECT_TRUE( move_to_target::is_location_reached( 0.09f, 10.f, 0.f ) );
+	EXPECT_FALSE( move_to_target::is_location_reached( 0.2f, 10.f, 0.f ) );
 }
 
 // ---- 目標地点 ----
 
-TEST( MoveToTargetSystemTest, 着くまでは毎フレーム目標へ速度を向ける )
+TEST( MoveToTargetSystemTest, 頼んだだけでは動かず_着くまでは毎フレーム目標へ速度を向ける )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 10.f, 0.f, 0.f ), 2.f ) );
+	expect_near( f.object( id ).get_velocity(), Vector::Zero );
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 2.f ) );
+	f.update();
+	expect_near( f.object( id ).get_velocity(), Vector( 2.f, 0.f, 0.f ) );
 
-	system->update_targets( 1.f / 60.f );
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.move_count, 2 );
-	EXPECT_FLOAT_EQ( mover.last_move_target.x(), 10.f );
-	EXPECT_FLOAT_EQ( mover.last_move_speed, 2.f );
-	EXPECT_EQ( mover.arrive_count, 0 );
-	EXPECT_EQ( mover.stop_count, 0 );
+	// 途中で別の向きへ押されても、次のフレームで向け直す
+	f.object( id ).set_velocity( Vector( 0.f, 0.f, 5.f ) );
+	f.update();
+	expect_near( f.object( id ).get_velocity(), Vector( 2.f, 0.f, 0.f ) );
+	EXPECT_TRUE( f.has_location( id ) );
 }
 
-TEST( MoveToTargetSystemTest, 着いたら目標地点に置いて止め_一度だけ知らせて目標を外す )
+TEST( MoveToTargetSystemTest, 着いたら目標地点に置いて止め_目標を外し_次からは何もしない )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 10.f, 0.f, 0.f ), 2.f ) );
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 2.f ) );
+	f.object( id ).set_location( Vector( 9.95f, 0.f, 0.f ) );		// 残り 0.05（0.1 未満）
+	f.object( id ).set_velocity( Vector( 2.f, 0.f, 0.f ) );
+	f.update();
 
-	mover.location = Vector( 9.95f, 0.f, 0.f );		// 残り 0.05（0.1 未満）
-	system->update_targets( 1.f / 60.f );
+	expect_near( f.object( id ).get_location(), Vector( 10.f, 0.f, 0.f ) );
+	expect_near( f.object( id ).get_velocity(), Vector::Zero );
+	EXPECT_FALSE( f.has_location( id ) );
 
-	EXPECT_EQ( mover.stop_count, 1 );
-	EXPECT_EQ( mover.arrive_count, 1 );
-	EXPECT_TRUE( mover.stopped_before_arrive );
-	EXPECT_FLOAT_EQ( mover.location.x(), 10.f );
-	EXPECT_EQ( mover.move_count, 0 );
-	EXPECT_EQ( manager.find( id )->get_component< TargetLocationComponent >(), nullptr );
-
-	// 次のフレームからは何もしない（二度知らせない）
-	system->update_targets( 1.f / 60.f );
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.arrive_count, 1 );
-	EXPECT_EQ( mover.stop_count, 1 );
-	EXPECT_EQ( mover.move_count, 0 );
+	f.object( id ).set_velocity( Vector( 0.f, 0.f, 3.f ) );
+	f.update();
+	expect_near( f.object( id ).get_velocity(), Vector( 0.f, 0.f, 3.f ) );
 }
 
 TEST( MoveToTargetSystemTest, 目標地点を設定し直すと置き換わる )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 10.f, 0.f, 0.f ), 2.f ) );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 0.f, 5.f, 0.f ), 3.f ) );
+	f.update();
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 2.f ) );
-	ASSERT_TRUE( system->set_target_location( id, Vector( 0.f, 5.f, 0.f ), 3.f ) );
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.move_count, 1 );
-	EXPECT_FLOAT_EQ( mover.last_move_target.y(), 5.f );
-	EXPECT_FLOAT_EQ( mover.last_move_speed, 3.f );
+	expect_near( f.object( id ).get_velocity(), Vector( 0.f, 3.f, 0.f ) );
 }
 
-TEST( MoveToTargetSystemTest, 着いたと知らせた先で設定した新しい目標は残る )
+TEST( MoveToTargetSystemTest, 着いた後で設定した新しい目標へ動く )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector::Zero, 1.f ) );		// 今いる所 → すぐ着く
+	f.update();
+	ASSERT_FALSE( f.has_location( id ) );
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 0.f, 0.f, 0.f ), 1.f ) );		// 今いる所 → すぐ着く
-
-	mover.on_arrive = [&] () { system->set_target_location( id, Vector( 0.f, 0.f, 20.f ), 1.f ); mover.on_arrive = nullptr; };
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.arrive_count, 1 );
-	ASSERT_NE( manager.find( id )->get_component< TargetLocationComponent >(), nullptr );
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.move_count, 1 );
-	EXPECT_FLOAT_EQ( mover.last_move_target.z(), 20.f );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 0.f, 0.f, 20.f ), 1.f ) );
+	f.update();
+	expect_near( f.object( id ).get_velocity(), Vector( 0.f, 0.f, 1.f ) );
 }
 
-TEST( MoveToTargetSystemTest, 同じフレームに着いた物体は作った順に知らせる )
+TEST( MoveToTargetSystemTest, 同じフレームに何個着いても_消したり印を付け直したりしても_全部が着く )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	std::vector< EntityId > ids;
 
-	std::vector< int > order;
-	FakeMover movers[ 5 ];
-	std::vector< core::ecs::EntityId > ids;
+	for ( int n = 0; n < 5; n++ ) { ids.push_back( f.create() ); }
 
-	for ( int n = 0; n < 5; n++ )
-	{
-		movers[ n ].name = n;
-		movers[ n ].arrive_order = &order;
-		ids.push_back( create_mover_entity( manager, movers[ n ] ) );
-	}
-
-	// 設定する順は作った順と逆にする
-	for ( int n = 4; n >= 0; n-- )
-	{
-		ASSERT_TRUE( system->set_target_location( ids[ n ], Vector( 0.f, 0.f, 0.f ), 1.f ) );
-	}
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( order, ( std::vector< int >{ 0, 1, 2, 3, 4 } ) );
-}
-
-TEST( MoveToTargetSystemTest, 消したり付け直したりしても作った順に知らせる )
-{
-	// 対象の一覧は、足すときは末尾に足し、外すときは印を付けて後でまとめて詰める（以前は増減のたびに並べ替えていた）
-	EntityManager manager;
-	auto* system = add_system( manager );
-
-	std::vector< int > order;
-	FakeMover movers[ 6 ];
-	std::vector< core::ecs::EntityId > ids;
-
-	for ( int n = 0; n < 5; n++ )
-	{
-		movers[ n ].name = n;
-		movers[ n ].arrive_order = &order;
-		ids.push_back( create_mover_entity( manager, movers[ n ] ) );
-	}
-
-	manager.destroy_entity( ids[ 1 ] );									// 消す
-	manager.find( ids[ 3 ] )->remove_component< TargetMoverComponent >();	// 外して付け直す（番号は元のまま）
-	manager.find( ids[ 3 ] )->add_component< TargetMoverComponent >()->mover = & movers[ 3 ];
-
-	movers[ 5 ].name = 5;
-	movers[ 5 ].arrive_order = &order;
-	ids.push_back( create_mover_entity( manager, movers[ 5 ] ) );		// 後から作る
+	f.manager.destroy_entity( ids[ 1 ] );								// 消す
+	f.entity( ids[ 3 ] )->remove_component< TargetMoverComponent >();	// 外して付け直す（番号は元のまま）
+	f.entity( ids[ 3 ] )->add_component< TargetMoverComponent >();
+	ids.push_back( f.create() );										// 後から作る
 
 	for ( int n = 5; n >= 0; n-- )
 	{
-		system->set_target_location( ids[ n ], Vector( 0.f, 0.f, 0.f ), 1.f );
+		EXPECT_EQ( move_to_target::set_location( f.entity( ids[ n ] ), Vector( 0.f, 0.05f, 0.f ), 1.f ), n != 1 );	// 消した物体には設定できない
 	}
 
-	system->update_targets( 1.f / 60.f );
+	EXPECT_EQ( f.system()->debug_target_count(), 5u );
+	f.update();
+	EXPECT_EQ( f.system()->debug_target_count(), 0u );
 
-	EXPECT_EQ( order, ( std::vector< int >{ 0, 2, 3, 4, 5 } ) );
-	EXPECT_EQ( system->debug_entity_count(), 5u );
+	for ( const int n : { 0, 2, 3, 4, 5 } )
+	{
+		expect_near( f.object( ids[ n ] ).get_location(), Vector( 0.f, 0.05f, 0.f ) );
+	}
 }
 
-TEST( MoveToTargetSystemTest, 消した_Entity_の目標は捨てる )
+TEST( MoveToTargetSystemTest, 目標を持ったまま消した_Entity_は回さない )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
+	const auto other = f.create();
 
-	FakeMover mover;
-	FakeMover other;
-	const auto id = create_mover_entity( manager, mover );
-	const auto other_id = create_mover_entity( manager, other );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 10.f, 0.f, 0.f ), 1.f ) );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( other ), Vector( 10.f, 0.f, 0.f ), 1.f ) );
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 1.f ) );
-	ASSERT_TRUE( system->set_target_location( other_id, Vector( 10.f, 0.f, 0.f ), 1.f ) );
+	f.manager.destroy_entity( id );
+	EXPECT_EQ( f.system()->debug_target_count(), 1u );
 
-	manager.destroy_entity( id );
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.move_count, 0 );
-	EXPECT_EQ( other.move_count, 1 );
-	EXPECT_EQ( system->debug_entity_count(), 1u );
-
-	// 消した Entity には設定できない
-	EXPECT_FALSE( system->set_target_location( id, Vector( 0.f, 0.f, 0.f ), 1.f ) );
+	f.update();
+	expect_near( f.object( other ).get_velocity(), Vector( 1.f, 0.f, 0.f ) );
 }
 
 // ---- 毎フレーム回すのは目標を持つ物体だけ ----
 
 TEST( MoveToTargetSystemTest, 目標を持たない物体は回さない )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	std::vector< EntityId > ids;
 
-	std::vector< FakeMover > movers( 5 );
-	std::vector< core::ecs::EntityId > ids;
+	for ( int n = 0; n < 5; n++ ) { ids.push_back( f.create() ); }
 
-	for ( auto& m : movers )
-	{
-		ids.push_back( create_mover_entity( manager, m ) );
-	}
+	EXPECT_EQ( f.system()->debug_target_count(), 0u );
 
-	EXPECT_EQ( system->debug_entity_count(), 5u );
-	EXPECT_EQ( system->debug_target_count(), 0u );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( ids[ 3 ] ), Vector( 10.f, 0.f, 0.f ), 1.f ) );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( ids[ 1 ] ), 90.f, 1.f ) );
+	EXPECT_EQ( f.system()->debug_target_count(), 2u );
 
-	ASSERT_TRUE( system->set_target_location( ids[ 3 ], Vector( 10.f, 0.f, 0.f ), 1.f ) );
-	ASSERT_TRUE( system->set_target_direction( ids[ 1 ], 90.f, 1.f ) );
-
-	EXPECT_EQ( system->debug_target_count(), 2u );
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( movers[ 3 ].move_count, 1 );
-	EXPECT_EQ( movers[ 1 ].chase_degree_count, 1 );
+	f.update();
+	expect_near( f.object( ids[ 3 ] ).get_velocity(), Vector( 1.f, 0.f, 0.f ) );
+	EXPECT_FLOAT_EQ( f.object( ids[ 1 ] ).get_direction_degree(), 1.f );
+	expect_near( f.object( ids[ 0 ] ).get_velocity(), Vector::Zero );
 }
 
 TEST( MoveToTargetSystemTest, 着いて目標が無くなったら回す一覧から外れる_向きが残れば残る )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
+	const auto other = f.create();
 
-	FakeMover mover;
-	FakeMover other;
-	const auto id = create_mover_entity( manager, mover );
-	const auto other_id = create_mover_entity( manager, other );
+	// 地点だけ : 着いたら外れる。地点と向き : 着いても向きが残るので外れない
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector::Zero, 1.f ) );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( other ), Vector::Zero, 1.f ) );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( other ), 90.f, 1.f ) );
+	EXPECT_EQ( f.system()->debug_target_count(), 2u );
 
-	// 地点だけ : 着いたら外れる
-	ASSERT_TRUE( system->set_target_location( id, Vector( 0.f, 0.f, 0.f ), 1.f ) );
-	// 地点と向き : 着いても向きが残るので外れない
-	ASSERT_TRUE( system->set_target_location( other_id, Vector( 0.f, 0.f, 0.f ), 1.f ) );
-	ASSERT_TRUE( system->set_target_direction( other_id, 90.f, 1.f ) );
+	f.update();
+	EXPECT_FALSE( f.has_location( id ) );
+	EXPECT_FALSE( f.has_location( other ) );
+	EXPECT_EQ( f.system()->debug_target_count(), 1u );
 
-	EXPECT_EQ( system->debug_target_count(), 2u );
+	f.update();
+	EXPECT_FLOAT_EQ( f.object( other ).get_direction_degree(), 2.f );
 
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.arrive_count, 1 );
-	EXPECT_EQ( other.arrive_count, 1 );
-	EXPECT_EQ( system->debug_target_count(), 1u );
-
-	// 次のフレームは向きだけ回る
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( other.chase_degree_count, 2 );
-	EXPECT_EQ( mover.move_count, 0 );
-
-	// 目標を捨てれば何も回らない
-	system->clear_targets();
-	EXPECT_EQ( system->debug_target_count(), 0u );
+	move_to_target::clear_all( f.manager );
+	EXPECT_EQ( f.system()->debug_target_count(), 0u );
 }
 
-TEST( MoveToTargetSystemTest, 目標を先に付けてから窓口を付けても回す )
+TEST( MoveToTargetSystemTest, 目標を先に付けてから印を付けても回す )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
-
-	FakeMover mover;
-	auto* entity = manager.create_entity();
-	entity->add_component< TargetLocationComponent >()->location = Vector( 10.f, 0.f, 0.f );
-
-	EXPECT_EQ( system->debug_target_count(), 0u );		// 窓口が無いうちは対象ではない
-
-	entity->get_component< TargetLocationComponent >()->speed = 1.f;
-	entity->add_component< TargetMoverComponent >()->mover = &mover;
-
-	EXPECT_EQ( system->debug_target_count(), 1u );
-
-	system->update_targets( 1.f / 60.f );
-	EXPECT_EQ( mover.move_count, 1 );
-
-	// 窓口を外すと対象から外れる
+	Fixture f;
+	const auto id = f.create();
+	auto* entity = f.entity( id );
 	entity->remove_component< TargetMoverComponent >();
-	EXPECT_EQ( system->debug_target_count(), 0u );
+
+	auto* target = entity->add_component< TargetLocationComponent >();
+	target->location = Vector( 10.f, 0.f, 0.f );
+	target->speed = 1.f;
+	EXPECT_EQ( f.system()->debug_target_count(), 0u );		// 印が無いうちは対象ではない
+
+	entity->add_component< TargetMoverComponent >();
+	EXPECT_EQ( f.system()->debug_target_count(), 1u );
+
+	f.update();
+	expect_near( f.object( id ).get_velocity(), Vector( 1.f, 0.f, 0.f ) );
+
+	entity->remove_component< TargetMoverComponent >();
+	EXPECT_EQ( f.system()->debug_target_count(), 0u );
 }
 
-TEST( MoveToTargetSystemTest, 窓口の無い_Entity_には目標を設定できない )
+TEST( MoveToTargetSystemTest, 印の無い_Entity_には目標を設定できず_位置の無い物体は動かさない )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	f.create();		// System を足す
 
-	const auto id = manager.create_entity()->get_id();
+	auto* entity = f.manager.create_entity();
+	EXPECT_FALSE( move_to_target::set_location( entity, Vector::Zero, 1.f ) );
+	EXPECT_FALSE( move_to_target::set_direction( entity, 90.f, 1.f ) );
+	EXPECT_FALSE( move_to_target::set_direction_to_entity( entity, entity->get_id(), 1.f ) );
 
-	EXPECT_FALSE( system->set_target_location( id, Vector( 0.f, 0.f, 0.f ), 1.f ) );
-	EXPECT_FALSE( system->set_target_direction( id, 90.f, 1.f ) );
-	EXPECT_FALSE( system->set_target_direction_entity( id, id, 1.f ) );
+	entity->add_component< TargetMoverComponent >();
+	EXPECT_TRUE( move_to_target::set_location( entity, Vector::Zero, 1.f ) );
+	f.update();		// 落ちない
+	EXPECT_NE( entity->get_component< TargetLocationComponent >(), nullptr );
 }
 
 // ---- 目標の向き ----
 
 TEST( MoveToTargetSystemTest, 決まった向きは着いても外さず追い続ける )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( id ), 90.f, 60.f ) );
 
-	ASSERT_TRUE( system->set_target_direction( id, 90.f, 1.f ) );
-
-	system->update_targets( 1.f / 60.f );
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.chase_degree_count, 2 );
-	EXPECT_FLOAT_EQ( mover.last_chase_degree, 90.f );
-	EXPECT_EQ( mover.chase_to_count, 0 );
+	f.update();
+	EXPECT_FLOAT_EQ( f.object( id ).get_direction_degree(), 60.f );
+	f.update();
+	EXPECT_FLOAT_EQ( f.object( id ).get_direction_degree(), 90.f );
+	f.object( id ).set_direction_degree( 80.f );
+	f.update();
+	EXPECT_FLOAT_EQ( f.object( id ).get_direction_degree(), 90.f );
 }
 
 TEST( MoveToTargetSystemTest, 物体の方向を追わせると決まった向きはやめる_逆も同じ )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
+	const auto target = f.create();
+	f.object( target ).set_location( Vector( 0.f, 0.f, -4.f ) );		// 真後ろ（180 度）
 
-	FakeMover mover;
-	FakeMover target;
-	target.location = Vector( 3.f, 0.f, 4.f );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( id ), 90.f, 360.f ) );
+	ASSERT_TRUE( move_to_target::set_direction_to_entity( f.entity( id ), target, 360.f ) );
+	f.update();
+	EXPECT_NEAR( f.object( id ).get_direction_degree(), 180.f, 0.001f );
 
-	const auto id = create_mover_entity( manager, mover );
-	const auto target_id = create_mover_entity( manager, target );
-
-	ASSERT_TRUE( system->set_target_direction( id, 90.f, 1.f ) );
-	ASSERT_TRUE( system->set_target_direction_entity( id, target_id, 1.f ) );
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.chase_degree_count, 0 );
-	EXPECT_EQ( mover.chase_to_count, 1 );
-	EXPECT_FLOAT_EQ( mover.last_chase_to.x(), 3.f );
-	EXPECT_FLOAT_EQ( mover.last_chase_to.z(), 4.f );
-
-	ASSERT_TRUE( system->set_target_direction( id, 45.f, 1.f ) );
-
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.chase_degree_count, 1 );
-	EXPECT_EQ( mover.chase_to_count, 1 );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( id ), 45.f, 360.f ) );
+	f.update();
+	EXPECT_NEAR( f.object( id ).get_direction_degree(), 45.f, 0.001f );
 }
 
 TEST( MoveToTargetSystemTest, 向く先の物体が消えたら目標の向きを捨てる )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
+	const auto target = f.create();
 
-	FakeMover mover;
-	FakeMover target;
+	ASSERT_TRUE( move_to_target::set_direction_to_entity( f.entity( id ), target, 1.f ) );
+	f.manager.destroy_entity( target );
+	f.update();
 
-	const auto id = create_mover_entity( manager, mover );
-	const auto target_id = create_mover_entity( manager, target );
-
-	ASSERT_TRUE( system->set_target_direction_entity( id, target_id, 1.f ) );
-
-	manager.destroy_entity( target_id );
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.chase_to_count, 0 );
-	EXPECT_EQ( manager.find( id )->get_component< TargetDirectionComponent >(), nullptr );
+	EXPECT_FALSE( f.has_direction( id ) );
 }
 
 TEST( MoveToTargetSystemTest, やり直すと全部の目標を捨てる )
 {
-	EntityManager manager;
-	auto* system = add_system( manager );
+	Fixture f;
+	const auto id = f.create();
 
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
+	ASSERT_TRUE( move_to_target::set_location( f.entity( id ), Vector( 10.f, 0.f, 0.f ), 1.f ) );
+	ASSERT_TRUE( move_to_target::set_direction( f.entity( id ), 90.f, 1.f ) );
 
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 1.f ) );
-	ASSERT_TRUE( system->set_target_direction( id, 90.f, 1.f ) );
+	move_to_target::clear_all( f.manager );
+	f.update();
 
-	system->clear_targets();
-	system->update_targets( 1.f / 60.f );
-
-	EXPECT_EQ( mover.move_count, 0 );
-	EXPECT_EQ( mover.chase_degree_count, 0 );
-	EXPECT_EQ( manager.find( id )->get_component< TargetLocationComponent >(), nullptr );
-	EXPECT_EQ( manager.find( id )->get_component< TargetDirectionComponent >(), nullptr );
-}
-
-TEST( MoveToTargetSystemTest, EntityManager_の_update_では動かさない )
-{
-	// EntityManager::update（ほかのシーンが呼ぶ）で二重に進めないように、update_targets だけが動かす
-	EntityManager manager;
-	auto* system = add_system( manager );
-
-	FakeMover mover;
-	const auto id = create_mover_entity( manager, mover );
-
-	ASSERT_TRUE( system->set_target_location( id, Vector( 10.f, 0.f, 0.f ), 1.f ) );
-
-	manager.update();
-
-	EXPECT_EQ( mover.move_count, 0 );
+	EXPECT_FALSE( f.has_location( id ) );
+	EXPECT_FALSE( f.has_direction( id ) );
+	expect_near( f.object( id ).get_velocity(), Vector::Zero );
+	EXPECT_FLOAT_EQ( f.object( id ).get_direction_degree(), 0.f );
 }

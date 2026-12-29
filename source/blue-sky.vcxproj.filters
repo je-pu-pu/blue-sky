@@ -19,9 +19,6 @@
     <ClCompile Include="blue_sky\ecs\system\PhysicsSyncSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\CollisionEventSystem.cpp">
-      <Filter>blue_sky\ecs\system</Filter>
-    </ClCompile>
     <ClCompile Include="core\graphics\Direct3D11\EffectStateDesc.cpp">
       <Filter>core\graphics\Direct3D11</Filter>
     </ClCompile>
@@ -323,6 +320,24 @@
     <ClCompile Include="blue_sky\ecs\EntityObject.cpp">
       <Filter>blue_sky\ecs</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\PlayerObject.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\PlayerInventoryObject.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\MoveToTarget.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\SoundRequest.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\CollisionQuery.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\ContactEventList.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\TranslationSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
@@ -459,6 +474,21 @@
     <ClCompile Include="blue_sky\ecs\system\BalloonHoldSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ContactSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\SoundSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ObjectAnimationSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ParticleEffectSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ParticleEffectRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\GirlSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
@@ -476,9 +506,6 @@
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp">
       <Filter>blue_sky\ecs</Filter>
-    </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\PlayerInventorySystem.cpp">
-      <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -508,9 +535,6 @@
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\CollisionTraitsComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\CollisionEventSystem.h">
-      <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="core\physics\EntityTag.h">
       <Filter>core\physics</Filter>
@@ -1092,6 +1116,27 @@
     <ClInclude Include="blue_sky\ecs\EntityObject.h">
       <Filter>blue_sky\ecs</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\PlayerObject.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\PlayerInventoryObject.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\MoveToTarget.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\SoundRequest.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\CollisionQuery.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\ContactEventList.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\SystemPhase.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\TranslationSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
@@ -1343,6 +1388,21 @@
     <ClInclude Include="blue_sky\ecs\system\BalloonHoldSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ContactSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\SoundSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ObjectAnimationSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ParticleEffectSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ParticleEffectRenderSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\FlickerComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
     </ClInclude>
@@ -1359,6 +1419,15 @@
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerInputComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\PlayerControlComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\StageActionComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\SoundComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerBehaviorComponent.h">
@@ -1378,9 +1447,6 @@
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\PlayerInventorySystem.h">
-      <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

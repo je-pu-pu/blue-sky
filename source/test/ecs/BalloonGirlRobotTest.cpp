@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/ContactRules.h>
@@ -49,7 +51,11 @@ struct Fixture
 {
 	core::physics::PhysicsManager physics;
 	EntityManager manager;
-	ObjectFactory factory{ & manager, & physics, nullptr };
+	ManualContext context{ & physics };
+	ObjectFactory factory{ & manager, & physics, nullptr, & context };
+
+	/// 1 つの段階の System を動かす
+	void run( int priority, float_t delta = 0.f, float_t elapsed = 0.f ) { context.run( manager, priority, delta, elapsed ); }
 
 	~Fixture()
 	{
@@ -123,11 +129,8 @@ TEST( BalloonGirlRobotTest, つかまれていない風船は始めの位置で�
 	f.factory.get_ref( id ).set_start_location( 3.f, 4.f, 5.f );
 	f.factory.restart();
 
-	auto* system = f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >();
-	ASSERT_NE( system, nullptr );
-
-	system->update_balloons( 2.f );
-	system->update_balloons( 2.5f );
+	f.run( phase::BALLOON, 0.f, 2.f );
+	f.run( phase::BALLOON, 0.f, 2.5f );
 
 	// 以前の Balloon::update : update_location_by_flicker( get_start_location(), 0.5 )・set_direction_degree( 向き + 1 )。種は Entity の番号
 	const float_t offset = blue_sky::ecs::flicker::height_offset( static_cast< unsigned int >( id ), 2.5f, 0.5f );
@@ -146,7 +149,7 @@ TEST( BalloonGirlRobotTest, ゆらぎの位相は物体ごとに一度だけ求�
 	ASSERT_NE( state, nullptr );
 	EXPECT_LT( state->flicker_phase, 0.f );		// まだ求めていない
 
-	f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >()->update_balloons( 1.f );
+	f.run( phase::BALLOON, 0.f, 1.f );
 
 	// 毎フレーム乱数を作り直さない（以前は 1 万個の風船で Release 約 11 ms）。値は種から求めたものと同じ
 	EXPECT_FLOAT_EQ( state->flicker_phase, blue_sky::ecs::flicker::phase( static_cast< unsigned int >( id ) ) );
@@ -187,7 +190,7 @@ TEST( BalloonGirlRobotTest, 風船に触れると相手に知らせ_つかんだ
 
 	// 手元（プレイヤーの位置 + 前 0.5 - 右 0.25 + 上 1.75。向き 0 なら前は +Z・右は +X）に置かれ、向きは 0
 	f.factory.get_ref( id ).set_direction_degree( 30.f );
-	f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >()->update_balloon( id, 1.f );
+	f.run( phase::HELD_BALLOON, 0.f, 1.f );
 
 	EXPECT_TRUE( is_near( f.factory.get_ref( id ).get_location(), Vector( 0.75f, 3.75f, 3.5f ), 0.001f ) );
 	EXPECT_FLOAT_EQ( f.factory.get_ref( id ).get_direction_degree(), 0.f );
@@ -203,12 +206,10 @@ TEST( BalloonGirlRobotTest, つかんだ物体が別の風船を持つか_風船
 	f.factory.restart();
 
 	const EntityId holder_id = create_player( f );
-	auto* system = f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >();
-
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( holder_id ), * f.entity( first ) );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( holder_id ), * f.entity( second ) );
 
-	system->update_balloons( 1.f );
+	f.run( phase::BALLOON, 0.f, 1.f );
 
 	// 前の風船は割れて (0, -100, 0) へ（以前の Balloon::kill）。今の風船は手元
 	EXPECT_TRUE( blue_sky::ecs::EntityObject( f.entity( first ) ).is_dead() );
@@ -217,7 +218,7 @@ TEST( BalloonGirlRobotTest, つかんだ物体が別の風船を持つか_風船
 
 	// 動作が終わると、今の風船も割れる
 	player_of( f, holder_id ).action_mode = blue_sky::ecs::PlayerBehaviorComponent::ActionMode::NONE;
-	system->update_balloons( 1.1f );
+	f.run( phase::BALLOON, 0.f, 1.1f );
 
 	EXPECT_TRUE( blue_sky::ecs::EntityObject( f.entity( second ) ).is_dead() );
 	EXPECT_FALSE( f.entity( second )->get_component< blue_sky::ecs::ObjectRenderComponent >()->is_visible );
@@ -238,23 +239,22 @@ TEST( BalloonGirlRobotTest, 風船の動作が終わりかけの間は_つかま
 	f.factory.restart();
 
 	const EntityId holder_id = create_player( f );
-	auto* system = f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >();
 	const auto* render = f.entity( id )->get_component< blue_sky::ecs::ObjectRenderComponent >();
 
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( holder_id ), * f.entity( id ) );
 
 	// 終わりかけでなければ隠さない
-	system->update_balloon( id, 0.1f );
+	f.run( phase::HELD_BALLOON, 0.f, 0.1f );
 	EXPECT_FALSE( render->is_hidden );
 
 	// 終わりかけ : 1/6 秒ごとの前半は見え、後半は隠れる（以前の is_visible_in_blink( 6 )）
 	player_of( f, holder_id ).is_action_pre_finish = true;
 
-	system->update_balloon( id, 1.f / 6.f * 3.f + 0.01f );
+	f.run( phase::HELD_BALLOON, 0.f, 1.f / 6.f * 3.f + 0.01f );
 	EXPECT_FALSE( render->is_hidden );
 	EXPECT_TRUE( render->should_draw_mesh() );
 
-	system->update_balloon( id, 1.f / 6.f * 3.f + 0.12f );
+	f.run( phase::HELD_BALLOON, 0.f, 1.f / 6.f * 3.f + 0.12f );
 	EXPECT_TRUE( render->is_hidden );
 	EXPECT_FALSE( render->should_draw_mesh() );
 	EXPECT_FALSE( render->should_draw_line() );
@@ -275,7 +275,7 @@ TEST( BalloonGirlRobotTest, つかんだ物体が消えると風船は割れる 
 	ASSERT_TRUE( f.entity( id )->get_component< blue_sky::ecs::BalloonHoldComponent >()->is_held() );
 
 	f.manager.destroy_entity( holder_id );
-	f.manager.get_system< blue_sky::ecs::BalloonHoldSystem >()->update_balloon( id, 1.f );
+	f.run( phase::BALLOON, 0.f, 1.f );
 
 	EXPECT_TRUE( blue_sky::ecs::EntityObject( f.entity( id ) ).is_dead() );
 }
@@ -359,14 +359,11 @@ TEST( BalloonGirlRobotTest, 少女はアクション_float_で浮き_浮く中�
 	f.factory.get_ref( id ).set_start_location( 1.f, 2.f, 3.f );
 	f.factory.restart();
 
-	auto* system = f.manager.get_system< blue_sky::ecs::GirlSystem >();
-	ASSERT_NE( system, nullptr );
-
 	GameObjectRef girl = f.factory.get_ref( id );
 
 	// 立っている間は動かさない
 	girl.set_velocity( Vector( 1.f, 1.f, 1.f ) );
-	system->update_girls( 2.f );
+	f.run( phase::GIRL, 0.f, 2.f );
 	EXPECT_TRUE( is_near( girl.get_velocity(), Vector( 1.f, 1.f, 1.f ) ) );
 
 	// "float" で浮く（ステージの set_mode。以前の Girl::action）
@@ -374,7 +371,7 @@ TEST( BalloonGirlRobotTest, 少女はアクション_float_で浮き_浮く中�
 	EXPECT_EQ( f.entity( id )->get_component< blue_sky::ecs::GirlComponent >()->mode, blue_sky::ecs::GirlComponent::Mode::FLOAT );
 
 	girl.set_flicker_scale( 10.f );
-	system->update_girls( 2.f );
+	f.run( phase::GIRL, 0.f, 2.f );
 
 	// 以前の Girl::update : 速度を 0 にしてから update_velocity_by_flicker( 浮く中心, ゆらぎの大きさ )
 	const float_t offset = blue_sky::ecs::flicker::height_offset( static_cast< unsigned int >( id ), 2.f, 10.f );
@@ -398,7 +395,7 @@ TEST( BalloonGirlRobotTest, 少女が目標地点に着くと止まり_そこが
 	// 以前の Girl::on_arrive_at_target_location : 速度 0・浮く中心 = 今の位置
 	blue_sky::ecs::EntityObject object( f.entity( id ) );
 	object.stop_at_target_location( Vector( -5.f, 45.f, 25.f ) );
-	object.notify_arrive_at_target_location();
+	object.arrive_at_target_location();
 
 	EXPECT_TRUE( is_near( girl.get_velocity(), Vector::Zero ) );
 	EXPECT_TRUE( is_near( f.entity( id )->get_component< blue_sky::ecs::GirlComponent >()->float_base_location, Vector( -5.f, 45.f, 25.f ) ) );
@@ -448,7 +445,7 @@ struct RobotFixture : public Fixture
 		set_target_location( Vector( 0.f, 0.f, 5.f ) );
 
 		system = manager.get_system< blue_sky::ecs::RobotBehaviorSystem >();
-		system->set_target( robot, target_id );
+		factory.set_robot_target( robot, target_id );
 	}
 
 	void set_target_location( const Vector& location ) { factory.get_ref( target_id ).set_location( location ); }
@@ -462,7 +459,7 @@ struct RobotFixture : public Fixture
 	{
 		for ( int i = 0; i < count; i++ )
 		{
-			system->update_robot( robot, dt, elapsed );
+			run( phase::ROBOT, dt, elapsed );
 		}
 	}
 };
@@ -521,7 +518,9 @@ TEST( BalloonGirlRobotTest, 敵の視野は距離_3_10_20_m_で広さが変わ�
 	auto visible_at = [ & ] ( const Vector& location )
 	{
 		f.set_target_location( location );
-		return f.system->is_target_visible( f.robot );
+		f.component()->mode = RobotMode::STAND;		// 見えれば、次の更新で気づく
+		f.update( 1 );
+		return f.mode() == RobotMode::ATTENTION;
 	};
 
 	// 3 m 以内 : 真横は見え、真後ろは見えない（視野角 -0.25）
@@ -615,10 +614,10 @@ TEST( BalloonGirlRobotTest, 回る敵は_1_フレームに_0_25_度回り_追う
 	// 追う間 : 0.25 秒ごとに警報と警戒（以前の is_visible_in_blink( 2 )）
 	f.component()->mode = RobotMode::CHASE;
 
-	f.system->update_robot( f.robot, 0.01f, 1.1f );
+	f.run( phase::ROBOT, 0.01f, 1.1f );
 	EXPECT_EQ( f.component()->look, RobotLook::ALARM );
 
-	f.system->update_robot( f.robot, 0.01f, 1.3f );
+	f.run( phase::ROBOT, 0.01f, 1.3f );
 	EXPECT_EQ( f.component()->look, RobotLook::WARNING );
 }
 
@@ -646,6 +645,9 @@ TEST( BalloonGirlRobotTest, 立つ_回る敵は相手に当たると止まり_�
 	f.component()->mode = RobotMode::ROTATION;
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( f.target_id ), * f.entity( f.robot ) );
 
+	EXPECT_TRUE( f.component()->is_shutdown_requested );		// 部品に頼み、次の更新で止まる
+	f.update( 1 );
+	EXPECT_FALSE( f.component()->is_shutdown_requested );
 	EXPECT_EQ( f.mode(), RobotMode::SHUTDOWN );
 	EXPECT_EQ( f.target().hp, 1 );
 
@@ -670,6 +672,7 @@ TEST( BalloonGirlRobotTest, 立つ敵はこちらへ飛んでくる石に当た�
 	s.set_velocity( Vector( 0.f, 0.f, 8.f ) );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( stone ), * f.entity( f.robot ) );
 
+	f.update( 1 );
 	EXPECT_EQ( f.mode(), RobotMode::STAND );
 	EXPECT_FALSE( blue_sky::ecs::EntityObject( f.entity( stone ) ).is_dead() );
 
@@ -677,6 +680,7 @@ TEST( BalloonGirlRobotTest, 立つ敵はこちらへ飛んでくる石に当た�
 	s.set_velocity( Vector( 0.f, 0.f, -8.f ) );
 	blue_sky::ecs::contact_rules::on_collide( * f.entity( f.robot ), * f.entity( stone ) );
 
+	f.update( 1 );
 	EXPECT_EQ( f.mode(), RobotMode::SHUTDOWN );
 }
 
@@ -689,7 +693,7 @@ TEST( BalloonGirlRobotTest, 浮く敵は始めの位置でゆらぎ_やさしい
 	robot.set_flicker_scale( 10.f );
 
 	f.set_target_location( Vector( 10.f, 0.f, 0.f ) );
-	f.system->update_robot( f.robot, 0.1f, 2.f );
+	f.run( phase::ROBOT, 0.1f, 2.f );
 
 	EXPECT_EQ( f.mode(), RobotMode::FLOAT );
 	EXPECT_EQ( f.component()->look, RobotLook::TENDER );

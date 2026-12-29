@@ -1,11 +1,14 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/System.h>
 #include <core/ecs/SparseIndex.h>
 #include <core/ecs/component/TransformComponent.h>
 
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
+#include <blue_sky/ecs/MoveToTarget.h>
 #include <blue_sky/ecs/system/MoveToTargetSystem.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
 #include <blue_sky/ecs/component/TargetMoverComponent.h>
@@ -258,7 +261,7 @@ namespace {
  *
  * 以前は対象が 1 つ増減するたびに一覧を全部作り直して並べ替えていた（O(n log n)）。
  * N 個ある所で「何も増減しない」「1 つ足す」「1 つ消す」フレームを繰り返し、1 フレームあたりの
- * 描く対象の一覧を読む（get_render_targets）・目標の更新（update_targets）の時間を出す
+ * 描く対象の一覧を読む（get_render_targets）・目標の更新（update）の時間を出す
  */
 void run_ordered_list_benchmark( std::size_t n )
 {
@@ -266,7 +269,9 @@ void run_ordered_list_benchmark( std::size_t n )
 
 	core::ecs::EntityManager entity_manager;
 	entity_manager.add_system< blue_sky::ecs::ObjectRenderDataSystem >( 0, nullptr );
-	entity_manager.add_system< blue_sky::ecs::MoveToTargetSystem >( 1 );
+	ManualContext context;
+	context.dt = 1.f / 60.f;
+	entity_manager.add_system< blue_sky::ecs::MoveToTargetSystem >( 1, & context );
 
 	auto* render_system = entity_manager.get_system< blue_sky::ecs::ObjectRenderDataSystem >();
 	auto* move_system = entity_manager.get_system< blue_sky::ecs::MoveToTargetSystem >();
@@ -297,7 +302,7 @@ void run_ordered_list_benchmark( std::size_t n )
 		render_ms += elapsed_ms( begin );
 
 		begin = Clock::now();
-		move_system->update_targets( 1.f / 60.f );
+		move_system->update();
 		move_ms += elapsed_ms( begin );
 	};
 
@@ -353,52 +358,41 @@ TEST( EcsBenchmark, DISABLED_OrderedListAddRemove )
 namespace {
 
 /**
- * 目標地点・向きの更新（MoveToTargetSystem::update_targets）の 1 フレームの手間を測る
+ * 目標地点・向きの更新（MoveToTargetSystem::update）の 1 フレームの手間を測る
  *
- * 物体は全部が窓口（TargetMoverComponent）を持ち、目標を持つのは target_count 個だけ（本編ではスイッチで動く壁など、ごく一部）。
+ * 物体は全部が印（TargetMoverComponent）を持ち、目標を持つのは target_count 個だけ（本編ではスイッチで動く壁など、ごく一部）。
  * 以前は目標を持たない物体も含めて全部を回していた（1 万個で Debug 1.1 ms）
  */
 void run_move_to_target_benchmark( std::size_t n, std::size_t target_count )
 {
 	constexpr int frames = 200;
 
-	/// 何もしない窓口（測るのは System の手間だけ）
-	class NullMover : public blue_sky::ecs::TargetMover
-	{
-	public:
-		core::Vector get_target_mover_location() const override { return core::Vector( 0.f, 0.f, 0.f ); }
-		void move_toward_target_location( const core::Vector&, float_t ) override { }
-		void stop_at_target_location( const core::Vector& ) override { }
-		void notify_arrive_at_target_location() override { }
-		void chase_target_direction_degree( float_t, float_t ) override { }
-		void chase_target_direction_to( const core::Vector&, float_t ) override { }
-	};
-
-	NullMover mover;
-
 	core::ecs::EntityManager entity_manager;
-	entity_manager.add_system< blue_sky::ecs::MoveToTargetSystem >( 0 );
+	ManualContext context;
+	context.dt = 1.f / 60.f;
+	entity_manager.add_system< blue_sky::ecs::MoveToTargetSystem >( 0, & context );
 	auto* move_system = entity_manager.get_system< blue_sky::ecs::MoveToTargetSystem >();
 
 	for ( std::size_t i = 0; i < n; i++ )
 	{
 		auto* e = entity_manager.create_entity();
-		e->add_component< blue_sky::ecs::TargetMoverComponent >()->mover = &mover;
+		e->add_component< core::ecs::TransformComponent >()->transform.set_identity();
+		e->add_component< blue_sky::ecs::TargetMoverComponent >();
 
 		// 目標は遠くに置いて着かないようにし、毎フレーム同じ数を回す
 		if ( i % ( n / target_count ) == 0 )
 		{
-			move_system->set_target_location( e->get_id(), core::Vector( 1000.f, 0.f, 0.f ), 1.f );
+			blue_sky::ecs::move_to_target::set_location( e, core::Vector( 1000.f, 0.f, 0.f ), 1.f );
 		}
 	}
 
-	move_system->update_targets( 1.f / 60.f );	// 最初の 1 回は測らない
+	move_system->update();	// 最初の 1 回は測らない
 
 	const auto begin = Clock::now();
 
 	for ( int f = 0; f < frames; f++ )
 	{
-		move_system->update_targets( 1.f / 60.f );
+		move_system->update();
 	}
 
 	const double ms = elapsed_ms( begin ) / frames;

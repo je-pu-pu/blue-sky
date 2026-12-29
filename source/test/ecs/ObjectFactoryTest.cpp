@@ -1,5 +1,7 @@
 #include "pch.h"
 
+#include "ManualContext.h"
+
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/ContactRules.h>
@@ -50,7 +52,11 @@ struct FactoryFixture
 {
 	core::physics::PhysicsManager physics;
 	EntityManager manager;
-	ObjectFactory factory{ & manager, & physics, nullptr };
+	ManualContext context{ & physics };
+	ObjectFactory factory{ & manager, & physics, nullptr, & context };
+
+	/// 1 つの段階の System を動かす
+	void run( int priority, float_t delta = 0.f, float_t elapsed = 0.f ) { context.run( manager, priority, delta, elapsed ); }
 
 	/// プレイヤー（ECS だけの物体。剛体なし）を作る（段階 6 までは GameObject の仮想関数を実装した偽物を使っていた）
 	core::ecs::EntityId create_player() { return factory.create_player(); }
@@ -101,7 +107,6 @@ TEST( ObjectFactoryTest, 動かない物は部品だけで作られる )
 
 	// 目標へ動かす窓口は部品を直接動かす印の nullptr
 	ASSERT_NE( e->get_component< blue_sky::ecs::TargetMoverComponent >(), nullptr );
-	EXPECT_EQ( e->get_component< blue_sky::ecs::TargetMoverComponent >()->mover, nullptr );
 
 	EXPECT_EQ( f.factory.get_entity_object_list().size(), 1u );
 	EXPECT_TRUE( f.factory.get_ref( id ).is_alive() );
@@ -303,13 +308,13 @@ TEST( ObjectFactoryTest, ECS_だけの物体も目標地点へ動き_着いた�
 	const auto* body = f.entity( id )->get_component< blue_sky::ecs::PhysicsBodyComponent >()->get();
 
 	// まだ遠い : 目標へ向けて速さ 1 の速度を設定する
-	system->update_targets( 1.f / 60.f );
+	f.run( phase::MOVE_TO_TARGET, 1.f / 60.f );
 	EXPECT_NEAR( body->get_linear_velocity().y(), 1.f, 0.0001f );
 	EXPECT_NE( f.entity( id )->get_component< blue_sky::ecs::TargetLocationComponent >(), nullptr );
 
 	// 目標の近くに置くと、次のフレームで目標に置いて止め、目標を外す
 	o.set_location( Vector( 0.f, 3.95f, 0.f ) );
-	system->update_targets( 1.f / 60.f );
+	f.run( phase::MOVE_TO_TARGET, 1.f / 60.f );
 
 	EXPECT_TRUE( is_near( o.get_location(), Vector( 0.f, 4.f, 0.f ) ) );
 	EXPECT_NEAR( body->get_linear_velocity().length(), 0.f, 0.0001f );
@@ -327,8 +332,7 @@ TEST( ObjectFactoryTest, ECS_だけの物体も目標の向きを追う )
 	GameObjectRef o = f.factory.get_ref( id );
 	o.set_target_direction( 90.f, 30.f );
 
-	auto* system = f.manager.get_system< blue_sky::ecs::MoveToTargetSystem >();
-	system->update_targets( 1.f / 60.f );
+	f.run( phase::MOVE_TO_TARGET, 1.f / 60.f );
 
 	// 1 フレームで 30 度だけ近づく（以前の ActiveObject::chase_direction_degree と同じ）
 	EXPECT_FLOAT_EQ( f.entity( id )->get_component< blue_sky::ecs::SimpleObjectComponent >()->direction_degree, 30.f );
@@ -346,10 +350,7 @@ TEST( ObjectFactoryTest, 動く床は始めの位置を中心に_sin_cos_で動�
 	ASSERT_NE( e->get_component< blue_sky::ecs::TranslationComponent >(), nullptr );
 	EXPECT_NE( e->get_component< blue_sky::ecs::StaticObjectComponent >(), nullptr );	// 以前も StaticObject の派生だった
 
-	auto* system = f.manager.get_system< blue_sky::ecs::TranslationSystem >();
-	ASSERT_NE( system, nullptr );
-
-	system->update_translations( 0.5f );
+	f.run( phase::TRANSLATION, 0.5f );
 
 	const Vector expected = Vector( 1.f, 2.f, 3.f ) + Vector( std::cos( 0.5f ) * 2.f, std::sin( 0.5f ) * 3.f, std::cos( 0.5f ) * 4.f );
 	EXPECT_TRUE( is_near( f.factory.get_ref( id ).get_location(), expected ) );
@@ -401,7 +402,7 @@ TEST( ObjectFactoryTest, メダルは拾う物で回り_硬くなく当たりの
 
 	// 1 秒に 90 度回る
 	f.factory.restart();
-	f.manager.get_system< blue_sky::ecs::SpinSystem >()->update_spins( 0.5f );
+	f.run( phase::SPIN, 0.5f );
 	EXPECT_FLOAT_EQ( e->get_component< blue_sky::ecs::SimpleObjectComponent >()->direction_degree, 45.f );
 }
 
@@ -425,7 +426,7 @@ TEST( ObjectFactoryTest, メダルと風船は位置で動かす剛体で_物理
 	f.factory.restart();
 
 	// 向きを書いてから物理を何度進めても、書いた位置と向きのまま（Bullet が動きの状態から読み直しても戻らない）
-	f.manager.get_system< blue_sky::ecs::SpinSystem >()->update_spins( 0.5f );
+	f.run( phase::SPIN, 0.5f );
 	blue_sky::ecs::EntityObject( f.entity( balloon ) ).set_location( Vector( 10.f, 6.f, 0.f ) );
 
 	for ( int n = 0; n < 10; n++ )
@@ -433,7 +434,7 @@ TEST( ObjectFactoryTest, メダルと風船は位置で動かす剛体で_物理
 		f.physics.step_simulation( 1.f / 60.f );
 	}
 
-	f.manager.get_system< blue_sky::ecs::PhysicsSyncSystem >()->update_transforms();
+	f.run( phase::PHYSICS_SYNC );
 
 	const blue_sky::ecs::EntityObject m( f.entity( medal ) );
 	EXPECT_TRUE( is_near( m.get_location(), Vector( 0.f, 5.f, 0.f ) ) );
@@ -456,7 +457,7 @@ TEST( ObjectFactoryTest, メダルと風船は位置で動かす剛体で_物理
 	f.physics.contact_test( * body_of( player ), [ & ] ( std::optional< core::ecs::EntityId >, std::optional< core::ecs::EntityId > b ) { touched.push_back( b ); } );
 	EXPECT_NE( std::find( touched.begin(), touched.end(), std::optional< core::ecs::EntityId >( medal ) ), touched.end() );
 
-	// 物理を進めると、プレイヤーとメダルの組が世界の接点に入る（当たりの収集 check_collision_all が受け取る）
+	// 物理を進めると、プレイヤーとメダルの組が世界の接点に入る（当たりを起こす ContactSystem が受け取る）
 	f.physics.step_simulation( 1.f / 60.f );
 
 	bool found = false;

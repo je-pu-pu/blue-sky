@@ -172,13 +172,14 @@
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp" />
-    <ClCompile Include="test\ecs\CollisionEventSystemTest.cpp" />
+    <ClCompile Include="test\ecs\ContactEventListTest.cpp" />
     <ClCompile Include="test\physics\EntityTagTest.cpp" />
     <ClCompile Include="test\sound\SampleRateStepperTest.cpp" />
     <ClCompile Include="test\sound\Spatial3dGainTest.cpp" />
     <ClCompile Include="test\sound\SoundManagerTest.cpp" />
     <ClCompile Include="test\math\SkinningAnimationSetTest.cpp" />
     <ClCompile Include="test\ecs\MoveToTargetSystemTest.cpp" />
+    <ClCompile Include="test\ecs\SoundSystemTest.cpp" />
     <ClCompile Include="test\ecs\ObjectFactoryTest.cpp" />
     <ClCompile Include="test\stage\TomlStageParserTest.cpp" />
     <ClCompile Include="test\stage\StageFilesTest.cpp" />
@@ -242,6 +243,8 @@
   <ItemGroup>
     <ClInclude Include="test\ui\UITestHelper.h" />
     <ClInclude Include="test\graphics\FakeGraphics.h" />
+    <ClInclude Include="test\ecs\ManualContext.h" />
+    <ClInclude Include="test\sound\FakeSound.h" />
     <ClInclude Include="test\pch.h" />
   </ItemGroup>
   <ItemGroup>

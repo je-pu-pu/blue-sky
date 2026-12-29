@@ -1223,4 +1223,10 @@ void GraphicsManager::update_frame_render_data( const Camera* camera_ )
 }
 */
 
+core::Vector GraphicsManager::get_direction_to_sun() const
+{
+	const core::Vector light = get_frame_render_data()->data().light;
+	return light * ( -1.f / ( std::max )( 0.001f, light.length() ) );
+}
+
 } // namespace blue_sky::graphics

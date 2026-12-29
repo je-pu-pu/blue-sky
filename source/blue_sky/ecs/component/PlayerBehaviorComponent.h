@@ -14,9 +14,9 @@ namespace blue_sky::ecs
  * プレイヤーの行動をまとめて持つ部品（以前の Player クラスのメンバ変数と定数）
  *
  * 決定（doc/ECS移行計画.md 5 章の 2）のとおり、プレイヤーは当面、行動をまとめて持つこの部品で ECS の中で動かし、1 つずつ切り出す。
- * 振る舞いは PlayerBehaviorSystem（以前の Player のメンバ関数と同じ値・順）、入力からの操作は PlayerInputSystem。
+ * 毎フレームの更新は PlayerBehaviorSystem、1 人への操作（跳ぶ・投げる など）は PlayerObject、入力からの操作は PlayerInputSystem（値・順は以前の Player と同じ）。
  * 位置の正は TransformComponent、剛体は PhysicsBodyComponent、向き・やり直しの位置は SimpleObjectComponent（ほかの物体と同じ）。
- * 切り出したもの : 持ち物（PlayerInventoryComponent・PlayerInventorySystem）。
+ * 切り出したもの : 持ち物（PlayerInventoryComponent・PlayerInventoryObject）。
  *
  * 風船（BalloonHoldSystem）・敵（RobotBehaviorSystem）は、以前はプレイヤーが実装する窓口（BalloonHolder・ChaseTarget）を通して読んでいた。
  * 今はこの部品と、位置・向き・剛体の部品を読む
@@ -30,6 +30,15 @@ struct PlayerBehaviorComponent : public core::ecs::Component
 		ROCKET,
 		UMBRELLA,
 		SCOPE,
+	};
+
+	/// 風船をつかんだときの音（ステージの balloon_sound_type が決める）
+	enum class BalloonSoundType
+	{
+		NONE = 0,				///< サウンドなし
+		MIX,					///< サウンドを BGM とミックス
+		SOLO,					///< BGM を消してサウンドのみ再生
+		SCALE,					///< BGM を消して音階を再生
 	};
 
 	using ItemType = PlayerInventoryComponent::ItemType;	///< 持ち物の種類（持ち物は PlayerInventoryComponent に切り出した）
@@ -58,7 +67,7 @@ struct PlayerBehaviorComponent : public core::ecs::Component
 	core::Vector action_base_position = core::Vector::Zero;	///< 現在のアクションの基底位置
 	bool		is_action_pre_finish = false;	///< 現在のアクションがもうすぐ終わるフラグ
 	int_t		balloon_sequence_count = 0;		///< 現在の連続取得バルーンの数 ( 0 .. 7 )
-	int_t		balloon_sound_request = 0;		///< 風船をつかんだときに鳴らす音の番号（シーンが取り出す。0 なら無し）
+	BalloonSoundType	balloon_sound_type = BalloonSoundType::MIX;	///< 風船をつかんだときの音（やり直しても変わらない）
 
 	float_t		uncontrollable_timer = 0.f;		///< 制御不能タイマー
 
@@ -72,6 +81,7 @@ struct PlayerBehaviorComponent : public core::ecs::Component
 	std::optional< core::ecs::EntityId >	balloon;	///< 現在持っている風船（風船の動作が終わっても、次の風船をつかむかやり直すまで覚えている）
 
 	int			hp = 1;							///< HP
+
 
 	// 定数（以前の Player の get_* と同じ値）
 	static constexpr float_t CollisionWidth = 0.5f;
@@ -141,9 +151,6 @@ struct PlayerBehaviorComponent : public core::ecs::Component
 	bool is_uncontrollable() const { return uncontrollable_timer > 0.f; }
 	bool is_rocketing() const { return action_mode == ActionMode::ROCKET; }
 	bool is_ladder_step_only() const { return is_on_ladder && ! is_on_footing; }
-
-	/// 風船の音の番号を取り出す（取り出すと 0 に戻る。以前の Player::pop_balloon_sound_request）
-	int_t pop_balloon_sound_request() { const int_t r = balloon_sound_request; balloon_sound_request = 0; return r; }
 };
 
 } // namespace blue_sky::ecs

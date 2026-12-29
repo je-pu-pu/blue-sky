@@ -2,6 +2,7 @@
 
 #include <blue_sky/ecs/system/ParticleEffectSystem.h>
 #include <core/ecs/EntityManager.h>
+#include <core/TimeManager.h>
 #include <Scene/ChaseSmoke.h>
 
 // 粒子の効果（煙・土ぼこりなど）の動きと片付け。煙玉の設定が、遮る判定（半径 3.5m・5 秒）と合っていること
@@ -85,39 +86,70 @@ TEST( ParticleEffectTest, 急に飛んだり_ぱっと消えたりせず_最後�
 	}
 }
 
+struct FakeTime : public core::TimeManager
+{
+	float delta_time = 0.f;
+	float get_delta_time() const override { return delta_time; }
+	float get_total_elapsed_time() const override { return 0.f; }
+};
+
+/// 決まった刻みで進める、効果の世界
+struct EffectWorld
+{
+	FakeTime time;
+	core::ecs::EntityManager manager;
+
+	EffectWorld() { manager.add_system< ParticleEffectSystem >( 0, & time, nullptr, nullptr ); }
+
+	core::ecs::EntityId add( const effect::ParticleEffectSetting& setting, const Vector& position )
+	{
+		auto* e = manager.create_entity();
+		auto* t = e->add_component< core::ecs::TransformComponent >();
+		t->transform.set_identity();
+		t->transform.set_position( position );
+		e->add_component< ParticleEffectComponent >()->setting = & setting;
+		return static_cast< core::ecs::EntityId >( e->get_id() );
+	}
+
+	ParticleEffectComponent* get( core::ecs::EntityId id ) { return manager.find( id )->get_component< ParticleEffectComponent >(); }
+
+	void advance( float dt )
+	{
+		time.delta_time = dt;
+		manager.update();
+	}
+};
+
 TEST( ParticleEffectTest, 違う種類の効果を同時に出せて_終わったものから片付く )
 {
-	core::ecs::EntityManager manager;
-	manager.add_system< ParticleEffectSystem >( 0, nullptr, nullptr, nullptr );
-	auto* system = manager.get_system< ParticleEffectSystem >();
-	const auto dust = system->emit( get_dust(), Vector( 0.f, 0.f, 0.f ) );
-	const auto cloud = system->emit( smoke::get_setting(), Vector( 5.f, 0.f, 0.f ) );
+	EffectWorld world;
+	const auto dust = world.add( get_dust(), Vector( 0.f, 0.f, 0.f ) );
+	const auto cloud = world.add( smoke::get_setting(), Vector( 5.f, 0.f, 0.f ) );
 
-	system->advance( 0.5f );
-	EXPECT_TRUE( manager.is_alive( dust ) );
-	EXPECT_TRUE( manager.is_alive( cloud ) );
+	world.advance( 0.5f );
+	ASSERT_TRUE( world.manager.is_alive( dust ) );
+	ASSERT_TRUE( world.manager.is_alive( cloud ) );
+	EXPECT_EQ( world.get( dust )->particles.size(), 8u );    // 部品を付けるだけで、粒が用意される
 
-	system->advance( 0.3f );
-	EXPECT_FALSE( manager.is_alive( dust ) );
-	EXPECT_TRUE( manager.is_alive( cloud ) );
+	world.advance( 0.3f );
+	EXPECT_FALSE( world.manager.is_alive( dust ) );
+	EXPECT_TRUE( world.manager.is_alive( cloud ) );
 
-	system->advance( 6.f );
-	EXPECT_FALSE( manager.is_alive( cloud ) );
+	world.advance( 6.f );
+	EXPECT_FALSE( world.manager.is_alive( cloud ) );
 }
 
 TEST( ParticleEffectTest, 途中で消すと_決めた時間で薄れて片付く )
 {
-	core::ecs::EntityManager manager;
-	manager.add_system< ParticleEffectSystem >( 0, nullptr, nullptr, nullptr );
-	auto* system = manager.get_system< ParticleEffectSystem >();
-	const auto id = system->emit( smoke::get_setting(), Vector( 0.f, 0.f, 0.f ) );
-	system->stop( id, 0.5f );
-	system->advance( 0.25f );
-	ASSERT_TRUE( manager.is_alive( id ) );
-	EXPECT_NEAR( manager.find( id )->get_component< ParticleEffectComponent >()->fade, 0.5f, 0.001f );
-	system->advance( 0.3f );
-	EXPECT_FALSE( manager.is_alive( id ) );
-	system->stop( id, 0.5f );    // もう無い効果を止めても、何も起きない
+	EffectWorld world;
+	const auto id = world.add( smoke::get_setting(), Vector( 0.f, 0.f, 0.f ) );
+	world.advance( 0.01f );
+	world.get( id )->fade_time = 0.5f;
+	world.advance( 0.25f );
+	ASSERT_TRUE( world.manager.is_alive( id ) );
+	EXPECT_NEAR( world.get( id )->fade, 0.5f, 0.001f );
+	world.advance( 0.3f );
+	EXPECT_FALSE( world.manager.is_alive( id ) );
 }
 
 TEST( ChaseSmokeTest, 投げて半秒で立った人が隠れる広さになり_遮っている間は濃い )

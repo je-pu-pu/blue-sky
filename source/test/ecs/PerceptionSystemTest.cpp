@@ -8,7 +8,9 @@
 
 #include <blue_sky/ecs/component/PerceivableComponent.h>
 #include <blue_sky/ecs/component/PerceptionComponent.h>
-#include <blue_sky/ecs/system/TargetRegistrySystem.h>
+#include <blue_sky/ecs/component/AlertComponent.h>
+#include <blue_sky/ecs/component/SmokeComponent.h>
+#include <blue_sky/ecs/system/AlarmPropagationSystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 
 // 知覚 System が、視界錐の内側で最も近い対象を見るかを確かめる（物理の世界は nullptr = 遮蔽なし）
@@ -20,7 +22,6 @@ using core::ecs::EntityManager;
 using core::ecs::TransformComponent;
 using blue_sky::ecs::PerceivableComponent;
 using blue_sky::ecs::PerceptionComponent;
-using blue_sky::ecs::TargetRegistrySystem;
 using blue_sky::ecs::PerceptionSystem;
 
 /// 知覚する敵（原点・既定の向き）を作る
@@ -48,7 +49,6 @@ core::ecs::Entity* create_target( EntityManager& manager, const core::ecs::Entit
 
 void setup_systems( EntityManager& manager )
 {
-	manager.add_system< TargetRegistrySystem >( 20 );
 	manager.add_system< PerceptionSystem >( 30, nullptr );
 }
 
@@ -98,7 +98,7 @@ TEST( PerceptionSystemTest, 対象が見えなくなれば見えないに戻り_
 	EXPECT_TRUE( perception->has_last_seen );
 }
 
-TEST( PerceptionSystemTest, 対象の一覧が無ければ見えない )
+TEST( PerceptionSystemTest, 対象がいなければ見えない )
 {
 	EntityManager manager;
 	manager.add_system< PerceptionSystem >( 30, nullptr );
@@ -176,7 +176,6 @@ TEST( PerceptionSystemTest, 体を寄せた薄い壁の裏では見つからず_
 		core::physics::PhysicsManager physics;
 		EntityManager manager;
 		manager.add_system< PhysicsSystem >( 10, & physics );
-		manager.add_system< TargetRegistrySystem >( 20 );
 		manager.add_system< PerceptionSystem >( 30, & physics );
 
 		auto add_box = [&] ( const Vector& center, const Vector& half )
@@ -222,4 +221,56 @@ TEST( PerceptionSystemTest, 体を寄せた薄い壁の裏では見つからず_
 		manager.update();
 		EXPECT_TRUE( perception->target_visible ) << "すき間 " << gap;
 	}
+}
+
+TEST( PerceptionSystemTest, 間に煙があると見えず_隠れている対象も見えない )
+{
+	EntityManager manager;
+	setup_systems( manager );
+
+	auto* enemy = create_enemy( manager );
+	auto* perception = enemy->get_component< PerceptionComponent >();
+	auto* target = create_target( manager, enemy, 6.f );
+	manager.update();
+	EXPECT_TRUE( perception->target_visible );
+
+	auto* smoke = create_target( manager, enemy, 3.f );
+	smoke->remove_component< PerceivableComponent >();
+	smoke->add_component< blue_sky::ecs::SmokeComponent >()->radius = 1.f;
+	manager.update();
+	EXPECT_FALSE( perception->target_visible );
+
+	manager.destroy_entity( smoke->get_id() );
+	manager.update();
+	EXPECT_TRUE( perception->target_visible );
+
+	target->get_component< PerceivableComponent >()->is_hidden = true;
+	manager.update();
+	EXPECT_FALSE( perception->target_visible );
+}
+
+TEST( AlarmPropagationSystemTest, 警報中の敵が半径の内側の敵だけに伝え_半径が0なら伝えない )
+{
+	using blue_sky::ecs::AlertComponent;
+	EntityManager manager;
+	manager.add_system< blue_sky::ecs::AlarmPropagationSystem >( 45 );
+	auto add = [&] ( float x )
+	{
+		auto* e = create_enemy( manager );
+		e->get_component< TransformComponent >()->transform.set_position( core::math::Vector( x, 0.f, 0.f ) );
+		return e->add_component< AlertComponent >();
+	};
+	auto* source = add( 0.f );
+	auto* near_one = add( 5.f );
+	auto* far_one = add( 20.f );
+	source->state = blue_sky::ai::AlertState::Alarmed;
+
+	source->alarm_radius = 0.f;
+	manager.update();
+	EXPECT_EQ( near_one->awareness, 0.f );
+
+	source->alarm_radius = 14.f;
+	manager.update();
+	EXPECT_GT( near_one->awareness, 0.f );
+	EXPECT_EQ( far_one->awareness, 0.f );
 }

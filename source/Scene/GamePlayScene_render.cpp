@@ -5,7 +5,7 @@
 #include <game/Config.h>
 
 #include <blue_sky/ecs/EntityObject.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
+#include <blue_sky/ecs/PlayerObject.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <core/ecs/EntityManager.h>
 #include <GameObject/Camera.h>
@@ -201,7 +201,7 @@ void GamePlayScene::render_text() const
 
 		ss << "IS LOCATED ON DIE : " << get_player().is_located_on_die << '\n';
 		ss << "IS LOCATED ON SAFE : " << get_player().is_located_on_safe << '\n';
-		ss << "IS FALLING TO DIE : " << get_player_system()->is_falling_to_die( player_id_ ) << '\n';
+		ss << "IS FALLING TO DIE : " << get_player_actor().is_falling_to_die() << '\n';
 
 		ss << "TESS FACTOR : " << get_graphics_manager()->get_frame_render_data()->data().tess_factor << '\n';
 

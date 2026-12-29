@@ -28,13 +28,12 @@
 #include <core/ecs/system/RenderSystem.h>
 #include <core/ecs/system/PhysicsSystem.h>
 #include <blue_sky/ecs/system/FpsPlayerControlSystem.h>
-#include <blue_sky/ecs/system/TargetRegistrySystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 #include <blue_sky/ecs/system/AlertSystem.h>
 #include <blue_sky/ecs/system/PatrolSystem.h>
 #include <blue_sky/ecs/system/AlarmPropagationSystem.h>
-#include <blue_sky/ecs/system/SmokeRegistrySystem.h>
 #include <blue_sky/ecs/system/ParticleEffectSystem.h>
+#include <blue_sky/ecs/system/ParticleEffectRenderSystem.h>
 #include "ChaseSmoke.h"
 
 #include <blue_sky/ai/EnemyPerception.h>
@@ -149,18 +148,16 @@ EnemyAiTestScene::EnemyAiTestScene( GameMain& game_main, StageKind kind )
 		}
 	}
 
-	// System を追加（実行順が重要: 対象収集 → 知覚 → 警戒 → 移動 → 物理 → 描画）
+	// System を追加（実行順が重要: 知覚 → 警戒 → 移動 → 物理 → 描画）
 	get_entity_manager()->add_system< core::ecs::PhysicsSystem >( 5, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::FpsPlayerControlSystem >( 10, get_input(), get_physics_manager(), get_time_manager() );
-	get_entity_manager()->add_system< blue_sky::ecs::TargetRegistrySystem >( 20 );
-	get_entity_manager()->add_system< blue_sky::ecs::SmokeRegistrySystem >( 25 );
 	get_entity_manager()->add_system< blue_sky::ecs::PerceptionSystem >( 30, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlertSystem >( 40, get_time_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlarmPropagationSystem >( 45 );
 	get_entity_manager()->add_system< blue_sky::ecs::PatrolSystem >( 50, get_time_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::ParticleEffectSystem >( 60, get_time_manager(), get_physics_manager(), get_graphics_manager() );
-	particle_effects_ = get_entity_manager()->get_system< blue_sky::ecs::ParticleEffectSystem >();
 	get_entity_manager()->add_system< core::ecs::RenderSystem >( 1000, get_graphics_manager(), get_time_manager() );
+	get_entity_manager()->add_system< blue_sky::ecs::ParticleEffectRenderSystem >( 1100, get_graphics_manager() );    // 画面の深度を読むので、ほかの物をすべて描いた後
 
 	// --- プレイヤー（侵入者） ---
 	player_ = get_entity_manager()->create_entity();
@@ -1145,11 +1142,8 @@ void EnemyAiTestScene::build_navmesh()
 		navmesh_->debug_get_poly_edges( nav_edges_ );
 	}
 
-	// パトロール System に navmesh を渡す（以降は経路追従になる）
-	if ( auto* ps = get_entity_manager()->get_system< blue_sky::ecs::PatrolSystem >() )
-	{
-		ps->set_navmesh( navmesh_.get() );
-	}
+	// 敵に歩ける面を持たせる（以降は経路をたどる）
+	for ( auto* e : enemies_ ) { e->get_component< blue_sky::ecs::PatrolComponent >()->navmesh = navmesh_.get(); }
 }
 
 void EnemyAiTestScene::update()
@@ -1455,7 +1449,8 @@ std::optional< core::math::Vector > EnemyAiTestScene::find_shot_target( const co
 	if ( ppos.y() > 2.f && ! is_same_height ? ! perception->target_visible : ! ai::is_in_view_cone( eye, transform->transform.forward(), perception->cone, chest ) ) { return std::nullopt; }
 
 	// 銃から見て、さえぎる物が無い所を狙う。まず胸、隠れていれば頭（低い物の陰で立っている）。頭は体の真上で調べ、覗いて横へ出した顔は狙わない。屋根の上の頭も狙わない
-	const auto* smoke = get_entity_manager()->get_system< blue_sky::ecs::SmokeRegistrySystem >();
+	std::vector< std::pair< Vector, float > > smokes;    // 視線を遮る煙の球（中心と半径）
+	get_entity_manager()->for_each< blue_sky::ecs::SmokeComponent, TransformComponent >( [&] ( core::ecs::EntityId, const auto& s, const auto& t ) { smokes.emplace_back( t.transform.get_position(), s.radius ); } );
 	const Vector forward = transform->transform.forward();
 	const Vector gun = transform->transform.get_position() + Vector( forward.z(), 0.f, -forward.x() ) * 0.43f + Vector( 0.f, 1.14f, 0.f );    // 右の肩（銃を構える所）
 	auto is_open = [&] ( const Vector& point )
@@ -1464,7 +1459,7 @@ std::optional< core::math::Vector > EnemyAiTestScene::find_shot_target( const co
 		// 弾は銃口から point の少し上へ飛ぶ。入口の上の壁・屋根の縁をかすめて抜けないよう、その筋も調べる
 		if ( ! is_open_to_player( eye, point ) || ! is_open_to_player( gun, point ) || ! is_open_to_player( gun, point + Vector( 0.f, 0.1f, 0.f ) ) ) { return false; }
 
-		return ! smoke || std::none_of( smoke->smokes().begin(), smoke->smokes().end(), [&] ( const auto& s ) { return ai::segment_intersects_sphere( eye, point, s.center, s.radius ); } );
+		return std::none_of( smokes.begin(), smokes.end(), [&] ( const auto& s ) { return ai::segment_intersects_sphere( eye, point, s.first, s.second ); } );
 	};
 
 	if ( is_open( chest ) ) { return chest; }
@@ -2568,7 +2563,7 @@ void EnemyAiTestScene::draw_chase_lamps( std::size_t index ) const
 
 		const Vector clip = ( Vector( c.lamp_position[ i ].x(), c.lamp_position[ i ].y(), c.lamp_position[ i ].z(), 1.f ) * frame.view ) * frame.projection;
 		if ( clip.w() < 0.25f ) { continue; }
-		const float clearness = smoke ? chase_smoke::get_clearness( eye, c.lamp_position[ i ], smoke->center, smoke->age ) : 1.f;    // 煙越しの光は弱まる
+		const float clearness = smoke ? chase_smoke::get_clearness( eye, c.lamp_position[ i ], smoke_entity->get_component< TransformComponent >()->transform.get_position(), smoke->age ) : 1.f;    // 煙越しの光は弱まる
 		if ( clearness < 0.05f ) { continue; }
 
 		const ImVec2 at( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x, ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y );
@@ -3967,8 +3962,18 @@ void EnemyAiTestScene::update_smoke()
 		smoke_timer_ = 5.0f;
 		if ( stage_kind_ == StageKind::Chase )
 		{
-			if ( smoke_effect_ ) { particle_effects_->stop( *smoke_effect_, 0.6f ); }    // 遮る球は 1 つだけなので、前の煙は消す
-			smoke_effect_ = particle_effects_->emit( chase_smoke::get_setting(), land, & player_->get_component< RigidBodyComponent >()->handle );
+			// 遮る球は 1 つだけなので、前の煙は薄れさせる
+			auto* last = smoke_effect_ ? get_entity_manager()->find( *smoke_effect_ ) : nullptr;
+			if ( last ) { last->get_component< blue_sky::ecs::ParticleEffectComponent >()->fade_time = 0.6f; }
+
+			auto* smoke = get_entity_manager()->create_entity();
+			auto* smoke_transform = smoke->add_component< TransformComponent >();
+			smoke_transform->transform.set_identity();
+			smoke_transform->transform.set_position( land );
+			auto* effect = smoke->add_component< blue_sky::ecs::ParticleEffectComponent >();
+			effect->setting = & chase_smoke::get_setting();
+			effect->ignored_entity = static_cast< core::ecs::EntityId >( player_->get_id() );
+			smoke_effect_ = static_cast< core::ecs::EntityId >( smoke->get_id() );
 		}
 		play_sound_3d( "smoke", land );   // 煙玉（投擲地点で鳴る）
 	}
@@ -4363,8 +4368,6 @@ void EnemyAiTestScene::render()
 {
 	// 描く System（RenderSystem など）を、画面のクリアの後に動かす
 	get_entity_manager()->render();
-	if ( stage_kind_ == StageKind::Chase ) { get_graphics_manager()->render_background(); }    // 空
-	particle_effects_->render();    // 画面の深度を読むので、ほかの物をすべて描いた後
 
 	get_graphics_manager()->render_debug_bullet();
 
@@ -4579,11 +4582,9 @@ void EnemyAiTestScene::render()
 
 	// 警報伝播の切替（簡単に ON/OFF できるように）
 	ImGui::Begin( "Enemy AI" );
-	if ( auto* s = get_entity_manager()->get_system< blue_sky::ecs::AlarmPropagationSystem >() )
-	{
-		ImGui::Checkbox( "alarm propagation", & s->enabled );
-		ImGui::SliderFloat( "propagation radius", & s->radius, 2.f, 30.f );
-	}
+	ImGui::Checkbox( "alarm propagation", & alarm_propagation_ );
+	ImGui::SliderFloat( "propagation radius", & alarm_radius_, 2.f, 30.f );
+	for ( auto* e : enemies_ ) { e->get_component< blue_sky::ecs::AlertComponent >()->alarm_radius = alarm_propagation_ ? alarm_radius_ : 0.f; }
 
 	// 3D サウンド確認: ON で今の位置にループ音のビーコンを固定。離れて左右に回ると
 	// 左右のパンと距離減衰が体感できる（正面固定のワンショットでは分かりづらいため）。

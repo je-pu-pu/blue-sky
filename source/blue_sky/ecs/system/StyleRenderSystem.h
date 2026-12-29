@@ -5,13 +5,18 @@
 #include <core/ecs/component/RenderComponent.h>
 #include <core/ecs/component/TransformComponent.h>
 #include <core/graphics/ConstantBuffer.h>
+#include <core/graphics/InstanceBuffer.h>
 
+#include <blue_sky/graphics/BoxVisibility.h>
 #include <blue_sky/graphics/StyleObjects.h>
 
+#include <map>
 #include <memory>
+#include <set>
+#include <utility>
 #include <vector>
 
-namespace blue_sky::graphics { class GraphicsManager; class Model; class StyleLab; }
+namespace blue_sky::graphics { class GraphicsManager; class Mesh; class Model; class StyleLab; }
 
 namespace blue_sky::ecs
 {
@@ -38,11 +43,47 @@ private:
 
 	void render_objects( const char_t* shader_name, graphics::ObjectLayer layer );
 
-	/// 見えている物体を 1 個ずつ渡す（物体の定数バッファも渡す。中身は受け取った側が書く）
-	void for_each_visible( const std::function< void( const core::ecs::TransformComponent&, const graphics::Model&, core::graphics::ConstantBuffer& ) >& function, graphics::ObjectLayer layer );
+	/// 画面に入りうる物体
+	struct Visible
+	{
+		const core::ecs::TransformComponent* transform;
+		const graphics::Model* model;
+		Matrix world;
+		bool is_foreground;
+
+		bool is_in( graphics::ObjectLayer layer ) const { return layer == graphics::ObjectLayer::ALL || is_foreground == ( layer == graphics::ObjectLayer::FOREGROUND ); }
+	};
+
+	/// 形を囲む箱（形ごとに 1 回だけ求める。元の面が読み直されたら求め直す）
+	struct MeshBox
+	{
+		std::shared_ptr< const void > source;
+		graphics::ModelBox box;
+	};
+
+	/**
+	 * 同じ形の物体をまとめて描く組
+	 *
+	 * 行列の入れ物は組ごとに持ち、1 フレームに 1 回だけ書く。
+	 * 1 つの入れ物を 1 フレームに何度も書き換えると、GPU が使い終わるのを待たされ、フレームの間隔が乱れる
+	 */
+	struct Batch
+	{
+		std::vector< Matrix > worlds;
+		std::unique_ptr< core::graphics::InstanceBuffer > buffer;
+	};
+
+	void collect_visible();
+	void prepare_batches( graphics::ObjectLayer layer );
+	const graphics::ModelBox* get_box( const graphics::Mesh& mesh );
+	core::graphics::ConstantBuffer& get_object_constant_buffer( std::size_t index );
 
 	graphics::GraphicsManager* graphics_manager_;
 	graphics::StyleLab* style_lab_;
+	std::vector< Visible > visible_;								///< このフレームに描く物体（同じフレームで何度も描くので、始めに 1 回だけ集める）
+	std::map< const graphics::Mesh*, MeshBox > mesh_boxes_;
+	std::map< std::pair< graphics::ObjectLayer, const graphics::Model* >, Batch > batches_;
+	std::set< graphics::ObjectLayer > ready_layers_;				///< このフレームの batches_ を作り終えた層
 	std::vector< std::unique_ptr< core::graphics::ConstantBuffer > > object_constant_buffers_;	///< 物体ごとの定数（筆は、物体をまとめて集めてから描く）
 
 }; // class StyleRenderSystem

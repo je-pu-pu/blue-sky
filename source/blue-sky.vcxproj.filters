@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\graphics\BoxVisibility.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\ItemPoweredSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -707,6 +710,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\graphics\BoxVisibility.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ItemPoweredSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
@@ -2169,6 +2175,9 @@
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\box_surface_instanced.hlsl">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\normal_depth_instanced.hlsl">
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\post_effect\beat_pulse.hlsl">

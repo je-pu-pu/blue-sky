@@ -17,7 +17,7 @@ StructuredBuffer<InstanceData> InstanceWorldMatrices : register( t10 );
  */
 struct VS_INSTANCED_INPUT
 {
-	float4 Position : POSITION;
+	float4 Position : SV_POSITION;	// 入力レイアウト "main" と同じ名前（違うと、Direct3D の検査機能が描くたびに誤りを出す）
 	float3 Normal   : NORMAL0;
 	float2 TexCoord : TEXCOORD0;
 	uint InstanceID : SV_InstanceID;

@@ -89,6 +89,7 @@
     <ClCompile Include="blue_sky\ecs\chase\Throwing.cpp" />
     <ClCompile Include="blue_sky\GameMain.cpp" />
     <ClCompile Include="blue_sky\graphics\BaseFileLoader.cpp" />
+    <ClCompile Include="blue_sky\graphics\BoxVisibility.cpp" />
     <ClCompile Include="blue_sky\graphics\Direct3D11\GraphicsManager.cpp" />
     <ClCompile Include="blue_sky\graphics\Direct3D11\Line.cpp" />
     <ClCompile Include="blue_sky\graphics\Direct3D11\MeshBuffer.cpp" />
@@ -362,6 +363,7 @@
     <ClInclude Include="blue_sky\GameMain.h" />
     <ClInclude Include="blue_sky\TimeManager.h" />
     <ClInclude Include="blue_sky\graphics\BaseFileLoader.h" />
+    <ClInclude Include="blue_sky\graphics\BoxVisibility.h" />
     <ClInclude Include="blue_sky\graphics\Direct3D11\GraphicsManager.h" />
     <ClInclude Include="blue_sky\graphics\Direct3D11\Line.h" />
     <ClInclude Include="blue_sky\graphics\Direct3D11\MeshBuffer.h" />
@@ -935,6 +937,9 @@
       <FileType>Document</FileType>
     </None>
     <None Include="media\shader\box_surface_instanced.hlsl">
+      <FileType>Document</FileType>
+    </None>
+    <None Include="media\shader\normal_depth_instanced.hlsl">
       <FileType>Document</FileType>
     </None>
   </ItemGroup>

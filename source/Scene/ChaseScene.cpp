@@ -611,8 +611,8 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		stage_->trap_mark_positions.push_back( bottom );
 		auto* mark = spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.30f, 0.22f, 1.f ), false ).entity;
 
-		// 触れてはいけない光だと分かるように、白い芯の光の線を付ける。柵の棒も床の板も、同じ線
-		auto add_line = [&] ( core::ecs::Entity* entity, const Vector& from, const Vector& to )
+		// 触れてはいけない光だと分かるように、赤く光らせる。柵の棒は線、床の板は面
+		auto add_light = [&] ( core::ecs::Entity* entity, const Vector& from, const Vector& to )
 		{
 			auto* halo = entity->add_component< ecs::HaloComponent >();
 			halo->from = from;
@@ -622,30 +622,20 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 			halo->core = 0.022f;
 			halo->pulse = 0.28f;
 			halo->pulse_speed = 5.f;
+			return halo;
 		};
 		if ( ( std::min )( half.x(), half.z() ) < 0.1f )
 		{
 			const Vector end = half.x() > half.z() ? Vector( half.x(), 0.f, 0.f ) : Vector( 0.f, 0.f, half.z() );
-			add_line( mark, Vector( 0.f, half.y(), 0.f ) - end, Vector( 0.f, half.y(), 0.f ) + end );
+			add_light( mark, Vector( 0.f, half.y(), 0.f ) - end, Vector( 0.f, half.y(), 0.f ) + end );
 		}
 		else
 		{
-			// 床の板 : 柵を寝かせたように、長い向きの線を並べ、両端も線で閉じる
-			const float top = half.y() * 2.f + 0.03f, x = half.x() - 0.03f, z = half.z() - 0.03f;
-			const bool along_x = half.x() > half.z();
-			const float across = along_x ? z : x, length = along_x ? x : z;
-			auto at = [&] ( float a, float b ) { return along_x ? Vector( a, top, b ) : Vector( b, top, a ); };
-			auto add = [&] ( const Vector& from, const Vector& to )
-			{
-				auto* line = get_entity_manager()->create_entity();
-				add_transform( line, bottom );
-				add_line( line, from, to );
-				stage_->trap_mark_positions.push_back( bottom );    // 警報が鳴ると、板と一緒に消える
-				stage_->trap_marks.push_back( get_id( line ) );
-			};
-			const int count = ( std::max )( 3, static_cast< int >( std::round( across * 2.f / 0.28f ) ) + 1 );
-			for ( int i = 0; i < count; ++i ) { const float b = across * ( 2.f * static_cast< float >( i ) / static_cast< float >( count - 1 ) - 1.f ); add( at( - length, b ), at( length, b ) ); }
-			for ( const float a : { - length, length } ) { add( at( a, - across ), at( a, across ) ); }
+			// 床の板 : 板の上の面の全体が光る
+			const Vector end = half.x() > half.z() ? Vector( half.x(), 0.f, 0.f ) : Vector( 0.f, 0.f, half.z() ), top( 0.f, half.y() * 2.f + 0.01f, 0.f );
+			auto* halo = add_light( mark, top - end, top + end );
+			halo->half_width = ( std::min )( half.x(), half.z() );
+			halo->radius = 0.45f;
 		}
 		mark->add_component< ecs::StyleForegroundComponent >();
 		stage_->trap_marks.push_back( get_id( mark ) );

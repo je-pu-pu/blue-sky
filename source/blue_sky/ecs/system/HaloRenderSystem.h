@@ -21,6 +21,9 @@ struct HaloVertex { float x, y, z, u, v, r, g, b, a; };
 /// 光る線を、目の方を向く板 1 枚にする（6 頂点を足す）。u : 線に沿った位置、v : 線からの離れ（どちらも、にじむ幅を 1 とする）、a : 線の長さ
 void add_halo_vertices( std::vector< HaloVertex >& vertices, const core::math::Vector& from, const core::math::Vector& to, float radius, const core::math::Vector& eye, const core::math::Vector& eye_right, const core::Color& color );
 
+/// 光る面を、上を向いた板 1 枚にする（6 頂点を足す）。u・v は面の真ん中の線からの位置で、線のときと同じ（v は、面の縁を越えた所からが、にじみ）
+void add_halo_face_vertices( std::vector< HaloVertex >& vertices, const core::math::Vector& from, const core::math::Vector& to, const core::math::Vector& up, float half_width, float radius, const core::Color& color );
+
 /**
  * 光っている物のにじみ（HaloComponent）を描く
  *

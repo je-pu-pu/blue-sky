@@ -46,6 +46,23 @@ void add_halo_vertices( std::vector< HaloVertex >& vertices, const Vector& from,
 	add( false, -1.f ); add( true, 1.f ); add( true, -1.f );
 }
 
+void add_halo_face_vertices( std::vector< HaloVertex >& vertices, const Vector& from, const Vector& to, const Vector& up, float half_width, float radius, const core::Color& color )
+{
+	const Vector line = to - from;
+	const float length = line.length();
+	if ( length < 0.001f || radius <= 0.f ) { return; }
+	const Vector along = line * ( 1.f / length ), side = cross( up, along );
+
+	const float end = length / radius, edge = half_width / radius + 1.f;
+	auto add = [&] ( bool is_end, float v )
+	{
+		const Vector p = ( is_end ? to + along * radius : from - along * radius ) + side * ( v * radius );
+		vertices.push_back( { p.x(), p.y(), p.z(), is_end ? end + 1.f : -1.f, v, color.r(), color.g(), color.b(), end } );
+	};
+	add( false, edge ); add( true, edge ); add( false, -edge );
+	add( false, -edge ); add( true, edge ); add( true, -edge );
+}
+
 void HaloRenderSystem::update()
 {
 	auto* shader = graphics_manager_->get_shader( "halo" );
@@ -59,8 +76,8 @@ void HaloRenderSystem::update()
 
 	const auto sample_count = depth->get_multi_sample_count();
 
-	// 芯の太さは光ごとに違うので、同じ太さの間をまとめて描く
-	auto draw = [&] ( float core )
+	// 芯の太さと面の幅は光ごとに違うので、同じ間をまとめて描く
+	auto draw = [&] ( float core, float half_width )
 	{
 		if ( vertices_.empty() ) { return; }
 		if ( vertex_capacity_ < vertices_.size() )
@@ -70,6 +87,7 @@ void HaloRenderSystem::update()
 		}
 		vertex_buffer_->update( vertices_.data(), vertices_.size() );
 		shader->set_float( "core", core );
+		shader->set_float( "half_width", half_width );
 		shader->update();
 		graphics_manager_->render_technique( "halo", [&] { shader->bind(); vertex_buffer_->draw( vertices_.size() ); } );
 		vertices_.clear();
@@ -84,7 +102,7 @@ void HaloRenderSystem::update()
 	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::TRIANGLE_LIST );
 
 	vertices_.clear();
-	float core = 0.f;
+	float core = 0.f, half_width = 0.f;
 	for ( const auto& [ id, tuple ] : get_component_list() )
 	{
 		const auto& halo = * std::get< HaloComponent* >( tuple );
@@ -94,8 +112,8 @@ void HaloRenderSystem::update()
 
 		auto place = [&] ( const Vector& p ) { return position + transform.right() * p.x() + transform.up() * p.y() + transform.forward() * p.z(); };
 		const float power = halo.power * ( 1.f - halo.pulse * ( 0.5f + 0.5f * std::sin( clock * halo.pulse_speed + position.x() + position.y() * 3.f ) ) );
-		const float relative = halo.core / halo.radius;
-		if ( std::abs( relative - core ) > 0.0001f ) { draw( core ); core = relative; }
+		const float relative = halo.core / halo.radius, relative_width = halo.half_width / halo.radius;
+		if ( std::abs( relative - core ) > 0.0001f || std::abs( relative_width - half_width ) > 0.0001f ) { draw( core, half_width ); core = relative; half_width = relative_width; }
 		Vector from = place( halo.from ), to = place( halo.to );
 		if ( halo.front > 0.f )
 		{
@@ -105,9 +123,11 @@ void HaloRenderSystem::update()
 			from = from + shift;
 			to = to + shift;
 		}
-		add_halo_vertices( vertices_, from, to, halo.radius, eye, right, core::Color( halo.color.r() * power, halo.color.g() * power, halo.color.b() * power, 1.f ) );
+		const core::Color color( halo.color.r() * power, halo.color.g() * power, halo.color.b() * power, 1.f );
+		if ( halo.half_width > 0.f ) { add_halo_face_vertices( vertices_, from, to, transform.up(), halo.half_width, halo.radius, color ); }
+		else                         { add_halo_vertices( vertices_, from, to, halo.radius, eye, right, color ); }
 	}
-	draw( core );
+	draw( core, half_width );
 
 	graphics_manager_->set_default_render_target( true );
 }

@@ -45,3 +45,18 @@ TEST( HaloVertexTest, 点の光と_まっすぐ向かってくる棒は_丸に�
 		EXPECT_NEAR( std::abs( v[ 1 ].x - v[ 0 ].x ), 1.f, 0.01f );
 	}
 }
+
+TEST( HaloVertexTest, 面の光は_面の縁からにじむ幅だけ外へ広がり_上を向いて寝ている )
+{
+	std::vector< HaloVertex > v;
+	blue_sky::ecs::add_halo_face_vertices( v, Vector( -1.f, 0.05f, 0.f ), Vector( 1.f, 0.05f, 0.f ), Vector( 0.f, 1.f, 0.f ), 0.6f, 0.4f, core::Color( 1.f, 0.f, 0.f, 1.f ) );
+	ASSERT_EQ( v.size(), 6u );
+	for ( const auto& p : v )
+	{
+		EXPECT_NEAR( std::abs( p.x ), 1.4f, 0.001f );
+		EXPECT_NEAR( p.y, 0.05f, 0.001f );
+		EXPECT_NEAR( std::abs( p.z ), 1.f, 0.001f );
+		EXPECT_NEAR( std::abs( p.v ), 1.5f + 1.f, 0.001f ) << "面の半分は、にじむ幅の 1.5 倍";
+		EXPECT_NEAR( p.a, 5.f, 0.001f );
+	}
+}

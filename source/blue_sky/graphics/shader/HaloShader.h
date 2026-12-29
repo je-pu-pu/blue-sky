@@ -20,6 +20,7 @@ public:
 		{ ParameterType::FLOAT, "softness", 0.12f },	// 物との境目をぼかす厚み (m)
 		{ ParameterType::FLOAT, "bias",     0.12f },	// この分だけ手前にあることにする (m)。光っている物そのものに隠れないように
 		{ ParameterType::FLOAT, "depth_sample_count", 1.f },	// 画面の深度の、1 画素の標本の数（1 番と 2 番のどちらを読むか）
+		{ ParameterType::FLOAT, "half_width", 0.f, 0.f, 10.f },	// 光る面の幅の半分（にじむ幅を 1 とする）。0 なら線か点
 	};
 
 	HaloShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "sprite", const char_t* effect_technique_name = "halo" )

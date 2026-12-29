@@ -26,7 +26,7 @@ void BinocularsSystem::update()
 	const float dt = time_manager_->get_delta_time();
 
 	// 走る・跳ぶ・隠れる・撃たれる・道具を替えると、下ろす
-	const bool can_look = player.tool.selected == ChaseItem::Binoculars && run.end == ChaseRunComponent::End::None && player.hiding.phase == HidingComponent::Phase::None && player.fps.is_grounded && ! player.posture.stamina.is_running && player.health.slow_timer <= 0.f;
+	const bool can_look = player.tool.selected == ChaseItem::Binoculars && run.end == ChaseRunComponent::End::None && player.hiding.phase == HidingComponent::Phase::None && player.fps.is_grounded && ! player.posture.stamina.is_running;
 	const bool was_looking = player.tool.is_looking;
 	if ( ! can_look )            { player.tool.is_looking = false; }
 	else if ( player.input.use ) { player.tool.is_looking = ! player.tool.is_looking; }

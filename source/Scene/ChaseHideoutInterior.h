@@ -2,7 +2,8 @@
 
 #include "ChaseStageLayout.h"
 
-/// 隠れ場所の、中から見た形。外を見るすき間のほかは、すべてふさがっている
+/// 隠れ場所の、中から見た形。外を見るすき間のほかは、すべてふさがっている。
+/// トタン板の陰には無い : 外から見えている板の裏に、そのまま入る
 namespace blue_sky::chase_stage
 {
 
@@ -22,8 +23,7 @@ inline Slit get_slit( const Hideout& h )
 	switch ( h.kind )
 	{
 	case HideoutKind::Bin:   return { h.eye_height - 0.14f, h.eye_height + 0.01f };    // ふたがかぶさっていて、水平より上は見えない
-	case HideoutKind::Car:   return { h.eye_height - 0.08f, h.eye_height + 0.09f };
-	case HideoutKind::Tin:   return { h.eye_height - 0.05f, h.eye_height + 0.05f };
+	case HideoutKind::Car:   return { h.eye_height - 0.08f, h.eye_height + 0.30f };    // 外から見える窓と同じ高さ
 	default:                 return { h.eye_height - 0.05f, h.eye_height + 0.04f };
 	}
 }
@@ -68,43 +68,37 @@ inline std::vector< InteriorPart > make_interior( const Hideout& h )
 
 	case HideoutKind::Car:
 	{
+		// 外から見た車と同じ寸法 : 窓のまわりの中に座り、窓の外に、自分の車の前と後ろが見える
 		const bool along_x = ( r.max_x - r.min_x ) > ( r.max_z - r.min_z );
 		auto put = [&] ( float a0, float b0, float a1, float b1, float bottom, float top, Skin skin, float light )    // a : 車の前後、b : 左右（真ん中からの距離）
 		{
 			add( along_x ? Rect{ x + a0, z + b0, x + a1, z + b1 } : Rect{ x + b0, z + a0, x + b1, z + a1 }, bottom, top, skin, light );
 		};
-		const float a = ( along_x ? r.max_x - r.min_x : r.max_z - r.min_z ) * 0.5f, b = ( along_x ? r.max_z - r.min_z : r.max_x - r.min_x ) * 0.5f;
+		constexpr float rear = -0.8f, front = 0.7f, side_out = 0.42f, end = 1.3f, roof = 1.3f;
+		const Rect cabin = along_x ? Rect{ x + rear, z - side_out, x + front, z + side_out } : Rect{ x - side_out, z + rear, x + side_out, z + front };
 
-		walls( r, 0.04f, 0.15f, slit.bottom, Skin::Rubber, 1.5f );                      // 扉の内張り
-		walls( r, 0.02f, slit.top, slit.top + 0.30f, Skin::Cardboard, 0.42f );           // 窓に立てかけた日よけの段ボール
-		rim( r, 0.04f, Skin::Metal );
-		add( r, 0.12f, 0.16f, Skin::Rubber, 0.7f );
-		add( r, slit.top + 0.28f, slit.top + 0.33f, Skin::Rubber, 1.1f );               // 天井
+		walls( cabin, 0.04f, 0.15f, slit.bottom, Skin::Rubber, 1.5f );                    // 扉の内張り
+		walls( cabin, 0.03f, slit.top, roof, Skin::Metal, 0.6f );                         // 窓の上の枠
+		rim( cabin, 0.04f, Skin::Metal );
+		add( cabin, 0.12f, 0.16f, Skin::Rubber, 0.7f );
+		add( cabin, roof, roof + 0.06f, Skin::Metal, 0.45f );                             // 屋根
+		put( front, -0.5f, end, 0.5f, 0.3f, 0.8f, Skin::Car, 1.f );                       // 車の前
+		put( -end, -0.5f, rear, 0.5f, 0.3f, 0.8f, Skin::Car, 1.f );                       // 車の後ろ
 		for ( const float side : { -1.f, 1.f } )
 		{
-			const float p = side * ( b - 0.05f );
-			put( -0.36f, ( std::min )( p, p - side * 0.05f ), -0.28f, ( std::max )( p, p - side * 0.05f ), 0.15f, slit.top + 0.29f, Skin::Rubber, 1.3f );    // 窓の柱
-			put( 0.34f, ( std::min )( side * 0.06f, side * ( b - 0.08f ) ), 0.46f, ( std::max )( side * 0.06f, side * ( b - 0.08f ) ), 0.42f, slit.bottom - 0.03f, Skin::Seat, 0.9f );    // 前の座席の背
-			put( -0.95f, ( std::min )( side * 0.04f, side * ( b - 0.07f ) ), -0.40f, ( std::max )( side * 0.04f, side * ( b - 0.07f ) ), 0.16f, 0.44f, Skin::Seat, 0.8f );    // 後ろの座席
+			const float p = side * side_out, q = p - side * 0.05f;
+			for ( const float a : { rear, -0.10f, front - 0.06f } ) { put( a, ( std::min )( p, q ), a + 0.06f, ( std::max )( p, q ), slit.bottom, roof, Skin::Metal, 0.7f ); }    // 窓の柱
+			put( 0.20f, ( std::min )( side * 0.05f, side * 0.36f ), 0.30f, ( std::max )( side * 0.05f, side * 0.36f ), 0.16f, 0.66f, Skin::Seat, 0.9f );       // 前の座席の背
+			put( rear + 0.06f, ( std::min )( side * 0.03f, side * 0.36f ), -0.32f, ( std::max )( side * 0.03f, side * 0.36f ), 0.16f, 0.44f, Skin::Seat, 0.8f );  // 後ろの座席
 		}
-		put( a - 0.42f, -b + 0.05f, a - 0.05f, b - 0.05f, 0.45f, slit.bottom - 0.02f, Skin::Rubber, 2.0f );    // 計器盤
-		put( a - 0.44f, 0.10f, a - 0.41f, 0.34f, slit.bottom - 0.20f, slit.bottom - 0.05f, Skin::Lamp, 0.35f );    // 計器
-		put( a - 0.56f, 0.06f, a - 0.53f, 0.38f, slit.bottom - 0.05f, slit.bottom - 0.025f, Skin::Metal, 0.8f );     // ハンドルの上の縁
-		put( a - 0.56f, 0.06f, a - 0.53f, 0.09f, slit.bottom - 0.30f, slit.bottom - 0.05f, Skin::Metal, 0.6f );
-		put( a - 0.56f, 0.35f, a - 0.53f, 0.38f, slit.bottom - 0.30f, slit.bottom - 0.05f, Skin::Metal, 0.6f );
+		put( front - 0.20f, -side_out + 0.04f, front - 0.04f, side_out - 0.04f, 0.40f, slit.bottom - 0.02f, Skin::Rubber, 2.0f );    // 計器盤
+		put( front - 0.22f, 0.10f, front - 0.20f, 0.32f, slit.bottom - 0.18f, slit.bottom - 0.06f, Skin::Lamp, 0.35f );              // 計器
+		put( front - 0.30f, 0.06f, front - 0.27f, 0.34f, slit.bottom - 0.06f, slit.bottom - 0.035f, Skin::Metal, 0.8f );             // ハンドル
+		for ( const float p : { 0.06f, 0.31f } ) { put( front - 0.30f, p, front - 0.27f, p + 0.03f, slit.bottom - 0.28f, slit.bottom - 0.06f, Skin::Metal, 0.6f ); }
 		break;
 	}
 
 	case HideoutKind::Tin:
-		walls( r, 0.02f, 0.f, slit.bottom, Skin::Tin, 0.48f );
-		walls( r, 0.02f, slit.top, 2.15f, Skin::Tin, 0.40f );
-		rim( r, 0.02f, Skin::Tin );
-		for ( const float px : { r.min_x + 0.03f, r.max_x - 0.09f } )    // 板を支える角材
-		{
-			for ( const float pz : { r.min_z + 0.03f, r.max_z - 0.09f } ) { add( { px, pz, px + 0.06f, pz + 0.06f }, 0.f, 2.1f, Skin::Auto, 0.5f ); }
-		}
-		add( { r.min_x + 0.09f, r.min_z + 0.03f, r.max_x - 0.09f, r.min_z + 0.07f }, 1.02f, 1.10f, Skin::Auto, 0.5f );
-		add( { r.min_x + 0.03f, r.min_z + 0.09f, r.min_x + 0.07f, r.max_z - 0.09f }, 1.02f, 1.10f, Skin::Auto, 0.5f );
 		break;
 
 	case HideoutKind::Boxes:

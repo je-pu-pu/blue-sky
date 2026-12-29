@@ -8,7 +8,7 @@
 /**
  * 投げる・飛ばす物に共通の決まり : 投げはじめの位置と速さ・飛ぶ道
  *
- * 投げる ThrowSystem と、飛ぶ道を見せる AimArcSystem が、同じ計算を使う（見えたとおりに飛ぶ）
+ * 投げる ThrowSystem と、落ちる所を光らせる ThrowAimSystem が、同じ計算を使う（光った所に落ちる）
  */
 namespace blue_sky::ecs::throwing
 {

@@ -1,9 +1,12 @@
 #pragma once
 
+#include <blue_sky/ai/EnemyPerception.h>
+
 #include <core/ecs/Component.h>
 #include <core/math/Vector.h>
 #include <core/type.h>
 
+#include <deque>
 #include <optional>
 #include <random>
 #include <vector>
@@ -39,20 +42,31 @@ struct ChaseRunComponent : public core::ecs::Component
 	std::size_t attacker = 0;						///< 最後に撃った・捕まえた敵（倒れたとき、そちらを向く）
 	string_t caught_text;							///< 捕まった・倒れた理由（ログに出す）
 
+	/// ある瞬間の、自分の視点と敵の様子（巻き戻して見せるための記録。ReplaySystem がためる）
+	struct Moment
+	{
+		struct EnemyPose { core::math::Vector position; float yaw = 0.f; ai::AlertState state = ai::AlertState::Unaware; bool is_down = false; };
+		float time = 0.f;
+		core::math::Vector eye;
+		float yaw = 0.f, pitch = 0.f;
+		std::vector< EnemyPose > enemies;			///< ChaseStageComponent::enemies と同順
+	};
+
 	/// 気づかれた瞬間。捕まった後に見せ直して、理由を文字なしで伝える
 	struct Notice
 	{
 		bool is_valid = false;
 		core::math::Vector place;					///< 気づかれたときの、自分の足元
-		float yaw = 0.f;
-		bool is_crouched = false;
-		std::optional< core::math::Vector > eye;	///< 見られたときの、敵の目。無ければ、音や仕掛けで気づかれた
-		string_t sound;								///< そのとき鳴った音（見られたなら、敵の声）
+		std::optional< std::size_t > enemy;			///< 気づいた敵。無ければ、仕掛けに触れた
+		bool is_heard = false;						///< 見られたのではなく、音を聞かれた
+		string_t sound;								///< 聞かれた音・仕掛けの警報（見られたなら空）
+		std::vector< Moment > after;				///< 気づかれた瞬間と、そのすぐ後（先頭が、気づかれた瞬間）
 	};
 	Notice notice;
-	static constexpr float replay_time = 2.4f;
-	bool  is_replaying = false;						///< 見せ直している間か（残り時間は end_timer）
-	core::math::Vector replay_eye, replay_target;	///< 見せ直すときの、視点と見る所
+	std::deque< Moment > recent;					///< いまの少し前まで
+	float clock = 0.f;								///< 記録の時計 (s)
+	std::vector< Moment > rewind;					///< 見せ直すときに、終わりから順にさかのぼる記録（先頭が、気づかれた瞬間）
+	bool  is_replaying = false;						///< 見せ直している間か（残り時間は end_timer。時間の割り振りは chase/Replay.h）
 
 	// 表示の残り時間 (s)
 	float escaped_timer = 0.f;						///< 「逃げ切った」

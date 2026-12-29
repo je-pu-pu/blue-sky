@@ -1,12 +1,15 @@
 #include "ChaseGame.h"
 
+#include <blue_sky/ecs/chase/Replay.h>
+
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/component/chase/RideComponent.h>
-#include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/component/chase/ToolPickupComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
 #include <core/ecs/Entity.h>
@@ -149,9 +152,31 @@ void begin_hiding( Game& game, std::size_t hideout )
 	player.hiding.is_seen = false;
 	for ( auto& enemy : enemies )
 	{
-		player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.since_detected < 0.4f && enemy.alert.state != ai::AlertState::Unaware );
+		player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.has_just_seen( 0.4f ) && enemy.alert.state != ai::AlertState::Unaware );
 	}
 	sound_request::play( player.entity, stage.hideouts[ hideout ].is_soft ? "hide-boxes" : "hide-locker" );
+}
+
+bool has_room( const Game& game, std::size_t hideout )
+{
+	constexpr int capacity = 2;
+	return std::count_if( game.enemies.begin(), game.enemies.end(), [&] ( const Enemy& e ) { return e.pursuit.stashed == hideout; } ) < capacity;
+}
+
+void stash_carried( Game& game, std::size_t hideout )
+{
+	auto& player = game.player;
+	const auto& h = game.stage.hideouts[ hideout ];
+	for ( auto& enemy : game.enemies )
+	{
+		if ( player.tool.carried != static_cast< core::ecs::EntityId >( enemy.entity->get_id() ) ) { continue; }
+		enemy.pursuit.stashed = hideout;
+		// 板の陰は、外から見えている形のまま、足元に置く。閉まる物は、中に入って見えなくなる
+		const Vector inside( ( h.rect.min_x + h.rect.max_x ) * 0.5f, h.floor, ( h.rect.min_z + h.rect.max_z ) * 0.5f );
+		enemy.transform.transform.set_position( h.kind == chase_stage::HideoutKind::Tin ? inside : Vector( 0.f, -1000.f, 0.f ) );
+	}
+	player.tool.carried.reset();
+	sound_request::play( player.entity, h.is_soft ? "hide-boxes" : "hide-locker" );
 }
 
 void say( Game& game, Enemy& enemy, const char_t* line )
@@ -180,7 +205,18 @@ void neutralize( Enemy& enemy )
 
 void investigate( Enemy& enemy, const Vector& position )
 {
+	// 立ち番 : 持ち場を離れず、そちらを向くだけ
+	if ( enemy.sentry && enemy.sentry->holds_post )
+	{
+		enemy.perception.last_seen_position = position;
+		enemy.perception.has_last_seen = true;
+		enemy.alert.awareness = 0.5f;
+		enemy.alert.state = ai::AlertState::Suspicious;
+		return;
+	}
+
 	enemy.pursuit.since_detected = 0.6f;
+	enemy.pursuit.has_sensed = false;
 	enemy.pursuit.known_position = enemy.perception.last_seen_position = position;
 	enemy.perception.has_last_seen = true;
 	enemy.pursuit.has_arrived = false;
@@ -212,15 +248,13 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 
 	for ( auto& enemy : enemies )
 	{
+		if ( enemy.perception.downed ) { continue; }    // スイッチを切られたロボットは、警報でも起きない
 		if ( ! game.stage.is_alarm_heard( position, enemy.footing.position ) ) { continue; }    // 広いステージでは、遠くの敵は持ち場を離れない
 
 		auto* perception = & enemy.perception;
 		auto* alert      = & enemy.alert;
 
-		// 先に倒しておいた敵も警報で起きる
-		perception->downed = false;
-		player.tool.carried.reset();
-
+		if ( enemy.pursuit.since_detected > 0.6f ) { enemy.pursuit.has_sensed = false; }
 		enemy.pursuit.known_position = position;
 		enemy.pursuit.since_detected = ( std::min )( enemy.pursuit.since_detected, 0.6f );    // 場所は伝わったが、姿を見たわけではない
 		perception->last_seen_position = position;
@@ -235,11 +269,11 @@ void record_notice( Game& game, const Enemy* enemy, const string_t& sound )
 	auto& notice = game.run.notice;
 	notice.is_valid = true;
 	notice.place = game.player.get_position();
-	notice.yaw = game.player.fps.yaw;
-	notice.is_crouched = game.player.posture.is_crouched;
-	notice.sound = enemy ? enemy->voice.get_sound_name( "found" ) : sound;
-	notice.eye.reset();
-	if ( enemy ) { notice.eye = enemy->transform.transform.get_position() + Vector( 0.f, enemy->perception.eye_height + 0.25f, 0.f ); }
+	notice.enemy.reset();
+	if ( enemy ) { notice.enemy = enemy->index; }
+	notice.is_heard = enemy && ! sound.empty();
+	notice.sound = sound;
+	notice.after = { replay::get_moment( game ) };
 }
 
 void begin_run_end( Game& game, ChaseRunComponent::End kind )
@@ -310,7 +344,7 @@ void reset_thrown_items( Game& game )
 		item.effect.reset();
 		transform.transform.set_position( underground );
 	} );
-	game.entity_manager.for_each< StoneComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, StoneComponent& stone, core::ecs::TransformComponent& transform )
+	game.entity_manager.for_each< ToolPickupComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, ToolPickupComponent& stone, core::ecs::TransformComponent& transform )
 	{
 		stone.is_taken = false;
 		transform.transform.set_position( stone.home );
@@ -354,13 +388,16 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	teleport( player, stage.spawn );
 	player.tool.carried.reset();
 	player.tool.umbrella_count = ToolComponent::umbrella_start;
+	player.tool.umbrella_spread = 0.f;
 	player.tool.firework_count = ToolComponent::firework_start;
+	player.tool.smoke_count = ToolComponent::smoke_start;
 	player.tool.stone_count = 0;
 	player.tool.held_can.reset();
 	player.tool.is_charging = false;
 	player.tool.charge = 0.f;
 	if ( player.tool.selected == ChaseItem::Can ) { player.tool.selected = ChaseItem::None; }
 	if ( auto* ride = player.entity->get_component< RideComponent >() ) { ride->line.reset(); }
+	if ( auto* climb = player.entity->get_component< ClimbComponent >() ) { climb->is_climbing = false; }
 	reset_noise_props( game );
 	reset_thrown_items( game );
 	player.health.hp = player.health.max;
@@ -378,11 +415,13 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	run.alarm_hold_timer = 0.f;
 	run.alarm_cause.clear();
 	run.notice = {};
+	run.recent.clear();
+	run.rewind.clear();
 	run.is_replaying = false;
 	player.posture.roof_noise_radius = 0.f;
 	player.view.timer = 0.f;
 	player.hiding.shutter = 0.f;
-	player.tool.hint_timer = player.tool.sling_zoom = 0.f;
+	player.tool.hint_timer = player.tool.sling_zoom = player.tool.arm_strain = 0.f;
 	run.steal_timer = 0.f;
 	std::fill( run.gate_shift.begin(), run.gate_shift.end(), 0.f );
 	player.camera.eye_offset = Vector( 0.f, 1.5f, 0.f );
@@ -392,7 +431,6 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.health.hurt_timer = 0.f;
 	player.hiding.phase = HidingComponent::Phase::None;
 	player.perceivable.is_hidden = false;
-	player.health.slow_timer = 0.f;
 	player.health.miss_flash = 0.f;
 	player.health.is_shot_down = false;
 	player.fps.move_speed = chase_run::walk_speed;
@@ -412,7 +450,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.fps.roll = 0.f;
 	player.posture.prev_position = stage.spawn;
 
-	player.fps.sprint_multiplier = chase_run::run_speed / chase_run::walk_speed;
+	player.fps.sprint_multiplier = chase_run::run_start_speed / chase_run::walk_speed;
 	player.fps.yaw = stage.spawn_yaw;
 	player.fps.pitch = stage.spawn_pitch;
 
@@ -426,6 +464,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	for ( auto& enemy : enemies )
 	{
 		enemy.alert.awareness    = 0.f;
+		enemy.pursuit.has_sensed = enemy.pursuit.has_called_out = false;
 		enemy.alert.state        = ai::AlertState::Unaware;
 		enemy.alert.search_timer = 0.f;
 		enemy.footing.prev_position = enemy.pursuit.home;
@@ -434,7 +473,6 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 		enemy.pursuit.search_time = 0.f;
 		enemy.pursuit.look_timer = 0.f;
 		enemy.pursuit.searched.clear();
-		enemy.pursuit.down_timer = 0.f;
 		enemy.pursuit.empty_time = 0.f;
 		enemy.pursuit.was_chasing = enemy.pursuit.has_arrived = enemy.pursuit.is_reachable = false;
 		enemy.pursuit.approach_time = enemy.pursuit.stuck_time = enemy.gun.react_timer = enemy.footing.fall_speed = enemy.footing.land_timer = enemy.pursuit.stall_time = enemy.gun.no_aim_timer = 0.f;
@@ -442,11 +480,15 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 		enemy.gun.lost_aim_time = 0.f;
 		enemy.pursuit.climb_goal.reset();
 		enemy.pursuit.peek = SIZE_MAX;
+		enemy.pursuit.stashed.reset();
 		enemy.pursuit.reach_position = Vector( 0.f, -100.f, 0.f );
 		enemy.voice.talk_timer = 0.4f + 0.3f * static_cast< float >( enemy.index );
 		enemy.pursuit.since_detected = 100.f;
 		enemy.pursuit.cause.clear();
 		sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "chasing" ).c_str() );
+		sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str() );
+		enemy.voice.is_humming = false;
+		enemy.pursuit.reach_timer = 0.f;
 		if ( enemy.sentry ) { enemy.sentry->post = 0; enemy.sentry->post_timer = 0.f; }
 		enemy.gun.aim_timer = enemy.gun.shot_hold_timer = enemy.body.arm = enemy.gun.recoil = enemy.gun.bullet_timer = 0.f;
 		enemy.gun.burst_left = 0;

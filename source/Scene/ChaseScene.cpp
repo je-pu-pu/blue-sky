@@ -36,6 +36,7 @@
 #include <blue_sky/ecs/system/chase/EnemyPursuitSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySearchSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
+#include <blue_sky/ecs/system/chase/EnemyMotorSystem.h>
 #include <blue_sky/ecs/system/chase/EnemyVoiceSystem.h>
 #include <blue_sky/ecs/system/chase/EscapeSystem.h>
 #include <blue_sky/ecs/system/chase/FallDamageSystem.h>
@@ -56,6 +57,7 @@
 #include <blue_sky/ecs/system/chase/RobotLightSystem.h>
 #include <blue_sky/ecs/system/chase/SentrySystem.h>
 #include <blue_sky/ecs/system/chase/StageVisualSystem.h>
+#include <blue_sky/ecs/system/chase/SwaySystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
 #include <blue_sky/ecs/system/chase/TrapSystem.h>
 
@@ -69,14 +71,16 @@
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
 #include <blue_sky/ecs/system/chase/DebrisSystem.h>
 #include <blue_sky/ecs/system/chase/HeldItemSystem.h>
-#include <blue_sky/ecs/system/chase/AimArcSystem.h>
+#include <blue_sky/ecs/system/chase/ThrowAimSystem.h>
 #include <blue_sky/ecs/system/chase/ThrownItemSystem.h>
-#include <blue_sky/ecs/component/chase/AimArcComponent.h>
+#include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 #include <blue_sky/ecs/component/chase/HeldItemComponent.h>
-#include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/component/chase/ToolPickupComponent.h>
 #include <blue_sky/ecs/component/chase/BellComponent.h>
+#include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/ClimbSystem.h>
 #include <blue_sky/ecs/system/chase/ZiplineSystem.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 #include <blue_sky/ecs/system/chase/HideoutViewSystem.h>
@@ -155,9 +159,10 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	case Skin::Rubber:    return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.18f, 0.18f, 0.20f, 1.f ) };
 	case Skin::Seat:      return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.62f, 0.20f, 0.16f, 1.f ) };
 	case Skin::Unit:       return { "unit",      "robot-plain", 0.5f, 4.f, 0.15f, core::Color::White };
-	case Skin::ClothRed:    return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.05f, 0.30f, 0.24f, 1.f ) };
-	case Skin::ClothWhite:  return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.15f, 1.20f, 1.30f, 1.f ) };
-	case Skin::ClothYellow: return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.20f, 0.86f, 0.26f, 1.f ) };
+	case Skin::ClothRed:    return { "cloth", "cloth", 1.0f, 2.f, 0.00f, core::Color( 1.05f, 0.30f, 0.24f, 1.f ) };
+	case Skin::ClothWhite:  return { "cloth", "cloth", 1.0f, 2.f, 0.00f, core::Color( 1.15f, 1.20f, 1.30f, 1.f ) };
+	case Skin::ClothYellow: return { "cloth", "cloth", 1.0f, 2.f, 0.00f, core::Color( 1.20f, 0.86f, 0.26f, 1.f ) };
+	case Skin::Block:     return { "concrete",  "concrete",  1.f, 2.f, 0.40f, core::Color::White };
 	case Skin::Metal:     return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 0.45f, 0.58f, 0.95f, 1.f ) };
 	case Skin::Lamp:      return { "concrete",  "concrete",  1.f, 0.f, 0.00f, core::Color( 1.3f, 1.2f, 0.85f, 1.f ) };
 	default: break;
@@ -165,11 +170,11 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 
 	const bool is_facade = skin == Skin::Facade;
 	const char* wall = is_facade ? "facade" : "brick";
-	const float tile = is_facade ? 2.1f : 1.8f, fit = is_facade ? 1.f : 0.f;
+	const float tile = is_facade ? chase_stage::window_pitch : 1.5f, fit = is_facade ? 1.f : 0.f;
 
 	switch ( paint )
 	{
-	case Paint::OuterWall: return { "concrete", "concrete", 3.5f, 0.f, 0.50f, core::Color( 0.86f, 0.85f, 0.82f, 1.f ) };
+	case Paint::OuterWall: return { "concrete", "concrete", 3.2f, 0.f, 0.50f, core::Color( 0.86f, 0.85f, 0.82f, 1.f ) };
 	case Paint::Center:    return { "plaster",  "roof",     3.0f, 0.f, 0.45f, core::Color( 1.05f, 0.98f, 0.82f, 1.f ) };
 	case Paint::NorthEast: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 1.05f, 0.72f, 0.56f, 1.f ) };
 	case Paint::SouthEast: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 0.90f, 0.80f, 0.90f, 1.f ) };
@@ -183,7 +188,7 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	case Paint::Courtyard: return { "tile",     "tile",     2.4f, 0.f, 0.00f, core::Color( 0.70f, 1.00f, 1.02f, 1.f ) };
 	case Paint::StairTread: return { "iron",     "steel",    0.6f, 0.f, 0.00f, core::Color( 1.10f, 1.08f, 1.05f, 1.f ) };
 	case Paint::Iron:       return { "iron",     "iron",     0.9f, 0.f, 0.00f, core::Color::White };
-	case Paint::Chimney:   return { "brick",    "roof",     1.8f, 0.f, 0.00f, core::Color( 0.85f, 0.45f, 0.36f, 1.f ) };
+	case Paint::Chimney:   return { "brick",    "roof",     1.5f, 0.f, 0.00f, core::Color( 0.85f, 0.45f, 0.36f, 1.f ) };
 	default:               return { "concrete", "concrete", 2.0f, 0.f, 0.00f, core::Color::White };
 	}
 }
@@ -242,7 +247,6 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	create_hideout_interiors( layout );
 	create_noise_props( layout );
 	create_bells_and_ziplines( layout );
-	create_figure();
 	build_navmesh( layout );
 
 	for ( const auto& plan : layout.enemies ) { create_enemy( plan ); }
@@ -292,7 +296,7 @@ void ChaseScene::load_sounds()
 	sm->load( "can-pick",    "chase-can-pick" );
 	sm->load( "can-throw",   "chase-can-throw" );
 	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab", "rewind", "cloth", "item-pick", "umbrella-close", "climb", "sling-slack" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-rat-firework" );
 	sm->load_3d_sound( "smoke",    "chase-smoke" );
@@ -314,13 +318,15 @@ void ChaseScene::load_sounds()
 			for ( const char* foot : { "-1", "-2" } ) { const string_t step = string_t( "step-" ) + ecs::floor_kind::get_name( kind ) + foot; load( step.c_str(), "chase-robot-" + step ); }
 		}
 		load( "chasing", "chase-robot-run" );       // 追ってきている間、敵の位置から鳴り続ける
+		load( "hum",     "chase-robot-hum" );       // 体の動力のうなり。近くにいる間、鳴り続ける
+		load( "reach",   "chase-robot-reach" );     // 手が届いて、腕を伸ばす
 		load( "aim",     "chase-gun-aim" );         // 構える : 腕が上がるにつれて高くなり、こちらを向ききると「カチッ」
 		load( "unaim",   "chase-gun-lost" );        // 狙えなくなった : うなりが下がって、力が抜ける
 		load( "shot",    "chase-gun-shot" );
 		for ( const char* sound : { "rapid1", "rapid2", "rapid3" } ) { load( sound, "chase-gun-rapid" ); }    // 連射。順に鳴らして、前の弾の響きを切らない
 
 		// 独り言 : 低い声と高い声の 2 種類を、交互に使う
-		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "caught", "reboot" } )
+		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "caught" } )
 		{
 			load( line, string_t( "chase-voice-" ) + ( i % 2 == 0 ? "a-" : "b-" ) + line );
 		}
@@ -358,9 +364,10 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::BinocularsSystem >( phase::BINOCULARS, time );
 	manager->add_system< ecs::PlayerViewSystem >( phase::PLAYER_VIEW, time );
 	manager->add_system< ecs::ZiplineSystem >( phase::ZIPLINE, time );
+	manager->add_system< ecs::ClimbSystem >( phase::CLIMB, physics, time );
 	manager->add_system< ecs::GateSystem >( phase::GATE, time );
 
-	manager->add_system< core::ecs::PhysicsSystem >( phase::PHYSICS, physics );
+	manager->add_system< core::ecs::PhysicsSystem >( phase::PHYSICS, physics, time );
 	manager->add_system< ecs::FpsPlayerControlSystem >( phase::PLAYER_CONTROL, get_input(), physics, time );
 	manager->add_system< ecs::PerceptionSystem >( phase::PERCEPTION, physics );
 	manager->add_system< ecs::AlertSystem >( phase::ALERT, time );
@@ -370,10 +377,11 @@ void ChaseScene::add_systems()
 
 	manager->add_system< ecs::FocusGlowSystem >( phase::FOCUS_GLOW, graphics, time );
 	manager->add_system< ecs::StageVisualSystem >( phase::STAGE_VISUAL, time );
+	manager->add_system< ecs::SwaySystem >( phase::SWAY, time );
 	manager->add_system< ecs::HeldItemSystem >( phase::HELD_ITEM );
-	manager->add_system< ecs::AimArcSystem >( phase::AIM_ARC, physics, graphics, time );
+	manager->add_system< ecs::ThrowAimSystem >( phase::THROW_AIM, physics, graphics, time );
 	manager->add_system< ecs::HideoutViewSystem >( phase::HIDEOUT_VIEW );
-	manager->add_system< ecs::ReplaySystem >( phase::REPLAY );
+	manager->add_system< ecs::ReplaySystem >( phase::REPLAY, time );
 	manager->add_system< ecs::RobotBodySystem >( phase::ROBOT_BODY, graphics, time );
 
 	manager->add_system< ecs::EnemyFootingSystem >( phase::ENEMY_FOOTING, physics, time );
@@ -383,13 +391,14 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::SentrySystem >( phase::SENTRY, physics, time );
 	manager->add_system< ecs::EnemyFootstepSystem >( phase::ENEMY_FOOTSTEP, time );
 	manager->add_system< ecs::EnemyVoiceSystem >( phase::ENEMY_VOICE, time );
+	manager->add_system< ecs::EnemyMotorSystem >( phase::ENEMY_MOTOR );
 
 	manager->add_system< ecs::FallDamageSystem >( phase::FALL_DAMAGE, time );
 	manager->add_system< ecs::HealthTimerSystem >( phase::HEALTH_TIMER, time );
 	manager->add_system< ecs::GunSystem >( phase::GUN, physics, time );
 	manager->add_system< ecs::HealthSystem >( phase::HEALTH, time );
 	manager->add_system< ecs::PlayerSpeedSystem >( phase::PLAYER_SPEED );
-	manager->add_system< ecs::CatchSystem >( phase::CATCH, physics );
+	manager->add_system< ecs::CatchSystem >( phase::CATCH, physics, time );
 	manager->add_system< ecs::SoundSystem >( phase::SOUND, & sound_context_ );
 
 	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );
@@ -433,9 +442,10 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::HidingComponent >();
 	player_->add_component< ecs::BalanceComponent >();
 	player_->add_component< ecs::RideComponent >();
+	player_->add_component< ecs::ClimbComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
-	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.stones.size() + layout.ziplines.size(), 0.f );
+	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size() + layout.ziplines.size(), 0.f );
 
 	get_graphics_manager()->set_main_camera_info( transform, camera );
 }
@@ -491,17 +501,19 @@ void ChaseScene::create_tools()
 			e->add_component< ecs::SoundComponent >();
 		}
 	};
-	const Vector firework_size( 0.17f, 0.17f, 0.17f ), smoke_size( 0.13f, 0.13f, 0.13f ), stone_size( 0.075f, 0.075f, 0.075f );
-	add_thrown( ecs::ChaseItem::Firework, 2, "chase-rat-firework", "rat-firework", firework_size );
-	add_thrown( ecs::ChaseItem::Smoke, 2, "chase-smoke-ball", "smoke-ball", smoke_size );
+	const Vector firework_size( 0.24f, 0.24f, 0.24f ), smoke_size( 0.13f, 0.13f, 0.13f ), stone_size( 0.075f, 0.075f, 0.075f );
+	add_thrown( ecs::ChaseItem::Firework, ecs::ToolComponent::firework_max, "chase-rat-firework", "rat-firework", firework_size );
+	add_thrown( ecs::ChaseItem::Smoke, ecs::ToolComponent::smoke_max, "chase-smoke-ball", "smoke-ball", smoke_size );
 	add_thrown( ecs::ChaseItem::Slingshot, 5, "chase-stone", "stone", stone_size );
 
 	// 手に持った物
 	auto* held = player_->add_component< ecs::HeldItemComponent >();
-	held->firework  = get_id( spawn_round_model( "chase-rat-firework", "rat-firework", Vector( 0.11f, 0.11f, 0.11f ) ) );
+	held->firework  = get_id( spawn_round_model( "chase-rat-firework", "rat-firework", Vector( 0.17f, 0.17f, 0.17f ) ) );
 	held->smoke     = get_id( spawn_round_model( "chase-smoke-ball", "smoke-ball", Vector( 0.10f, 0.10f, 0.10f ) ) );
 	held->slingshot = get_id( spawn_round_model( "chase-slingshot", "sling-wood", Vector( 0.30f, 0.30f, 0.30f ) ) );
 	held->stone     = get_id( spawn_round_model( "chase-stone", "stone", Vector( 0.042f, 0.042f, 0.042f ) ) );
+	held->umbrella_shaft  = get_id( spawn_round_model( "chase-umbrella-shaft", "umbrella", Vector( 1.f, 1.f, 1.f ) ) );
+	held->umbrella_canopy = get_id( spawn_round_model( "chase-umbrella-canopy", "umbrella", Vector( 1.f, 1.f, 1.f ) ) );
 	for ( auto& band : held->bands )
 	{
 		const auto box = spawn_box( underground, Vector( 0.01f, 0.01f, 0.01f ), core::Color( 0.78f, 0.62f, 0.40f, 1.f ), false );
@@ -509,26 +521,13 @@ void ChaseScene::create_tools()
 		band = get_id( box.entity );
 	}
 
-	// 飛ぶ道の粒と、落ちる所の輪（シェーダーは 1 つを使い回す）
-	auto* arc = player_->add_component< ecs::AimArcComponent >();
-	auto* first = spawn_round_model( "chase-bead", "plaster", Vector( 0.01f, 0.01f, 0.01f ), & arc->shader );
-	arc->beads.push_back( get_id( first ) );
-	for ( int i = 1; i < 22; ++i )
-	{
-		auto* bead = get_entity_manager()->create_entity();
-		add_transform( bead, underground )->scale = Vector( 0.01f, 0.01f, 0.01f );
-		bead->add_component< RenderComponent >();
-		bead->add_component< ModelComponent >()->model = first->get_component< ModelComponent >()->model;
-		bead->add_component< ecs::StyleForegroundComponent >();
-		arc->beads.push_back( get_id( bead ) );
-	}
-	auto* ring = spawn_round_model( "chase-ring", "plaster", Vector( 0.3f, 0.3f, 0.3f ) );
-	if ( auto* model = get_graphics_manager()->resolve_model( ring->get_component< ModelComponent >()->model ) ) { model->set_shader_at( 0, get_graphics_manager()->resolve_shader( arc->shader ) ); }
-	arc->ring = get_id( ring );
+	player_->add_component< ecs::ThrowAimComponent >();
 }
 
 void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 {
+	std::map< std::size_t, std::vector< ecs::SwayComponent::Part > > boxes;    // 隠れ場所の番号ごとの、段ボール
+
 	for ( const auto& b : layout.blocks )
 	{
 		const Vector center( ( b.rect.min_x + b.rect.max_x ) * 0.5f, ( b.bottom + b.top ) * 0.5f, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
@@ -543,6 +542,12 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 			continue;
 		}
 
+		if ( b.skin == chase_stage::Skin::ClothRed || b.skin == chase_stage::Skin::ClothWhite || b.skin == chase_stage::Skin::ClothYellow )
+		{
+			create_cloth( center, half, b.paint, b.skin );
+			continue;
+		}
+
 		const auto box = spawn_surface_box( center, half, b.paint, b.skin, b.is_solid, b.paint != chase_stage::Paint::Hideout );    // 隠れ場所は、注目すると 1 つずつ光る
 
 		for ( std::size_t i = 0; i < layout.hideouts.size() && b.paint == chase_stage::Paint::Hideout; ++i )
@@ -553,8 +558,20 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 				auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
 				part->hideout = i;
 				part->scale = half * 2.f;
+				if ( ! b.is_solid && b.skin == chase_stage::Skin::Cardboard ) { boxes[ i ].push_back( { get_id( box.entity ), center - Vector( 0.f, half.y(), 0.f ) } ); }
 			}
 		}
+	}
+
+	// 段ボールの束は、体が入れる。押し分けて見せる
+	for ( auto& [ i, parts ] : boxes )
+	{
+		const auto& h = layout.hideouts[ i ];
+		auto* sway = get_entity_manager()->create_entity()->add_component< ecs::SwayComponent >();
+		sway->kind = ecs::SwayComponent::Kind::Stack;
+		sway->origin = Vector( ( h.rect.min_x + h.rect.max_x ) * 0.5f, h.floor, ( h.rect.min_z + h.rect.max_z ) * 0.5f );
+		sway->size = Vector( h.rect.max_x - h.rect.min_x, 1.35f, h.rect.max_z - h.rect.min_z );
+		sway->parts = std::move( parts );
 	}
 
 	for ( const auto& p : layout.planks )
@@ -574,6 +591,39 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		mark->add_component< ecs::StyleForegroundComponent >();
 		stage_->trap_marks.push_back( get_id( mark ) );
 	}
+}
+
+void ChaseScene::create_cloth( const Vector& center, const Vector& half, chase_stage::Paint paint, chase_stage::Skin skin )
+{
+	auto* sway = get_entity_manager()->create_entity()->add_component< ecs::SwayComponent >();
+	sway->clock = center.x() * 1.37f + center.z() * 2.11f;
+
+	auto add = [&] ( const Vector& part_center, const Vector& part_half )
+	{
+		auto* entity = spawn_surface_box( part_center, part_half, paint, skin, false, true ).entity;
+		entity->add_component< ecs::StyleForegroundComponent >();    // 動くので、手描き風では別に塗る
+		sway->parts.push_back( { get_id( entity ), part_center - Vector( 0.f, part_half.y(), 0.f ) } );
+	};
+
+	if ( half.y() < 0.1f )
+	{
+		// 屋台の日よけ
+		sway->kind = ecs::SwayComponent::Kind::Canopy;
+		sway->origin = center;
+		sway->size = half * 2.f;
+		add( center, half );
+		return;
+	}
+
+	// 綱から垂れた布 : 横に切り分けて、しなるようにする
+	constexpr int count = 5;
+	const bool along_x = half.x() > half.z();
+	const float width = ( std::max )( half.x(), half.z() ) * 2.f, length = half.y() * 2.f;
+	sway->kind = ecs::SwayComponent::Kind::Hang;
+	sway->origin = center + Vector( 0.f, half.y(), 0.f );
+	sway->size = Vector( width, length, 0.012f );
+	sway->yaw = along_x ? 0.f : 1.5707963f;
+	for ( int i = 0; i < count; ++i ) { add( center, Vector( width * 0.5f, length / count * 0.53f, 0.006f ) ); }    // 切れ目が見えないよう、少し重ねる
 }
 
 void ChaseScene::create_gates( const chase_stage::Layout& layout )
@@ -598,6 +648,14 @@ void ChaseScene::create_hideout_interiors( const chase_stage::Layout& layout )
 	for ( std::size_t i = 0; i < layout.hideouts.size(); ++i )
 	{
 		const auto& h = layout.hideouts[ i ];
+		const auto interior_parts = chase_stage::make_interior( h );
+		if ( interior_parts.empty() )
+		{
+			stage_->hideout_interiors.push_back( ecs::ChaseStageComponent::no_interior );
+			sources.push_back( i );    // 番号は、隠れ場所の形の数だけ進める
+			continue;
+		}
+
 		auto is_same = [&] ( std::size_t other )
 		{
 			const auto& o = layout.hideouts[ other ];
@@ -610,7 +668,7 @@ void ChaseScene::create_hideout_interiors( const chase_stage::Layout& layout )
 		sources.push_back( i );
 
 		const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f;
-		for ( const auto& p : chase_stage::make_interior( h ) )
+		for ( const auto& p : interior_parts )
 		{
 			const Vector half( ( p.rect.max_x - p.rect.min_x ) * 0.5f, ( p.top - p.bottom ) * 0.5f, ( p.rect.max_z - p.rect.min_z ) * 0.5f );
 			const auto box = spawn_surface_box( underground, half, chase_stage::Paint::Cover, p.skin, false );
@@ -638,24 +696,6 @@ void ChaseScene::create_beams( const chase_stage::Layout& layout )
 		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, 0.08f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
 		stage_->beam_ids.push_back( get_id( spawn_surface_box( center, half, chase_stage::Paint::Doorway, chase_stage::Skin::Auto, false ).entity ) );
 	}
-}
-
-void ChaseScene::create_figure()
-{
-	// 青い服の人の形（底の真ん中の位置と、大きさ）
-	const core::Color cloth( 0.16f, 0.42f, 0.95f, 1.f ), skin( 1.f, 0.80f, 0.62f, 1.f ), pants( 0.16f, 0.18f, 0.30f, 1.f );
-	auto add = [&] ( const Vector& offset, const Vector& size, const core::Color& color )
-	{
-		const auto box = spawn_box( underground, size * 0.5f, color, false );
-		box.entity->add_component< ecs::StyleForegroundComponent >();
-		stage_->figure.push_back( { get_id( box.entity ), offset, size } );
-	};
-	add( Vector( -0.10f, 0.f, 0.f ),   Vector( 0.16f, 0.80f, 0.18f ), pants );
-	add( Vector( 0.10f, 0.f, 0.f ),    Vector( 0.16f, 0.80f, 0.18f ), pants );
-	add( Vector( 0.f, 0.78f, 0.f ),    Vector( 0.42f, 0.60f, 0.22f ), cloth );
-	add( Vector( -0.27f, 0.74f, 0.f ), Vector( 0.11f, 0.60f, 0.13f ), cloth );
-	add( Vector( 0.27f, 0.74f, 0.f ),  Vector( 0.11f, 0.60f, 0.13f ), cloth );
-	add( Vector( 0.f, 1.40f, 0.f ),    Vector( 0.23f, 0.27f, 0.24f ), skin );
 }
 
 core::ecs::Entity* ChaseScene::spawn_round_model( const char* model, const char* texture, const Vector& scale, core::graphics::ShaderHandle* shader )
@@ -699,31 +739,65 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 		stage_->cans.push_back( get_id( can ) );
 	}
 
-	for ( const auto& p : layout.stones )
+	// 落ちている道具。遠くからでも気づくよう、ゆっくり明滅する
+	for ( const auto& pickup_plan : layout.pickups )
 	{
-		const std::size_t index = stage_->stones.size(), object = 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + index;
-		core::graphics::ShaderHandle shader;
-		auto add_stone = [&] ( const Vector& offset, float scale )
+		using Kind = chase_stage::Pickup::Kind;
+		const std::size_t index = stage_->pickups.size(), object = 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + index;
+		const Vector floor = to_vector( pickup_plan.position );
+		core::ecs::Entity* first = nullptr;
+		ecs::ToolPickupComponent* pickup = nullptr;
+		auto add_part = [&] ( const char* model, const char* texture, const Vector& offset, const Vector& scale, float pitch )
 		{
-			auto* e = spawn_round_model( "chase-stone", "stone", Vector( scale, scale, scale ), & shader );
+			core::graphics::ShaderHandle shader;
+			auto* e = spawn_round_model( model, texture, scale, & shader );
 			core::math::Quaternion q;
-			q.set_yaw_pitch_roll( offset.x() * 40.f + static_cast< float >( index ), 0.f, 0.f );
+			q.set_yaw_pitch_roll( ( pitch > 0.f ? 0.f : offset.x() * 40.f ) + static_cast< float >( index ), pitch, 0.f );
 			auto* transform = e->get_component< TransformComponent >();
 			transform->transform.set_rotation( q );
-			transform->transform.set_position( to_vector( p ) + offset );
+			transform->transform.set_position( floor + offset );
 			set_glow( * e, object, shader, core::Color::White );
-			e->get_component< ecs::GlowComponent >()->bottom = -0.5f;
-			return e;
+			auto* glow = e->get_component< ecs::GlowComponent >();
+			glow->bottom = -0.5f;
+			glow->idle = 0.7f;
+			if ( ! first )
+			{
+				first = e;
+				pickup = e->add_component< ecs::ToolPickupComponent >();
+				pickup->home = floor + offset;
+				return;
+			}
+			pickup->extras.push_back( get_id( e ) );
+			pickup->extra_homes.push_back( floor + offset );
 		};
-		auto* e = add_stone( Vector( 0.f, 0.055f, 0.f ), 0.16f );
-		auto* stone = e->add_component< ecs::StoneComponent >();
-		stone->home = to_vector( p ) + Vector( 0.f, 0.055f, 0.f );
-		for ( const Vector& offset : { Vector( 0.13f, 0.042f, 0.05f ), Vector( -0.04f, 0.038f, 0.13f ) } )
+		auto cube = [] ( float size ) { return Vector( size, size, size ); };
+		switch ( pickup_plan.kind )
 		{
-			stone->extras.push_back( get_id( add_stone( offset, 0.115f ) ) );
-			stone->extra_homes.push_back( to_vector( p ) + offset );
+		case Kind::Stone:
+			add_part( "chase-stone", "stone", Vector( 0.f, 0.055f, 0.f ), cube( 0.16f ), 0.f );
+			add_part( "chase-stone", "stone", Vector( 0.13f, 0.042f, 0.05f ), cube( 0.115f ), 0.f );
+			add_part( "chase-stone", "stone", Vector( -0.04f, 0.038f, 0.13f ), cube( 0.115f ), 0.f );
+			pickup->item = ecs::ChaseItem::Slingshot;
+			pickup->count = 3;
+			break;
+		case Kind::Firework:
+			add_part( "chase-rat-firework", "rat-firework", Vector( 0.f, 0.032f, 0.f ), cube( 0.34f ), 0.f );
+			pickup->item = ecs::ChaseItem::Firework;
+			pickup->count = 1;
+			break;
+		case Kind::Smoke:
+			add_part( "chase-smoke-ball", "smoke-ball", Vector( 0.f, 0.10f, 0.f ), cube( 0.20f ), 0.f );
+			pickup->item = ecs::ChaseItem::Smoke;
+			pickup->count = 1;
+			break;
+		case Kind::Umbrella:    // 畳んで、横に寝かせる
+			add_part( "chase-umbrella-canopy", "umbrella", Vector( 0.f, 0.08f, 0.f ), Vector( 0.09f, 1.f, 0.09f ), 1.5708f );
+			add_part( "chase-umbrella-shaft", "umbrella", Vector( 0.f, 0.08f, 0.f ), Vector( 1.f, 1.f, 1.f ), 1.5708f );
+			pickup->item = ecs::ChaseItem::Umbrella;
+			pickup->count = 1;
+			break;
 		}
-		stage_->stones.push_back( get_id( e ) );
+		stage_->pickups.push_back( get_id( first ) );
 	}
 
 	for ( const auto& p : layout.pots )
@@ -766,7 +840,7 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 		q.set_yaw_pitch_roll( std::atan2( line.to.x - line.from.x, line.to.z - line.from.z ), 0.f, 0.f );
 		handle.entity->get_component< TransformComponent >()->transform.set_rotation( q );
 		handle.entity->add_component< ecs::StyleForegroundComponent >();
-		set_glow( * handle.entity, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.stones.size() + i, handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
+		set_glow( * handle.entity, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size() + i, handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
 		stage_->zipline_handles.push_back( get_id( handle.entity ) );
 	}
 }
@@ -813,6 +887,7 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 		sentry->area = plan.area;
 		sentry->posts = plan.posts;
 		sentry->is_guard = plan.is_guard;
+		sentry->holds_post = plan.holds_post;
 	}
 
 	// 体 : 胴は敵の Entity 自身。ほかの部分は飾りの Entity で、RobotBodySystem が動かす
@@ -940,7 +1015,9 @@ ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vecto
 	auto* shader = clone_painted_shader( surface.side, surface.top );
 	shader->set_color( "color", surface.color );
 	shader->set_float( "tile", surface.tile );
-	shader->set_float( "fit", surface.fit );
+	const bool is_facade = skin == chase_stage::Skin::Facade;    // 窓は、1 階に 1 段
+	shader->set_float( "fit", is_facade && kind_ == StageKind::Large ? 5.f : surface.fit );    // 100m のステージの建物は、どれも階の高さで積んである
+	shader->set_float( "storey", is_facade ? chase_stage::storey_height : 0.f );
 	shader->set_float( "grime", surface.grime );
 	const auto handle = set_shader( * e, shader );
 	if ( is_shared ) { shared_models_[ { paint, skin } ] = e->get_component< ModelComponent >()->model; }

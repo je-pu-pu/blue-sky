@@ -172,6 +172,7 @@
     <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />
+    <ClCompile Include="test\sound\OggVorbisFileTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />
     <ClCompile Include="test\sound\BeatTrackerTest.cpp" />
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp" />
@@ -238,6 +239,7 @@
     <ClCompile Include="test\ecs\LadderStoneSwitchTest.cpp" />
     <ClCompile Include="test\ecs\BalloonGirlRobotTest.cpp" />
     <ClCompile Include="test\ecs\ChaseSystemsTest.cpp" />
+    <ClCompile Include="test\ecs\ComponentNameTest.cpp" />
     <ClCompile Include="test\ecs\PlayerTest.cpp" />
     <ClCompile Include="test\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>

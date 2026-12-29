@@ -101,8 +101,6 @@ void GunSystem::update_burst( chase::Game& game, chase::Enemy& enemy ) const
 	auto& run = game.run;
 	auto& player = game.player;
 
-	constexpr float slow_time = 3.f;    // 続けて当たると走れなくなり、歩くのも遅くなる（2.4m/s）。敵に追いつかれるので、近くの陰へ隠れる
-
 	const float dt = time_manager_->get_delta_time();
 
 	if ( enemy.perception.downed ) { enemy.gun.burst_left = 0; enemy.gun.aim_timer = 0.f; return; }
@@ -139,8 +137,7 @@ void GunSystem::update_burst( chase::Game& game, chase::Enemy& enemy ) const
 			enemy.gun.is_wall_hit = false;
 			player.health.hp  = ( std::max )( 0.f, player.health.hp - chase_burst::damage );
 			player.health.hit_flash  = 0.35f;
-			player.health.hurt_timer = 5.f;
-			if ( enemy.gun.burst_hits >= chase_burst::heavy_hits ) { player.health.slow_timer = slow_time; }
+			player.health.hurt_timer = HealthComponent::hurt_time;
 			sound_request::play( player.entity, "shot-hit" );
 		}
 		else
@@ -172,6 +169,9 @@ std::optional< core::math::Vector > GunSystem::find_shot_target( chase::Game& ga
 
 	if ( enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed ) { return std::nullopt; }
 	if ( player.perceivable.is_hidden ) { return std::nullopt; }
+
+	// 深手を負った相手には、もう撃たない。歩いて行ける所なら、捕まえに行く
+	if ( player.health.get_wound() == HealthComponent::Wound::Deep && enemy.pursuit.is_reachable && ! enemy.is_lookout() ) { return std::nullopt; }
 
 	const Vector ppos  = player.get_position();
 	const Vector eye   = enemy.transform.transform.get_position() + Vector( 0.f, enemy.perception.eye_height, 0.f );

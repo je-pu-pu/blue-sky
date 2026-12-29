@@ -41,6 +41,12 @@ void move( core::ecs::Entity* entity, const char_t* name, const core::math::Vect
 	add( entity, { SoundComponent::Action::MOVE, name, false, false, position } );
 }
 
+void keep( core::ecs::Entity* entity, const char_t* name, const core::math::Vector& position, float volume )
+{
+	add( entity, { SoundComponent::Action::PLAY, name, true, false, position, volume } );
+	add( entity, { SoundComponent::Action::MOVE, name, false, false, position, volume } );
+}
+
 void stop( core::ecs::Entity* entity, const char_t* name )
 {
 	add( entity, { SoundComponent::Action::STOP, name } );

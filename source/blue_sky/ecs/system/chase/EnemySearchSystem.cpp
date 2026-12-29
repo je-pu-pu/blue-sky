@@ -202,6 +202,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( i < hideouts && length < 1.5f ) { enemy.pursuit.searched.push_back( i ); continue; }    // いま立っている所
 		if ( i >= hideouts )
 		{
+			if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > PursuitComponent::peek_radius ) { continue; }    // 少し離れて隠れれば、見つからない
 			if ( enemy.pursuit.search_time < 7.f ) { continue; }    // まず、まわりを見て回る。長く隠れているほど、中をのぞかれやすくなる
 			length *= 0.5f;                             // その後は、隠れ場所を先に見る
 		}

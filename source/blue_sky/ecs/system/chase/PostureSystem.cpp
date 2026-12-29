@@ -2,8 +2,10 @@
 
 #include <Scene/ChaseLean.h>
 #include <Scene/ChaseRun.h>
+#include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/SoundRequest.h>
 
+#include <core/ecs/Entity.h>
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
 #include <core/physics/PhysicsManager.h>
@@ -60,12 +62,20 @@ void PostureSystem::update_crouch( chase::Game& game ) const
 	// 地上では、敵に上半身も見える（低い物の陰は、しゃがまないと隠れられない）。屋根の上は、これまでどおり足元だけで決める
 	const bool is_high = player.get_position().y() > 2.f;
 
-	// しゃがんでいると見つかりにくい : 見える距離が縮み、気づかれるまでも長くなる。もう見つかって追われている間は、効かない
-	constexpr float gain = 1.25f;
+	// 動きで、見つかる距離と、気づかれる速さが変わる。もう見つかって追われている間は、止まっても見失ってもらえない
+	constexpr float gain = 1.25f, calm_time = 0.4f;
 	const bool is_chased = std::any_of( enemies.begin(), enemies.end(), [] ( const chase::Enemy& e ) { return e.alert.state == ai::AlertState::Alarmed; } );
-	const float visibility = player.posture.is_crouched && ! is_chased ? chase_run::crouch_visibility : 1.f;
-	player.perceivable.visibility = visibility;
-	for ( auto& enemy : enemies ) { enemy.alert.gain_per_sec = gain * visibility; }
+	const auto* climb = player.entity->get_component< ClimbComponent >();
+	const bool is_climbing = climb && climb->is_climbing;    // 立って歩くのと同じだけ目立つ
+	auto exposure = chase_run::get_exposure( player.posture.is_crouched && ! is_climbing, player.posture.is_moving || is_climbing, player.posture.stamina.is_running );
+	if ( is_chased ) { exposure = { ( std::max )( 1.f, exposure.range ), ( std::max )( 1.f, exposure.gain ) }; }
+	auto& visibility = player.perceivable.visibility;
+	visibility = ( std::max )( exposure.range, visibility - dt / calm_time );    // 目立つのはすぐ、止まって目立たなくなるのは少しずつ
+	for ( auto& enemy : enemies )
+	{
+		const float distance = ( player.get_position() - enemy.transform.transform.get_position() ).length();
+		enemy.alert.gain_per_sec = gain * exposure.gain * chase_run::get_distance_gain( distance / ( std::max )( 1.f, enemy.perception.cone.view_distance * visibility ) );
+	}
 
 	player.perceivable.body_offset = Vector( 0.f, is_high ? 0.f : player.posture.is_crouched ? 0.65f : 1.3f, 0.f );
 }
@@ -75,9 +85,9 @@ void PostureSystem::update_run( chase::Game& game ) const
 	auto& run = game.run;
 	auto& player = game.player;
 
-	// 左 Shift を押している間だけ走る。前へ進むときだけで、しゃがんでいる・覗いている・撃たれて足が鈍っている間は走れない
+	// 左 Shift を押している間だけ走る。前へ進むときだけで、しゃがんでいる・覗いている・けがをしている間は走れない
 	const float dt = time_manager_->get_delta_time();
-	const bool can_run = run.end == ChaseRunComponent::End::None && player.hiding.phase == HidingComponent::Phase::None && ! player.posture.is_crouched && player.health.slow_timer <= 0.f && player.input.lean == 0 && std::abs( player.posture.lean ) < 0.2f;
+	const bool can_run = run.end == ChaseRunComponent::End::None && player.hiding.phase == HidingComponent::Phase::None && ! player.posture.is_crouched && player.health.get_wound() == HealthComponent::Wound::None && player.input.lean == 0 && std::abs( player.posture.lean ) < 0.2f;
 	player.posture.stamina.update( can_run && player.input.run && player.input.forward, player.posture.is_moving, dt );
 	player.fps.is_sprinting = player.posture.stamina.is_running;
 

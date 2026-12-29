@@ -1281,4 +1281,11 @@ core::Vector GraphicsManager::get_direction_to_sun() const
 	return light * ( -1.f / ( std::max )( 0.001f, light.length() ) );
 }
 
+void GraphicsManager::set_glow_spot( const Vector& position, float_t radius, float_t power )
+{
+	auto& data = get_frame_drawing_render_data()->data();
+	data.glow_spot = Vector( position.x(), position.y(), position.z(), radius );
+	data.glow_spot_power = power;
+}
+
 } // namespace blue_sky::graphics

@@ -109,6 +109,7 @@ void ThrownItemSystem::fly( chase::Game& game, Item& item ) const
 	state.velocity = ( state.velocity + hit.normal * ( ( std::max )( 0.f, impact ) * 1.4f ) ) * ( state.item == ChaseItem::Slingshot ? 0.45f : 0.5f );
 	if ( state.item != ChaseItem::Slingshot ) { return; }
 
+	state.gravity = 9.8f;    // まっすぐ飛ぶのは、何かに当たるまで
 	if ( ++state.bounces == 1 )
 	{
 		state.noise_timer = 0.35f;

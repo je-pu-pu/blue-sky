@@ -1,8 +1,10 @@
 #include "HeldItemSystem.h"
 
+#include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/chase/Throwing.h>
 #include <blue_sky/ecs/component/chase/HeldItemComponent.h>
 
+#include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
 #include <core/math/Quaternion.h>
 
@@ -22,11 +24,13 @@ void HeldItemSystem::update()
 	const auto* held = player.entity->get_component< HeldItemComponent >();
 
 	auto hide = [&] ( core::ecs::EntityId id ) { if ( auto* t = id ? chase::find_transform( game, id ) : nullptr ) { t->transform.set_position( Vector( 0.f, -1000.f, 0.f ) ); } };
-	if ( held ) { for ( const auto id : { held->firework, held->smoke, held->slingshot, held->stone, held->bands[ 0 ], held->bands[ 1 ] } ) { hide( id ); } }
+	if ( held ) { for ( const auto id : { held->firework, held->smoke, held->slingshot, held->stone, held->bands[ 0 ], held->bands[ 1 ], held->umbrella_shaft, held->umbrella_canopy } ) { hide( id ); } }
 	if ( player.tool.held_can ) { hide( * player.tool.held_can ); }
 
 	const ChaseItem item = player.tool.selected;
-	const bool is_free = player.hiding.phase == HidingComponent::Phase::None && ! player.tool.carried && ! game.run.is_replaying;
+	const auto* climb = player.entity->get_component< ClimbComponent >();
+	const bool is_free = ! ( climb && climb->is_climbing ) && player.hiding.phase == HidingComponent::Phase::None && ! player.tool.carried && ! game.run.is_replaying;
+	if ( is_free && held && ( item == ChaseItem::Umbrella || player.tool.umbrella_spread > 0.f ) ) { place_umbrella( game, * held ); }
 	if ( ! is_free || ! throwing::is_throwable( item ) || ( item != ChaseItem::Slingshot && throwing::get_count( player.tool, item ) <= 0 ) ) { return; }
 
 	const float yaw = player.fps.yaw, pitch = player.fps.pitch;
@@ -36,7 +40,7 @@ void HeldItemSystem::update()
 	const Vector eye = player.get_eye();
 
 	const float pull = player.tool.charge * ( 2.f - player.tool.charge );
-	const float shake = pull > 0.95f ? 0.003f * std::sin( player.focus.glow_clock * 55.f ) : 0.f;    // 目いっぱい引くと、震える
+	const float shake = pull > 0.95f ? ( item == ChaseItem::Slingshot ? 0.012f * player.tool.get_tremor() : 0.003f ) * std::sin( player.focus.glow_clock * 55.f ) : 0.f;    // 目いっぱい引くと震える。パチンコは、腕が疲れるほど
 	auto place = [&] ( core::ecs::EntityId id, const Vector& position, float roll_pitch, float roll )
 	{
 		auto* t = id ? chase::find_transform( game, id ) : nullptr;
@@ -56,13 +60,13 @@ void HeldItemSystem::update()
 	}
 	if ( ! held ) { return; }
 
-	// パチンコ : 引くほど画面の真ん中へ寄り、ゴムと石が手前へ来る
+	// パチンコ : 画面の真ん中に構え、二股の間から狙う。引くと持ち上がって、真ん中が二股の先にそろい、ゴムと石が手前へ来る
 	constexpr float size = 0.30f;
-	const Vector grip = eye + forward * 0.62f + right * ( 0.22f - 0.12f * pull + shake ) + up * ( -0.27f + 0.03f * pull );
+	const Vector grip = eye + forward * 0.62f + right * shake + up * ( -0.42f * size - 0.05f * ( 1.f - pull ) );
 	place( held->slingshot, grip, 0.f, 0.f );
 
 	const Vector top = grip + up * ( 0.44f * size );
-	const Vector pouch = top - forward * ( 0.03f + 0.20f * pull ) - up * ( 0.01f + 0.05f * pull );
+	const Vector pouch = top - forward * ( 0.03f + 0.20f * pull ) - up * ( 0.075f + 0.02f * pull );    // 真ん中を隠さないよう、石は低く
 	if ( player.tool.stone_count > 0 ) { place( held->stone, pouch, 0.f, 0.f ); }
 
 	for ( int i = 0; i < 2; ++i )
@@ -80,6 +84,35 @@ void HeldItemSystem::update()
 		band->transform.set_rotation( q );
 		band->transform.set_position( from + to * 0.5f - band_up * ( thick * 0.5f ) );
 		band->scale = Vector( thick, thick, length );
+	}
+}
+
+void HeldItemSystem::place_umbrella( chase::Game& game, const HeldItemComponent& held ) const
+{
+	auto& player = game.player;
+	const float spread = player.tool.umbrella_spread;
+	if ( spread <= 0.f && player.tool.umbrella_count <= 0 ) { return; }
+
+	// 開くと、頭の上に差す。上下の見る向きにはほとんど付いてこないので、見上げれば内側の布と骨、見下ろせば柄が見える
+	const float t = spread * spread * ( 3.f - 2.f * spread ), clock = player.focus.glow_clock;
+	const float yaw = player.fps.yaw, pitch = player.fps.pitch * ( 1.f - 0.85f * t );
+	const Vector forward( std::sin( yaw ) * std::cos( pitch ), - std::sin( pitch ), std::cos( yaw ) * std::cos( pitch ) );
+	const Vector right( std::cos( yaw ), 0.f, - std::sin( yaw ) );
+	const Vector up( std::sin( yaw ) * std::sin( pitch ), std::cos( pitch ), std::cos( yaw ) * std::sin( pitch ) );
+	const Vector closed = forward * 0.58f + right * 0.30f + up * -0.50f, open = forward * 0.36f + right * 0.13f + up * -0.30f;
+	const Vector grip = player.get_eye() + closed * ( 1.f - t ) + open * t;
+
+	core::math::Quaternion q;
+	q.set_yaw_pitch_roll( yaw, pitch + 0.35f * ( 1.f - t ) + t * 0.03f * std::sin( clock * 2.9f ), 0.25f * ( 1.f - t ) + t * 0.05f * std::sin( clock * 2.1f ) );    // 風をはらんで揺れる
+	for ( const auto id : { held.umbrella_shaft, held.umbrella_canopy } )
+	{
+		auto* transform = id ? chase::find_transform( game, id ) : nullptr;
+		if ( ! transform ) { continue; }
+		transform->transform.set_position( grip );
+		transform->transform.set_rotation( q );
+		if ( id != held.umbrella_canopy ) { continue; }
+		const float width = 0.09f + 0.91f * t + 0.012f * t * std::sin( clock * 23.f );    // 布がはためく
+		transform->scale = Vector( width, 1.f, width );
 	}
 }
 

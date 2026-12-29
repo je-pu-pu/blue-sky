@@ -38,7 +38,7 @@ void HidingSystem::update()
 		chase::teleport( player, h.is_soft ? inside : exit );
 		for ( const auto& enemy : enemies )
 		{
-			player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.since_detected < 0.1f && enemy.alert.state != ai::AlertState::Unaware );
+			player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.has_just_seen( 0.1f ) && enemy.alert.state != ai::AlertState::Unaware );
 		}
 		player.hiding.timer -= time_manager_->get_delta_time();
 		if ( player.hiding.timer > 0.f ) { return; }

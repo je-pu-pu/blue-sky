@@ -27,7 +27,7 @@ void FallDamageSystem::update()
 	}
 
 	constexpr float safe_speed   = 8.f;     // この着地速度までは無傷 (m/s。約 3.3m 落ちたとき)
-	constexpr float lethal_speed = 17.f;    // この着地速度で、満タンから倒れる (m/s。約 15m)
+	constexpr float lethal_speed = 17.f;    // この着地速度で、満タンから倒れる (m/s。約 14.7m)。2 階ぶん（6.4m）で走れないけが、3・4 階ぶん（9.6・12.8m）で深手、5 階ぶん（16m）で倒れる
 	const float impact = player.fps.landing_impact;
 
 	// 段ボールの束に落ちたら、けがをせず、そのまま隠れる
@@ -60,6 +60,7 @@ void FallDamageSystem::update()
 	const float t = ( impact - safe_speed ) / ( std::max )( 0.01f, lethal_speed - safe_speed );
 	player.health.hp  = ( std::max )( 0.f, player.health.hp - player.health.max * ( std::min )( t, 1.f ) );
 	player.health.fall_flash = 0.5f;
+	player.health.hurt_timer = HealthComponent::hurt_time;    // 撃たれたときと同じ : しばらく治りはじめず、治るまで走れない
 	sound_request::play( player.entity, "hit" );   // 落下ダメージ
 
 	if ( player.health.hp <= 0.f )

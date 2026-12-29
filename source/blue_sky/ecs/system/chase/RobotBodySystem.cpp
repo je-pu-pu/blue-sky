@@ -2,7 +2,7 @@
 
 #include <Scene/ChaseBurst.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
-#include <blue_sky/ecs/component/chase/AimArcComponent.h>
+#include <blue_sky/ecs/component/chase/ThrowAimComponent.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
 #include <core/TimeManager.h>
@@ -23,23 +23,6 @@ void RobotBodySystem::update()
 	if ( ! found ) { return; }
 	auto& game = * found;
 	auto& enemies = game.enemies;
-
-	// 気づかれた瞬間を見せ直す間 : 今のロボットは自分の姿を遮るので、見た目だけを消す（当たりの体は動かさない）
-	const Vector hidden_size( 0.0001f, 0.0001f, 0.0001f );
-	if ( game.run.is_replaying )
-	{
-		for ( auto& enemy : enemies )
-		{
-			enemy.transform.scale = hidden_size;
-			for ( auto& power : enemy.body.lamp_power ) { power = 0.f; }
-			for ( const auto& part : enemy.body.parts )
-			{
-				if ( auto* t = chase::find_transform( game, part.entity_id ) ) { t->transform.set_position( Vector( 0.f, -1000.f, 0.f ) ); }
-			}
-		}
-		return;
-	}
-	for ( auto& enemy : enemies ) { if ( enemy.transform.scale.y() < 0.01f ) { enemy.transform.scale = robot::body_size; } }
 
 	// 倒れた敵 : 崩れるように沈む。起きるときは戻る
 	for ( auto& enemy : enemies )
@@ -131,8 +114,8 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 
 	// 背中のスイッチ : 押されると引っ込んで消える。石が当たる道で狙うと、明るく光る
 	{
-		const auto* arc = player.entity->get_component< AimArcComponent >();
-		const bool is_aimed = arc && arc->target == enemy.index;
+		const auto* aim = player.entity->get_component< ThrowAimComponent >();
+		const bool is_aimed = aim && aim->target == enemy.index;
 		enemy.body.button += std::clamp( ( is_down ? 1.f : 0.f ) - enemy.body.button, -4.f * dt, 14.f * dt );
 		const Vector back = feet - forward * ( body->scale.z() * 0.5f ) + Vector( 0.f, 0.92f * rise, 0.f );
 		place( 7, back - forward * 0.012f, yaw, 0.f );

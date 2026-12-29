@@ -12,6 +12,7 @@ enum Priority : int
 	THROW,					///< やめるための右クリックを、働きかけ（INTERACT）より先に受け取る
 	FOCUS,
 	INTERACT,
+	CLIMB,					///< 跳ぶ操作を、足音（PLAYER_NOISE）と物理より先に受け取る
 	RUN,					///< 終わりの演出・やり直し。時間を先に進めてから、この後の System が警報や終わりを始める（始めたフレームには減らさない）
 	TRAP,
 	PLAYER_NOISE,
@@ -40,8 +41,9 @@ enum Priority : int
 	// 見た目の動き（終わりの演出の間も動く）
 	FOCUS_GLOW = 300,
 	STAGE_VISUAL,
+	SWAY,					///< 布・段ボールの揺れ
 	HELD_ITEM,
-	AIM_ARC,				///< 飛ぶ道。狙っているスイッチが決まる（ROBOT_BODY の前）
+	THROW_AIM,				///< 投げる物の落ちる所の光。狙っているスイッチが決まる（ROBOT_BODY の前）
 	HIDEOUT_VIEW,			///< 視点が決まった後
 	REPLAY,
 	ROBOT_BODY,				///< 銃口の位置が決まる（GUN の前）
@@ -54,6 +56,7 @@ enum Priority : int
 	SENTRY,
 	ENEMY_FOOTSTEP,
 	ENEMY_VOICE,			///< 警戒の状態の変わり目を調べる（状態を変える System の後）
+	ENEMY_MOTOR,			///< 追ってくる音が鳴りはじめた後
 
 	// けが・射撃・捕まる
 	FALL_DAMAGE = 500,

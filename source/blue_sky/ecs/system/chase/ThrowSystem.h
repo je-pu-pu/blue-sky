@@ -14,7 +14,7 @@ namespace blue_sky::ecs
  * 花火・煙玉・空き缶・パチンコの石を、狙った向きへ、狙った強さで投げる（操作はどれも同じ）
  *
  * 左ボタンを押している間に力がたまり、離すと投げる。右クリックか、道具を替えるとやめる。
- * 飛んでいる間の動きは ThrownItemSystem（空き缶は NoisePropSystem）、手に持っている見た目は HeldItemSystem、飛ぶ道は AimArcSystem
+ * 飛んでいる間の動きは ThrownItemSystem（空き缶は NoisePropSystem）、手に持っている見た目は HeldItemSystem、落ちる所の光は ThrowAimSystem
  */
 class ThrowSystem : public core::ecs::System< ChaseStageComponent, ChaseRunComponent >
 {
@@ -24,6 +24,8 @@ public:
 	void update() override;
 
 private:
+	/// パチンコを引いている間の、腕の疲れ : 手がぶれ始め、最後は構えが解ける
+	void strain_arm( chase::Game& game, float dt ) const;
 	void stop_charge( chase::Game& game ) const;
 	void throw_item( chase::Game& game ) const;
 

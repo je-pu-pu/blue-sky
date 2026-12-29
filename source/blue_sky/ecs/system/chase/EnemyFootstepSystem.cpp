@@ -3,6 +3,8 @@
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/chase/Floor.h>
 
+#include <Scene/ChasePresence.h>
+
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
@@ -37,9 +39,9 @@ void EnemyFootstepSystem::update_enemy( const chase::Game& game, chase::Enemy& e
 	{
 		enemy.footing.step_distance = 0.f;
 
-		// 踏んでいる床の素材で音が変わるので、見えなくても、どこを歩いているかが分かる。追ってくるときは、強く踏む
+		// 踏んでいる床の素材で音が変わるので、見えなくても、どこを歩いているかが分かる。近いほどはっきり大きいので、近づいてくるのも分かる
 		const string_t sound = string_t( "step-" ) + floor_kind::get_name( floor_kind::get_floor( game.stage, pos ) ) + ( ++enemy.footing.step_count % 2 ? "-1" : "-2" );
-		sound_request::play_at_volume( enemy.entity, enemy.voice.get_sound_name( sound.c_str() ).c_str(), enemy.alert.state == ai::AlertState::Alarmed ? 1.f : 0.75f );
+		sound_request::play_at_volume( enemy.entity, enemy.voice.get_sound_name( sound.c_str() ).c_str(), chase_presence::get_step_volume( ( game.player.get_position() - pos ).length() ) );
 	}
 }
 

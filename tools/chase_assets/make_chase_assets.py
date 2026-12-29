@@ -128,7 +128,7 @@ def plaster(seed):
 
 
 def make_plaster():
-    face, tone = bricks(20, 7, 5, 20)
+    face, tone = bricks(40, 14, 3.5, 20)    # 1 枚を 3m に貼るので、1 個は約 7.5 × 21cm
     under = mix(shade(flat((0.74, 0.50, 0.40)), 0.75 + tone * 0.4), (0.70, 0.66, 0.60), 1 - face)
     hole = step(noise(21, 1.7), 0.72, 0.735)                                                        # 漆喰がはがれた所
     edge = step(noise(21, 1.7), 0.70, 0.72) - hole
@@ -277,6 +277,42 @@ def make_unit():
     ground = noise(1303, 1.3, w, h) + step(y / h, 0.62, 1.0) * 0.22
     image = mix(image, (0.47, 0.26, 0.13), step(ground, 0.76, 0.86) * 0.85 * (1 - hole * 0.7))
     save("unit", shade(image, 1 - 0.30 * step(y / h, 0.955, 0.965)))
+
+
+def make_cloth():
+    """布（白。色は使う側で掛ける）: 縦のひだ・織り目・縁の縫い目"""
+    w, h = 512, 512
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    bend = (noise(1400, 2.4, w, h) - 0.5) * 60    # ひだの、ゆるい曲がり
+    fold = 0.5 + 0.5 * np.sin((x + bend) * 2 * np.pi * 6 / w)
+    crease = 0.5 + 0.5 * np.sin((x + bend * 1.7) * 2 * np.pi * 15 / w + 1.3)
+    weave = 0.5 + 0.25 * np.sin(x * np.pi / 2) + 0.25 * np.sin(y * np.pi / 2)
+    image = shade(flat((0.95, 0.94, 0.90), w, h), 0.66 + 0.28 * fold + 0.08 * crease)
+    image = shade(image, 0.93 + 0.10 * weave)
+    image = mix(image, (0.72, 0.68, 0.58), step(noise(1401, 1.8, w, h), 0.62, 0.85) * 0.25)
+    for d in (x, w - 1 - x):    # 両脇の縁を折り返して縫う
+        image = shade(image, 1 - 0.22 * (1 - step(np.abs(d - 22), 1.5, 3.5)))
+        image = mix(image, (0.35, 0.33, 0.30), (1 - step(np.abs(d - 14), 1, 2.2)) * (np.sin(y * np.pi / 8) > 0) * 0.5)
+    save("cloth", image)
+
+
+def make_replay_sounds():
+    """巻き戻し : 音が逆さに吸い込まれて、止まる"""
+    t = t_(1.15)
+    x = t / 1.15
+    warble = np.sin(2 * np.pi * np.cumsum(420 + 900 * np.sin(np.pi * x) ** 2 + 140 * np.sin(2 * np.pi * 19 * t)) / RATE)
+    out = hiss(1.15, 1410, 700, 6000) * (0.25 + 0.55 * (0.5 + 0.5 * np.sin(2 * np.pi * 23 * t))) * np.sin(np.pi * np.minimum(1, x * 1.05)) + warble * 0.28 * np.sin(np.pi * np.minimum(1, x * 1.05))
+    end = int(RATE * 1.02)
+    put(out, 1.02, thud(0.12, 150, 60, 30, 30) * 0.9)
+    write_sound("chase-rewind", out, 0.6)
+
+
+def make_cloth_sounds():
+    """布が体に触れて、はためく"""
+    out = np.zeros(int(RATE * 0.75))
+    for i, (at, power) in enumerate(((0.0, 1.0), (0.16, 0.6), (0.34, 0.35), (0.52, 0.18))):
+        put(out, at, rustle(0.22, 1420 + i, 350, 3600, 120) * power + hiss(0.22, 1430 + i, 250, 1800) * np.sin(np.pi * t_(0.22) / 0.22) ** 2 * power * 0.6)
+    write_sound("chase-cloth", out, 0.45)
 
 
 def make_steel():
@@ -925,6 +961,55 @@ def make_robot_sounds():
     write_sound("chase-robot-down", out, 0.8)
 
 
+def make_presence_sounds():
+    """体の動力のうなり（近くにいる間、鳴り続ける）と、つかもうとして腕を伸ばす音"""
+    t = t_(2.0)    # ちょうど 2 秒で繰り返す
+    beat = 0.72 + 0.28 * np.sin(2 * np.pi * 1.5 * t)
+    out = sum(np.sin(2 * np.pi * 55 * k * t + k * k) / k ** 1.1 for k in range(1, 9)) * beat
+    out += np.sin(2 * np.pi * 311 * t) * (0.5 + 0.5 * np.sin(2 * np.pi * 3 * t)) * 0.16 + loop_noise(2.0, 1420, 300, 1600) * 0.22
+    for at in (0.0, 0.5, 1.0, 1.5):    # 歯車のかみ合う、小さな音
+        put(out, at + 0.12, click(1421, 520, 0.05) * 0.5)
+    write_sound("chase-robot-hum", out, 0.6, True)
+
+    t = t_(0.55)
+    rise = t / 0.55
+    out = sum(sweep(k * (180 + 620 * rise ** 1.6)) / k for k in range(1, 6)) * step(rise, 0, 0.08) * (0.5 + 0.5 * rise)
+    out += hiss(0.55, 1422, 1200, 6000) * rise * 0.35
+    long = np.zeros(int(RATE * 0.75))
+    put(long, 0.0, ringing(t_(0.3), ((520, 18, 0.6), (1310, 24, 0.35))))    # 肩の留め金が外れる
+    put(long, 0.02, out * 0.8)
+    write_sound("chase-robot-reach", long, 0.9)
+
+    out = np.zeros(int(RATE * 0.45))    # 道具を拾って、かばんに入れる
+    put(out, 0.0, rustle(0.20, 1425, 700, 5200, 60) * np.hanning(int(RATE * 0.20)) * 0.9)
+    put(out, 0.14, click(1426, 660, 0.08) + thud(0.08, 260, 140, 40, 40) * 0.6)
+    put(out, 0.23, ringing(t_(0.2), ((880, 22, 0.35), (1320, 26, 0.25))))
+    write_sound("chase-item-pick", out, 0.6)
+
+    t = t_(0.28)    # 傘を閉じる : 布がすぼまり、骨が畳まれて、留め具がはまる
+    out = np.zeros(int(RATE * 0.5))
+    put(out, 0.0, hiss(0.28, 1427, 300, 3200) * np.sin(np.pi * np.sqrt(t / 0.28)) * 0.8 + rustle(0.28, 1428, 500, 4200, 90) * 0.5)
+    for i in range(5):
+        put(out, 0.06 + i * 0.035, click(1430 + i, 900 + i * 90, 0.03) * 0.35)
+    put(out, 0.26, click(1436, 430, 0.10) + thud(0.10, 210, 110, 40, 35) * 0.8)
+    write_sound("chase-umbrella-close", out, 0.7)
+
+    # よじ登る : 縁に手をかけ、服と靴が壁をこすり、体を引き上げる
+    out = np.zeros(int(RATE * 0.95))
+    put(out, 0.0, thud(0.12, 190, 90, 40, 35) * 0.7 + hiss(0.12, 1441, 900, 3000) * np.exp(-t_(0.12) * 40) * 0.4)
+    t = t_(0.5)
+    put(out, 0.14, hiss(0.5, 1442, 250, 2200) * np.sin(np.pi * t / 0.5) ** 1.5 * 0.55 + rustle(0.5, 1443, 400, 3600, 60) * 0.5)
+    put(out, 0.42, thud(0.10, 150, 80, 40, 38) * 0.45)
+    put(out, 0.70, thud(0.12, 130, 70, 40, 34) * 0.35)
+    write_sound("chase-climb", out, 0.75)
+
+    t = t_(0.4)    # 構えが解ける : 伸びたゴムが、力なく戻る
+    out = np.sin(2 * np.pi * np.cumsum(260 - 170 * t / 0.4) / RATE) * np.exp(-t * 11) * 0.5
+    out += rustle(0.4, 1450, 500, 3000, 50) * np.exp(-t * 9) * 0.6
+    put(out, 0.12, thud(0.10, 170, 90, 40, 40) * 0.35)
+    write_sound("chase-sling-slack", out, 0.6)
+
+
 def make_voices():
     """ロボットの独り言。頭に短い合図の音を付けて、しゃべりはじめに気づけるようにする"""
     for voice, pitch in robot_voice.VOICES.items():
@@ -1239,15 +1324,17 @@ def make_gear():
     write_model("chase-stone", [[((p[0], p[1] * 0.72, p[2]), n, uv) for p, n, uv in f] for f in sphere(9, 14, 0.5, lambda d: 1 + sum(g * max(0.0, float(d @ c)) ** 6 for c, g in lumps))])
     fuse = tube([(0, 0.46, 0), (0.05, 0.62, 0.02), (0.16, 0.74, 0.03)], (0.045, 0.045, 0.03), 8, 0.96, 1.0)
     write_model("chase-smoke-ball", sphere(10, 16) + fuse)
-    write_model("chase-rat-firework", torus(0.38, 0.12) + tube([(0.38, 0.05, 0.05), (0.46, 0.10, 0.20), (0.44, 0.22, 0.36)], (0.035, 0.035, 0.02), 8, 0.9, 1.0))
+    # ネズミ花火 : 紙の管を 1 周巻いて、端を外へ突き出させた「6」の形。先に導火線が付く
+    ring = [(0.27 * np.sin(a), 0.17 * (a / (2 * np.pi)) ** 3, 0.27 * np.cos(a)) for a in np.linspace(0, 2 * np.pi, 29)]
+    tail = [(0.12, 0.17, 0.275), (0.26, 0.17, 0.30), (0.40, 0.16, 0.345), (0.54, 0.14, 0.41)]
+    fuse = [(0.54, 0.14, 0.41), (0.62, 0.17, 0.46), (0.70, 0.24, 0.49), (0.74, 0.33, 0.49)]
+    write_model("chase-rat-firework", tube(ring + tail, [0.092] * (len(ring) + len(tail)), 12, 0.0, 3.0) + tube(fuse, (0.028, 0.026, 0.024, 0.015), 8, 0.30, 0.34))
     write_model("chase-slingshot", tube([(0, -0.5, 0.0), (0, -0.25, 0.01), (0, 0.0, 0)], (0.075, 0.062, 0.07), 12) + tube([(0, -0.03, 0), (-0.13, 0.12, 0), (-0.24, 0.30, 0), (-0.25, 0.48, 0)], (0.065, 0.055, 0.05, 0.052), 12) + tube([(0, -0.03, 0), (0.13, 0.12, 0), (0.24, 0.30, 0), (0.25, 0.48, 0)], (0.065, 0.055, 0.05, 0.052), 12))
     # 背中のスイッチ : 丸い押しボタン。ゲームの中では、奥（z = 0）から手前（-z）へ出っ張る（ファイルの中では +z）
     button = lathe([(0.5, 0, 0.1), (0.5, 0.62, 0.4), (0.44, 0.82, 0.5), (0.28, 0.95, 0.7), (0, 1.0, 1.0)], 24)
     write_model("chase-button", [[((p[0], -p[2], p[1]), (n[0], -n[2], n[1]), uv) for p, n, uv in f] for f in button])
     # 鐘 : つり下げる所が原点
     write_model("chase-bell", lathe([(0, -0.92, 0.0), (0.42, -0.92, 0.1), (0.50, -1.0, 0.16), (0.47, -0.82, 0.3), (0.34, -0.50, 0.55), (0.29, -0.22, 0.75), (0.17, -0.08, 0.9), (0, -0.04, 1.0)], 24) + sphere(6, 10, 0.10) + [[((p[0], p[1] - 1.0, p[2]), n, uv) for p, n, uv in f] for f in sphere(6, 10, 0.11)])
-    write_model("chase-bead", sphere(6, 10))
-    write_model("chase-ring", torus(0.43, 0.07, 32, 6, 0.5))
 
     n = 256
     y, x = np.mgrid[0:n, 0:n] / n
@@ -1282,6 +1369,65 @@ def make_gear():
         sheet[(i // 2) * tile:(i // 2 + 1) * tile, (i % 2) * tile:(i % 2 + 1) * tile, 3] = np.clip(d * 1.4, 0, 1) * (1 - step(r, 0.8, 0.98))
     Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(TEXTURE / "spark.png", optimize=True)
     print("画像を書いた : spark.png")
+
+
+def make_umbrella():
+    """傘（実寸 m、持ち手が原点）。布は内と外の 2 枚、骨と受け骨・ろくろ、棒と曲がった持ち手。
+    絵の v の帯 : 0〜0.42 布の内側、0.44〜0.86 布の外側、0.88〜0.93 鋼、0.95〜1 木"""
+    ribs, rows, columns, radius, top, drop = 8, 8, 6, 0.80, 0.90, 0.32
+
+    def cloth(s, a):    # s : 頂点 0 〜 縁 1、a : 骨の番号で数えた角度
+        k = a % 1.0
+        bow = np.sin(np.pi * k) ** 2                  # 骨と骨の間は、内へ張って、縁が上がる
+        r, t = radius * s * (1 - 0.09 * bow * s), 2 * np.pi * a / ribs
+        return np.array([r * np.sin(t), top - drop * s ** 1.9 + 0.035 * bow * s * s, r * np.cos(t)])
+
+    canopy = []
+    for sector in range(ribs):
+        for i in range(rows):
+            for j in range(columns):
+                def at(ii, jj, is_inner):
+                    s, a = ii / rows, sector + jj / columns
+                    d = 1e-3
+                    n = np.cross(cloth(s + d, a) - cloth(max(s - d, 0), a), cloth(max(s, 0.02), a + d) - cloth(max(s, 0.02), a - d))
+                    n = n / np.linalg.norm(n)
+                    n = n if n[1] > 0 else -n
+                    v = (0.02 if is_inner else 0.46) + 0.38 * (1 - s)
+                    return (cloth(s, a) - n * (0.004 if is_inner else 0), -n if is_inner else n, ((sector % 2 + jj / columns) / 2, v))
+                for is_inner in (False, True):
+                    quad = [at(i + 1, j, is_inner), at(i + 1, j + 1, is_inner), at(i, j + 1, is_inner), at(i, j, is_inner)]
+                    face = [q for k, q in enumerate(quad) if not (i == 0 and k == 2)]
+                    canopy.append(face[::-1] if is_inner else face)
+    steel = (0.895, 0.915)
+    for a in range(ribs):
+        canopy += tube([cloth(s, a) - np.array([0, 0.012, 0]) for s in (0.03, 0.25, 0.5, 0.75, 1.02)], (0.007, 0.007, 0.006, 0.006, 0.005), 6, *steel)
+        t = 2 * np.pi * a / ribs
+        canopy += tube([(0.02 * np.sin(t), top - 0.27, 0.02 * np.cos(t)), cloth(0.5, a) - np.array([0, 0.018, 0])], (0.0055, 0.0055), 6, *steel)    # 受け骨
+    write_model("chase-umbrella-canopy", canopy)
+    hook = [(0.075 - 0.075 * np.cos(t), -0.06 - 0.075 * np.sin(t), 0) for t in np.linspace(0, np.pi * 0.95, 9)]
+    shaft = tube([(0, 0.05, 0), (0, top + 0.07, 0)], (0.0085, 0.0085), 10, *steel) + tube([(0, top - 0.31, 0), (0, top - 0.25, 0)], (0.02, 0.02), 12, *steel)
+    write_model("chase-umbrella-shaft", shaft + tube([(0, 0.08, 0)] + hook, [0.016] * 10, 12, 0.965, 0.985))
+
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n
+    v = 1 - y
+    u = (x * 2) % 1.0
+    weave = 0.94 + 0.06 * np.sin(x * n * np.pi / 2) * np.sin(y * n * np.pi / 2)
+    fold = 1 - 0.20 * np.exp(-np.minimum(u, 1 - u) * 14)                       # 骨に寄るひだ
+    wrinkle = 0.90 + 0.20 * noise(1500, 1.6, n, n)
+    inner = np.where((x < 0.5)[..., None], np.array((1.0, 0.42, 0.28)), np.array((1.0, 0.80, 0.58)))    # 内側 : 光が透けて明るい。朱と生成りの交互
+    outer = np.where((x < 0.5)[..., None], np.array((0.86, 0.13, 0.10)), np.array((0.93, 0.86, 0.72)))
+    s_in, s_out = 1 - (v - 0.02) / 0.38, 1 - (v - 0.46) / 0.38
+    image = np.where((v < 0.43)[..., None], inner, outer)
+    image = shade(image, weave * fold * wrinkle)
+    for s in (s_in, s_out):
+        image = shade(image, 1 - 0.45 * ((s > 0.955) & (s < 0.965)))              # 縁の縫い目
+        image = shade(image, 1 - 0.30 * (step(s, 0.97, 0.975) * (s < 1.02)))      # 折り返した縁
+    seam = (np.minimum(u, 1 - u) < 0.012) & (v < 0.86)
+    image = mix(image, (0.45, 0.10, 0.08), seam * 0.7)
+    image = np.where((v > 0.87)[..., None], np.array((0.62, 0.66, 0.72)), image)
+    image = np.where((v > 0.94)[..., None], shade(flat((0.42, 0.22, 0.10), n, n), 0.7 + noise(1501, 1.2, n, n) * 0.6), image)
+    save("umbrella", image)
 
 
 def make_gear_sounds():
@@ -1353,8 +1499,8 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_unit, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear):
+                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear, make_umbrella):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds):
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):
         make()

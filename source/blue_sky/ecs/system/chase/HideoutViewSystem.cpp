@@ -13,9 +13,11 @@ void HideoutViewSystem::update()
 	const auto& player = game.player;
 
 	const auto eye = player.get_eye();
-	const bool is_inside = player.hiding.phase != HidingComponent::Phase::None && ! game.run.is_replaying && game.stage.hideouts[ player.hiding.hideout ].rect.contains( eye.x(), eye.z() );
+	bool is_inside = player.hiding.phase != HidingComponent::Phase::None && ! game.run.is_replaying && game.stage.hideouts[ player.hiding.hideout ].rect.contains( eye.x(), eye.z() );
 
 	const std::size_t interior = is_inside ? game.stage.hideout_interiors[ player.hiding.hideout ] : 0;
+	if ( interior == ChaseStageComponent::no_interior ) { is_inside = false; }    // 外の形のまま中に入る
+
 	core::math::Vector center;
 	if ( is_inside )
 	{

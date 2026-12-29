@@ -1,7 +1,9 @@
 #include "Throwing.h"
 
+#include <blue_sky/ecs/component/chase/ClimbComponent.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
 
+#include <core/ecs/Entity.h>
 #include <core/physics/PhysicsManager.h>
 
 #include <algorithm>
@@ -22,7 +24,7 @@ int get_count( const ToolComponent& tool, ChaseItem item )
 	switch ( item )
 	{
 	case ChaseItem::Firework:  return tool.firework_count;
-	case ChaseItem::Smoke:     return 1;
+	case ChaseItem::Smoke:     return tool.smoke_count;
 	case ChaseItem::Can:       return tool.held_can ? 1 : 0;
 	case ChaseItem::Slingshot: return tool.stone_count;
 	default:                   return 0;
@@ -32,13 +34,14 @@ int get_count( const ToolComponent& tool, ChaseItem item )
 bool can_throw( const chase::Game& game )
 {
 	const auto& player = game.player;
+	if ( const auto* climb = player.entity->get_component< ClimbComponent >(); climb && climb->is_climbing ) { return false; }
 	return game.is_playing() && get_count( player.tool, player.tool.selected ) > 0 && player.hiding.phase == HidingComponent::Phase::None && ! player.tool.carried;
 }
 
 float get_speed( ChaseItem item, float charge )
 {
 	const float x = std::clamp( charge, 0.f, 1.f );
-	if ( item == ChaseItem::Slingshot ) { return 9.f + 27.f * x; }
+	if ( item == ChaseItem::Slingshot ) { return 16.f + 24.f * x; }
 	return 2.f + 10.5f * std::pow( x, 1.2f );    // 足元に転がす .. 建物の向こう・屋根の上
 }
 
@@ -58,7 +61,13 @@ Launch get_launch( const core::physics::PhysicsManager& physics, const chase::Pl
 	const Vector beyond = hand + ( hand - eye ) * 0.2f;
 	const bool is_blocked = physics.ray_test_closest( eye, beyond, & player.body.handle ).hit;
 
-	return { is_blocked ? eye - Vector( 0.f, 0.1f, 0.f ) : hand, direction * get_speed( item, charge ), is_sling ? 5.f : 9.8f };
+	const Vector from = is_blocked ? eye - Vector( 0.f, 0.1f, 0.f ) : hand;
+	if ( ! is_sling ) { return { from, direction * get_speed( item, charge ), 9.8f }; }
+
+	// パチンコは、画面の真ん中に見えている所へ、まっすぐ飛ぶ。強く引くほど速い
+	const auto seen = physics.ray_test_closest( eye, eye + direction * 60.f, & player.body.handle );
+	const Vector to = eye + direction * ( std::max )( 1.5f, seen.hit ? seen.fraction * 60.f : 60.f ) - from;
+	return { from, to * ( get_speed( item, charge ) / to.length() ), 0.f };
 }
 
 float get_distance( const Vector& a, const Vector& b, const Vector& p )

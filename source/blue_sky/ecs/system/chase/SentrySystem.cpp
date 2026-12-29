@@ -44,7 +44,8 @@ void SentrySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 	{
 		const Vector p = enemy.transform.transform.get_position();
 		const bool is_home = std::abs( p.y() - enemy.sentry->posts.front().position.y ) < 1.f && enemy.sentry->area.contains( p.x(), p.z(), 0.3f );
-		const bool pursues = is_alert && enemy.pursuit.since_detected < 100.f && ( enemy.pursuit.known_position.y() > 2.f || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed || enemy.sentry->is_guard ) && enemy.pursuit.is_reachable;    // 門番は、物音だけでも調べに行く
+		const bool leaves_for_noise = ! enemy.sentry->holds_post && ( enemy.sentry->is_guard || enemy.pursuit.known_position.y() > 2.f );
+		const bool pursues = is_alert && enemy.pursuit.since_detected < 100.f && ( leaves_for_noise || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed ) && enemy.pursuit.is_reachable;    // 門番は、物音だけでも調べに行く
 		if ( enemy.patrol.is_airborne() ) { return; }
 		if ( pursues || ! is_home )
 		{
@@ -89,7 +90,7 @@ void SentrySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 		else
 		{
 			enemy.sentry->post_timer += dt;
-			goal_yaw = post.yaw + 0.35f * std::sin( enemy.sentry->post_timer * 1.3f );
+			goal_yaw = post.yaw + ( enemy.sentry->holds_post ? 0.f : 0.35f * std::sin( enemy.sentry->post_timer * 1.3f ) );    // 立ち番は、体を揺らさない（いつ見ていないかが、はっきり分かるように）
 			if ( enemy.sentry->post_timer >= post.stay ) { enemy.sentry->post = ( enemy.sentry->post + 1 ) % enemy.sentry->posts.size(); enemy.sentry->post_timer = 0.f; }
 		}
 	}

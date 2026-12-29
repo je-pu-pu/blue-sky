@@ -11,8 +11,19 @@ struct HealthComponent : public core::ecs::Component
 	float hp  = 100.f;
 	float max = 100.f;
 
+	/// けがの重さ。体力で決まり、すっかり戻るまで続く
+	enum class Wound
+	{
+		None,
+		Hurt,		///< けが : 走れず、歩くのも遅い
+		Deep,		///< 深手 : しゃがんで歩くより遅い。追われていたら、逃げ切れない
+	};
+	static constexpr float hurt_time = 8.f;		///< けがをしてから、治りはじめるまでの時間 (s)
+	static constexpr float recover_rate = 1.f;		///< 治る速さ (1 秒あたりの体力)。遅いので、けがをしないことに意味がある
+	static constexpr float deep_hp = 50.f;		///< これ以下で深手
+	Wound get_wound() const { return hp <= deep_hp ? Wound::Deep : hp < max - 0.5f ? Wound::Hurt : Wound::None; }
+
 	float hurt_timer = 0.f;		///< 撃たれてから、体力が戻りはじめるまでの残り時間 (s)
-	float slow_timer = 0.f;		///< 撃たれて足が鈍っている残り時間 (s)
 	bool  is_shot_down = false;	///< 撃たれて倒れたか（倒れた理由の文に使う）
 
 	// 画面の演出の残り時間 (s)

@@ -32,10 +32,10 @@ void TrapSystem::update()
 		}
 	}
 
-	// 鳴った後は切れて、見えなくなる
+	// 鳴った後は切れて、見えなくなる（気づかれた瞬間を見せ直す間は、また見せる）
 	for ( std::size_t i = 0; i < stage.trap_marks.size(); ++i )
 	{
-		if ( auto* mark = chase::find_transform( game, stage.trap_marks[ i ] ) ) { mark->transform.set_position( stage.trap_mark_positions[ i ] + Vector( 0.f, run.is_alarm_raised ? -1000.f : 0.f, 0.f ) ); }
+		if ( auto* mark = chase::find_transform( game, stage.trap_marks[ i ] ) ) { mark->transform.set_position( stage.trap_mark_positions[ i ] + Vector( 0.f, run.is_alarm_raised && ! run.is_replaying ? -1000.f : 0.f, 0.f ) ); }
 	}
 }
 

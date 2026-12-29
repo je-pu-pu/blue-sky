@@ -2,6 +2,7 @@
 
 #include <Scene/ChaseHideoutInterior.h>
 #include <Scene/ChaseStageLayout.h>
+#include <Scene/ChaseStageLayoutLarge.h>
 #include <blue_sky/ai/JumpArc.h>
 
 #include <algorithm>
@@ -180,7 +181,8 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 	for ( const float roof : { 3.f, 3.5f, 4.3f, 4.6f } ) { EXPECT_GT( l.spawn.y, roof + 5.f ); }
 
 	// 目の高さから、敵の体（高さ 1.3m）までの間に、箱が無いか
-	const float eye[ 3 ] = { l.spawn.x, l.spawn.y + 1.5f, l.spawn.z };
+	// 開始の屋上の、中央の側の縁に立ったときの目
+	const float eye[ 3 ] = { -5.88f, l.spawn.y + 1.5f, 3.88f };
 	auto is_seen = [&] ( float x, float y, float z )
 	{
 		const float to[ 3 ] = { x, y, z };
@@ -617,6 +619,8 @@ TEST( ChaseStageLayout, 隠れ場所の中からは_すき間のほかは外が�
 	for ( const auto& h : l.hideouts )
 	{
 		const auto parts = make_interior( h );
+		if ( h.kind == HideoutKind::Tin ) { EXPECT_TRUE( parts.empty() ) << "外から見えている板の裏に、そのまま入る"; continue; }
+		const float up = h.kind == HideoutKind::Car ? 0.9f : 0.35f;    // 車は、外から見える窓の高さまで見える
 		const auto slit = get_slit( h );
 		const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f;
 
@@ -638,10 +642,38 @@ TEST( ChaseStageLayout, 隠れ場所の中からは_すき間のほかは外が�
 		for ( int i = 0; i < 24; ++i )
 		{
 			const float yaw = 6.2831853f * static_cast< float >( i ) / 24.f;
-			EXPECT_TRUE( is_blocked( yaw, 0.35f ) ) << h.name << " 上 " << i;
+			EXPECT_TRUE( is_blocked( yaw, up ) ) << h.name << " 上 " << i;
 			EXPECT_TRUE( is_blocked( yaw, -0.6f ) ) << h.name << " 下 " << i;
 			open += ! is_blocked( yaw, h.has_lid ? -0.08f : 0.f );    // ふたのある所は、水平より少し下だけが見える
 		}
 		EXPECT_GE( open, 12 ) << h.name << " : すき間から、まわりが見える";
+	}
+}
+
+TEST( ChaseStageLayout, トタン板の陰は_板で前がさえぎられ_板の間と脇から外が見える )
+{
+	for ( const auto& l : { make_layout(), make_large_layout() } )
+	{
+		int count = 0;
+		for ( const auto& h : l.hideouts )
+		{
+			if ( h.kind != HideoutKind::Tin ) { continue; }
+			++count;
+			const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f, y = h.floor + h.eye_height;
+			int blocked = 0;
+			for ( int i = 0; i < 72; ++i )
+			{
+				const float yaw = 6.2831853f * static_cast< float >( i ) / 72.f;
+				bool hits = false;
+				for ( float d = 0.05f; d < 0.8f; d += 0.01f )
+				{
+					for ( const auto& b : l.blocks ) { hits = hits || ( b.paint == Paint::Hideout && b.skin == Skin::Tin && y > b.bottom && y < b.top && b.rect.contains( x + std::sin( yaw ) * d, z + std::cos( yaw ) * d ) ); }
+				}
+				blocked += hits;
+			}
+			EXPECT_GE( blocked, 14 ) << x << ", " << z;
+			EXPECT_LE( blocked, 56 ) << x << ", " << z;
+		}
+		EXPECT_GE( count, 1 );
 	}
 }

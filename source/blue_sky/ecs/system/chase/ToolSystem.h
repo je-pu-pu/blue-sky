@@ -23,7 +23,7 @@ public:
 
 private:
 	void select( chase::Game& game ) const;    ///< ホイールと数字キーで替える
-	void update_umbrella( chase::Game& game ) const;    ///< 落ちる間、押している間だけ開く（落ちる速さは FpsPlayerControlSystem）
+	void update_umbrella( chase::Game& game ) const;    ///< 落ちる間に押すと開き、着地するか、もう一度押すまで開いている（落ちる速さは FpsPlayerControlSystem が抑える）
 
 	const core::TimeManager* time_manager_;
 

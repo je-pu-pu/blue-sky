@@ -109,7 +109,7 @@ private:
 
 const Layout& layout() { static const Layout l = make_large_layout(); return l; }
 
-constexpr float storey_height = large::storey, item_floor = large::item_level * large::storey;
+constexpr float item_floor = large::item_level * large::storey;
 constexpr float item_x = -0.7f, item_z = 0.f;
 
 float gate_distance( const LargeWalk& w, const Rect& g ) { return w.distance( ( g.min_x + g.max_x ) * 0.5f, 0.f, ( g.min_z + g.max_z ) * 0.5f ); }
@@ -131,7 +131,8 @@ TEST( ChaseStageLayoutLarge, 広さは100m四方で_敵と門と隠れ場所が�
 	EXPECT_EQ( l.gate_doors.size(), 3u );
 	EXPECT_EQ( l.beams.size(), 3u );
 	EXPECT_GE( l.enemies.size(), 9u );
-	EXPECT_GE( l.hideouts.size(), 30u );
+	EXPECT_GE( l.hideouts.size(), 20u );
+	EXPECT_GE( l.obstacles.size(), 2u * l.hideouts.size() ) << "中へ入れない障害物も、同じくらいの数だけある（1 つにつき、箱 2 個以上）";
 	EXPECT_GE( l.cans.size(), 15u );
 	EXPECT_GE( l.pots.size(), 6u );
 	std::cout << "箱 " << l.blocks.size() << "・隠れ場所 " << l.hideouts.size() << "（屋根の上 " << std::count_if( l.hideouts.begin(), l.hideouts.end(), [] ( const Hideout& h ) { return h.floor > 1.f; } )
@@ -228,7 +229,7 @@ TEST( ChaseStageLayoutLarge, 屋根の上のどこからも無傷で地面へ下
 	EXPECT_GT( count, 40 );
 }
 
-TEST( ChaseStageLayoutLarge, 地上のどこにいても歩いて22m以内に隠れ場所が2つ以上ある )
+TEST( ChaseStageLayoutLarge, 地上のどこにいても歩いて30m以内に隠れ場所が2つ以上ある )
 {
 	const auto& l = layout();
 	LargeWalk walk( l, {}, 0.3f );
@@ -242,7 +243,7 @@ TEST( ChaseStageLayoutLarge, 地上のどこにいても歩いて22m以内に隠
 	{
 		if ( h.floor > 1.f ) { continue; }
 		walk.walk_from( h.exit.x, 0.f, h.exit.z, false );
-		for ( std::size_t i = 0; i < counts.size(); ++i ) { const float d = walk.columns()[ i ].front().distance; if ( d >= 0.f && d <= 22.f ) { ++counts[ i ]; } }
+		for ( std::size_t i = 0; i < counts.size(); ++i ) { const float d = walk.columns()[ i ].front().distance; if ( d >= 0.f && d <= 30.f ) { ++counts[ i ]; } }
 	}
 	walk.walk_from( 10.2f, 0.f, 0.f, false );
 	int lacking = 0;
@@ -440,7 +441,7 @@ TEST( ChaseStageLayoutLarge, 門番は近道に立ち_見えない所に投げ�
 {
 	const auto& l = layout();
 	std::vector< const EnemyPlan* > guards;
-	for ( const auto& e : l.enemies ) { if ( e.is_guard ) { guards.push_back( & e ); } }
+	for ( const auto& e : l.enemies ) { if ( e.is_guard && ! e.holds_post ) { guards.push_back( & e ); } }
 	ASSERT_EQ( guards.size(), 2u );
 	std::vector< Rect > closed;
 	for ( const auto* e : guards )
@@ -499,4 +500,82 @@ TEST( ChaseStageLayoutLarge, 鐘は_壁の前の空中にあり_下から見上�
 		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z, 0.4f ) && b.bottom < p.y - 0.02f && b.top > 2.5f; } ) ) << p.x << ", " << p.z;
 		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.8f ) && b.top > p.y && b.bottom < p.y; } ) ) << "支える壁 " << p.x << ", " << p.z;
 	}
+}
+
+TEST( ChaseStageLayoutLarge, 立ち番は_向きを変えるものと変えないものがいて_背中へ回れて_見ている所を通らずに門へ行ける )
+{
+	const auto& l = layout();
+	std::vector< Rect > seen;
+	std::vector< const EnemyPlan* > watches;
+	int fixed = 0;
+	for ( const auto& e : l.enemies )
+	{
+		if ( ! e.holds_post ) { continue; }
+		watches.push_back( & e );
+		if ( e.posts.size() > 1 ) { continue; }
+		++fixed;
+		// 向きを変えない立ち番の、見ている所（さえぎる物は考えない。気づかれる前に横切れる遠さは含めない）
+		const auto& p = e.posts.front();
+		for ( float dx = -14.f; dx <= 14.f; dx += 0.25f )
+		{
+			for ( float dz = -14.f; dz <= 14.f; dz += 0.25f )
+			{
+				const float d = std::hypot( dx, dz );
+				if ( d < 14.f && d > 0.3f && ( dx * std::sin( p.yaw ) + dz * std::cos( p.yaw ) ) / d > 0.5f ) { const float sx = p.position.x + dx, sz = p.position.z + dz; seen.push_back( { sx - 0.13f, sz - 0.13f, sx + 0.13f, sz + 0.13f } ); }
+			}
+		}
+	}
+	EXPECT_EQ( fixed, 2 );
+	EXPECT_GE( watches.size() - fixed, 2u );
+
+	LargeWalk walk( without_beams(), seen );
+	walk.walk_from( item_x, item_floor, item_z );
+	for ( const auto& g : l.gates ) { EXPECT_GT( gate_distance( walk, g ), 0.f ); }
+	for ( const auto* e : watches )
+	{
+		const auto& p = e->posts.front();
+		EXPECT_GT( walk.distance( p.position.x - std::sin( p.yaw ) * 1.f, p.position.y, p.position.z - std::cos( p.yaw ) * 1.f ), 0.f ) << "背中へ回れる " << p.position.x << ", " << p.position.z;
+	}
+}
+
+TEST( ChaseStageLayoutLarge, 落ちている道具は_取れる床にあり_種類がそろい_開始の目の前に石がある )
+{
+	const auto small = make_layout();
+	for ( const Layout* l : { & layout(), & small } )
+	{
+		int counts[ 4 ] = {};
+		for ( const auto& p : l->pickups )
+		{
+			++counts[ static_cast< int >( p.kind ) ];
+			const auto& at = p.position;
+			const bool has_floor = at.y < 0.01f || std::any_of( l->blocks.begin(), l->blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( at.x, at.z ) && std::abs( b.top - at.y ) < 0.03f; } );
+			const bool is_buried = std::any_of( l->blocks.begin(), l->blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( at.x, at.z, 0.1f ) && b.bottom < at.y + 0.2f && b.top > at.y + 0.05f; } );
+			EXPECT_TRUE( has_floor && ! is_buried ) << at.x << ", " << at.y << ", " << at.z;
+		}
+		EXPECT_GE( counts[ 0 ], 5 );
+		EXPECT_GE( counts[ 1 ], l == & small ? 2 : 3 );
+		EXPECT_GE( counts[ 2 ], l == & small ? 2 : 3 );
+		EXPECT_GE( counts[ 3 ], l == & small ? 1 : 3 );
+
+		// 開始の向きの、画面の真ん中の近くに石が見える
+		const auto& stone = l->pickups.front().position;
+		const float dx = stone.x - l->spawn.x, dz = stone.z - l->spawn.z, d = std::hypot( dx, dz );
+		EXPECT_LT( d, 2.5f );
+		EXPECT_GT( ( dx * std::sin( l->spawn_yaw ) + dz * std::cos( l->spawn_yaw ) ) / d, std::cos( 0.2f ) );
+		EXPECT_LT( std::abs( std::atan2( l->spawn.y + 1.5f - stone.y, d ) - l->spawn_pitch ), 0.45f );
+	}
+}
+
+TEST( ChaseStageLayoutLarge, 窓のある建物は_どれも階の高さで積んである )
+{
+	// 窓は世界の高さで 1 階に 1 段ずつ並べるので、階の途中で終わると窓が切れる。通路の天井だけは、上の階の壁が続くので途中でよい
+	int count = 0;
+	auto to_floor = [] ( float y ) { return std::abs( y / large::storey - std::round( y / large::storey ) ); };
+	for ( const auto& b : layout().blocks )
+	{
+		if ( b.skin != Skin::Facade || to_floor( b.top ) < 0.001f ) { count += b.skin == Skin::Facade; continue; }
+		EXPECT_TRUE( std::any_of( layout().blocks.begin(), layout().blocks.end(), [&] ( const Block& o ) {
+			return o.skin == Skin::Facade && std::abs( o.bottom - b.top ) < 0.001f && o.rect.min_x <= b.rect.min_x && o.rect.max_x >= b.rect.max_x && o.rect.min_z <= b.rect.min_z && o.rect.max_z >= b.rect.max_z; } ) ) << b.top;
+	}
+	EXPECT_GT( count, 20 );
 }

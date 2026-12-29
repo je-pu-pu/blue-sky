@@ -365,6 +365,9 @@ public:
 	void set_shadow_color( const Color& ) override = 0;
 	void set_shadow_paper_color( const Color& ) override = 0;
 	void set_drawing_accent( float_t ) override = 0;
+
+	/// 光だまり : 世界の 1 か所を、やわらかく光らせる（box_surface で描く面に落ちる）。power が 0 なら無し
+	void set_glow_spot( const Vector& position, float_t radius, float_t power );
 	void set_drawing_line_type( int_t ) override = 0;
 
 	virtual void set_eye_position( const Vector& ) = 0;

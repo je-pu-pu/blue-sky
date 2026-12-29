@@ -1,5 +1,9 @@
 #include "CatchSystem.h"
 
+#include <Scene/ChasePresence.h>
+#include <blue_sky/ecs/SoundRequest.h>
+
+#include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
 #include <core/physics/PhysicsManager.h>
 
@@ -18,9 +22,14 @@ void CatchSystem::update()
 	auto& run = game.run;
 	auto& enemies = game.enemies;
 
-	for ( const auto& enemy : enemies )
+	for ( auto& enemy : enemies )
 	{
-		if ( enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed || ! can_catch( game, enemy ) ) { continue; }
+		if ( enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed || ! can_catch( game, enemy ) ) { enemy.pursuit.reach_timer = 0.f; continue; }
+
+		// 腕を伸ばす。後ろからでも音で分かり、すぐに走り出せば逃げられる
+		if ( enemy.pursuit.reach_timer <= 0.f ) { sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( "reach" ).c_str(), enemy.transform.transform.get_position() + Vector( 0.f, 1.f, 0.f ) ); }
+		enemy.pursuit.reach_timer += time_manager_->get_delta_time();
+		if ( enemy.pursuit.reach_timer < chase_presence::reach_time ) { continue; }
 
 		run.attacker = enemy.index;
 		chase::fail_run( game );

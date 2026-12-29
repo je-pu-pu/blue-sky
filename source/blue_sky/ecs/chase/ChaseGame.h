@@ -117,22 +117,28 @@ void set_crouched( core::physics::PhysicsManager& physics, Player& player, bool 
 /// いまの視点から、次の視点まで time 秒かけて動かしはじめる
 void begin_view_move( Player& player, float time );
 
+/// 隠れ場所に、まだ入れるか（倒れた敵と自分を合わせて 2 まで）
+bool has_room( const Game& game, std::size_t hideout );
+
+/// 運んでいる敵を、隠れ場所に押し込む
+void stash_carried( Game& game, std::size_t hideout );
+
 /// 隠れ場所に入りはじめる
 void begin_hiding( Game& game, std::size_t hideout );
 
 /// 敵が言葉を言う（前の言葉は止める。tools/chase_assets/robot_voice.py の LINES）
 void say( Game& game, Enemy& enemy, const char_t* line );
 
-/// 背中のスイッチが押されて、しばらく動かなくなる
+/// 背中のスイッチを切られて、動かなくなる（やり直すまで起きない）
 void neutralize( Enemy& enemy );
 
-/// position を調べに行かせる（プレイヤーを見つけたわけではないので、赤にはしない）
+/// position を調べに行かせる（プレイヤーを見つけたわけではないので、赤にはしない）。立ち番は、そちらを向くだけ
 void investigate( Enemy& enemy, const core::math::Vector& position );
 
 /// 警報 : 門を閉じ、敵を position へ向かわせる。1 回の中で鳴るのは 1 度だけ
 void raise_alarm( Game& game, const string_t& cause, const core::math::Vector& position );
 
-/// 気づかれた瞬間を覚える（捕まった後に見せ直す）。enemy : 見つけた敵。音や仕掛けで気づかれたなら nullptr
+/// 気づかれた瞬間を覚える（捕まった後に見せ直す）。enemy : 気づいた敵（仕掛けに触れたなら nullptr）、sound : 聞かれた音・仕掛けの警報（見られたなら空）
 void record_notice( Game& game, const Enemy* enemy, const string_t& sound );
 
 /// 1 回を終える演出を始める（続きは ChaseRunSystem）

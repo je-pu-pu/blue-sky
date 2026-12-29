@@ -30,7 +30,7 @@ void FocusGlowSystem::update()
 
 	game.entity_manager.for_each< GlowComponent >( [&] ( core::ecs::EntityId, const GlowComponent& part )
 	{
-		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", get_glow_color( part.color, player.focus.glow[ part.object ], player.focus.glow_clock ) ); }
+		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", get_glow_color( part.color, ( std::max )( player.focus.glow[ part.object ], part.idle * ( 0.5f + 0.5f * std::sin( player.focus.glow_clock * 2.2f ) ) ), player.focus.glow_clock ) ); }
 	} );
 }
 
@@ -44,10 +44,11 @@ std::size_t FocusGlowSystem::get_focused_object( const chase::Game& game ) const
 	case FocusComponent::Kind::Item:        return 0;
 	case FocusComponent::Kind::EnemyBack:
 	case FocusComponent::Kind::DownedEnemy: return 1 + player.focus.enemy;
+	case FocusComponent::Kind::Stash:
 	case FocusComponent::Kind::Hideout:     return 1 + enemies.size() + player.focus.hideout;
 	case FocusComponent::Kind::Can:         return 1 + enemies.size() + game.stage.hideouts.size() + player.focus.can;
-	case FocusComponent::Kind::Stone:       return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + player.focus.stone;
-	case FocusComponent::Kind::Zipline:     return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + game.stage.stones.size() + player.focus.zipline;
+	case FocusComponent::Kind::Pickup:       return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + player.focus.pickup;
+	case FocusComponent::Kind::Zipline:     return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + game.stage.pickups.size() + player.focus.zipline;
 	default:                      return player.focus.glow.size();
 	}
 }

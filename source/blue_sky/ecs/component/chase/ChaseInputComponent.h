@@ -16,7 +16,7 @@ struct ChaseInputComponent : public core::ecs::Component
 		int  wheel = 0;             ///< ホイール（+ : 奥 / - : 手前）
 		int  number = -1;           ///< 数字キーで選んだ枠（0 始まり。無ければ -1）
 		bool use = false;           ///< 左クリックした（選んでいる道具を使う）
-		bool use_held = false;      ///< 左ボタンを押している（傘は、押している間だけ開く）
+		bool use_held = false;      ///< 左ボタンを押している（投げる力をためる・パチンコを引く。傘には使わない : 着地まで開いたままになる）
 		bool interact = false;      ///< 右クリックした（見ている物に働きかける）
 		bool run = false;           ///< 走る（左 Shift。押している間だけ）
 		bool forward = false;       ///< 前（斜め前も）へ進もうとしている

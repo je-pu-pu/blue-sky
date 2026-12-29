@@ -3,6 +3,8 @@
 #include <Scene/ChaseLean.h>
 #include <Scene/ChaseStageLayout.h>
 
+#include <blue_sky/ecs/chase/Replay.h>
+
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
 
@@ -36,6 +38,13 @@ void PlayerViewSystem::update()
 	}
 	else
 	{
+		// けが : 一歩ごとに、がくっと沈む。深手なら、腰も落ちる
+		if ( const auto wound = player.health.get_wound(); wound != HealthComponent::Wound::None && run.end == ChaseRunComponent::End::None )
+		{
+			const bool is_deep = wound == HealthComponent::Wound::Deep;
+			const float step = player.posture.is_moving ? std::pow( std::abs( std::sin( run.clock * ( is_deep ? 2.6f : 4.6f ) ) ), 3.f ) : 0.f;
+			eye.set_y( eye.y() - ( is_deep && ! player.posture.is_crouched ? 0.18f : 0.f ) - step * ( is_deep ? 0.13f : 0.06f ) );
+		}
 		eye += chase_lean::offset( player.posture.lean, player.fps.yaw );
 	}
 
@@ -70,17 +79,15 @@ void PlayerViewSystem::update()
 
 	if ( player.hiding.phase == HidingComponent::Phase::Inside && stage.hideouts[ player.hiding.hideout ].has_lid ) { player.fps.pitch = ( std::max )( 0.f, player.fps.pitch ); }    // ふたがあるので、上は向けない
 
-	// 見せ直し : 気づかれた瞬間を、敵の目（または上）から見る。だんだん寄る
+	// 見せ直し : 自分の目のまま、気づかれた瞬間まで巻き戻し、原因の方へ引かれる
 	if ( run.is_replaying )
 	{
-		const Vector to = run.replay_target - run.replay_eye;
-		const float t = std::clamp( ( 1.f - run.end_timer / ChaseRunComponent::replay_time ) * 1.8f, 0.f, 1.f );
-		const float near_fov = std::clamp( std::atan( 1.9f / ( std::max )( 0.5f, to.length() ) ) * 2.f * 57.2958f, 16.f, 75.f );
-		player.camera.fov = 80.f + ( near_fov - 80.f ) * t * t * ( 3.f - 2.f * t );
-		player.fps.yaw = std::atan2( to.x(), to.z() );
-		player.fps.pitch = - std::atan2( to.y(), std::hypot( to.x(), to.z() ) );
+		const auto view = replay::get_view( run, replay::get_time( run ), player.tool.default_fov );
+		eye = view.eye;
+		player.fps.yaw = view.yaw;
+		player.fps.pitch = view.pitch;
 		player.fps.roll = 0.f;
-		eye = run.replay_eye;
+		player.camera.fov = view.fov;
 	}
 
 	player.camera.eye_offset = eye - ppos;

@@ -29,30 +29,10 @@ void EnemySenseSystem::update()
 
 void EnemySenseSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 {
-	auto& player = game.player;
-
 	const float dt = time_manager_->get_delta_time();
 
-	// 倒されても、しばらくすると起きる（先に倒しておけば終わり、にならないように）
-	if ( enemy.perception.downed )
-	{
-		enemy.pursuit.down_timer += dt;
-		if ( enemy.pursuit.down_timer >= 12.f )
-		{
-			enemy.perception.downed = false;
-			player.tool.carried.reset();
-			enemy.perception.last_seen_position = enemy.pursuit.known_position = enemy.transform.transform.get_position();
-			enemy.perception.has_last_seen = true;
-			enemy.alert.awareness = 0.5f;
-			chase::say( game, enemy, "reboot" );
-			enemy.pursuit.prev_state = static_cast< int >( ai::AlertState::Suspicious );    // 起きてすぐ「なんだ？」を重ねない
-		}
-	}
-	else
-	{
-		enemy.pursuit.down_timer = 0.f;
-		enemy.pursuit.is_body_found = false;
-	}
+	// スイッチを切られたら、その回のうちは起きない
+	if ( ! enemy.perception.downed ) { enemy.pursuit.is_body_found = false; }
 
 	enemy.pursuit.since_detected += dt;
 	enemy.pursuit.is_roof_seen = false;
@@ -74,6 +54,7 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 	if ( enemy.perception.target_visible && enemy.perception.target_id == game.stage.player_id )
 	{
 		enemy.pursuit.since_detected = 0.f;
+		enemy.pursuit.has_sensed = true;
 		enemy.pursuit.known_position = ppos;
 		if ( const auto floor = chase::find_floor( * physics_manager_, player, ppos + Vector( 0.f, 0.3f, 0.f ), 8.f ) ) { enemy.pursuit.known_position.set_y( * floor ); }    // 飛び降りる途中なら、着地する所
 		auto is_seen = [&] ( const Vector& point ) { return ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) && chase::is_open_to_player( * physics_manager_, player, eye, point + Vector( 0.f, 0.1f, 0.f ) ); };
@@ -121,7 +102,7 @@ void EnemySenseSystem::find_downed_enemy( chase::Game& game, chase::Enemy& enemy
 
 	for ( auto& other : enemies )
 	{
-		if ( & other == & enemy || other.pursuit.is_body_found || ! other.perception.downed ) { continue; }
+		if ( & other == & enemy || other.pursuit.is_body_found || other.pursuit.stashed || ! other.perception.downed ) { continue; }
 		const Vector body = other.transform.transform.get_position();
 		const Vector point = body + Vector( 0.f, 0.5f, 0.f );
 		if ( ! ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) || ! is_clear( point ) ) { continue; }
@@ -154,6 +135,7 @@ void EnemySenseSystem::see_roof( chase::Game& game, chase::Enemy& enemy ) const
 		if ( enemy.pursuit.is_roof_seen || is_heard )
 		{
 			enemy.pursuit.since_detected = 0.f;
+			enemy.pursuit.has_sensed = true;
 			enemy.pursuit.known_position = ppos;
 			if ( const auto floor = chase::find_floor( * physics_manager_, player, ppos + Vector( 0.f, 0.3f, 0.f ), 8.f ) ) { enemy.pursuit.known_position.set_y( * floor ); }
 			enemy.pursuit.cause = enemy.pursuit.is_roof_seen ? "屋根にいる姿を見られた" : "屋根の足音を聞かれた";

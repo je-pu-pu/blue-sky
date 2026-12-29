@@ -1,6 +1,7 @@
 #include "ChaseRunSystem.h"
 
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/chase/Replay.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
@@ -58,22 +59,11 @@ void ChaseRunSystem::update_end( chase::Game& game ) const
 void ChaseRunSystem::begin_replay( chase::Game& game ) const
 {
 	auto& run = game.run;
-	const auto& notice = run.notice;
 
 	run.is_replaying = true;
-	run.end_timer = ChaseRunComponent::replay_time;
-	run.replay_target = notice.place + Vector( 0.f, notice.is_crouched ? 0.5f : 0.95f, 0.f );
-
-	if ( notice.eye ) { run.replay_eye = * notice.eye; }
-	else
-	{
-		// 音や仕掛け : 天井の下まで上がって、斜め上から見下ろす
-		const Vector from = notice.place + Vector( 0.f, 1.f, 0.f );
-		const Vector to = notice.place + Vector( -std::sin( notice.yaw ) * 3.f, 8.f, -std::cos( notice.yaw ) * 3.f );
-		const auto hit = physics_manager_->ray_test_closest( from, to, & game.player.body.handle );
-		run.replay_eye = from + ( to - from ) * ( hit.hit ? hit.fraction * 0.85f : 1.f );
-	}
-	sound_request::play_at( game.player.entity, notice.sound.c_str(), run.replay_target );
+	run.rewind = replay::join( run );
+	run.end_timer = replay::get_total_time( run );
+	sound_request::play( game.player.entity, "rewind" );
 }
 
 } // namespace blue_sky::ecs

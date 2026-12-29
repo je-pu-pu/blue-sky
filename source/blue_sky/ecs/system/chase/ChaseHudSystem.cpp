@@ -2,6 +2,7 @@
 
 #include <Scene/BinocularView.h>
 #include <blue_sky/ConstantBuffers.h>
+#include <blue_sky/ecs/chase/Replay.h>
 #include <blue_sky/ecs/chase/Throwing.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
@@ -53,7 +54,6 @@ void ChaseHudSystem::update()
 
 	draw_run_end( game );
 	draw_damage( game );
-	if ( player.fps.umbrella_open ) { draw_umbrella(); }
 }
 
 void ChaseHudSystem::draw_hiding_view( chase::Game& game ) const
@@ -76,8 +76,13 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	auto* draw = ImGui::GetForegroundDrawList();
 
 	// 道具の絵。center を中心に、半分の大きさ r で描く
-	auto icon = [&] ( ChaseItem item, const ImVec2& c, float r, int alpha )
+	auto icon = [&] ( ChaseItem item, const ImVec2& c, float r, int alpha, bool is_gray )
 	{
+		auto tone = [&] ( int red, int green, int blue )
+		{
+			const int gray = ( red * 3 + green * 6 + blue ) / 14;
+			return is_gray ? IM_COL32( gray, gray, gray, alpha ) : IM_COL32( red, green, blue, alpha );
+		};
 		auto at = [&] ( float x, float y ) { return ImVec2( c.x + x * r, c.y + y * r ); };
 		switch ( item )
 		{
@@ -85,44 +90,44 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 			for ( int i = 0; i < 12; ++i )
 			{
 				const float a = i * 0.5236f, l = i % 2 ? 0.65f : 0.95f;
-				draw->AddLine( at( std::cos( a ) * 0.25f, std::sin( a ) * 0.25f ), at( std::cos( a ) * l, std::sin( a ) * l ), i % 2 ? IM_COL32( 255, 220, 80, alpha ) : IM_COL32( 255, 110, 60, alpha ), r * 0.11f );
+				draw->AddLine( at( std::cos( a ) * 0.25f, std::sin( a ) * 0.25f ), at( std::cos( a ) * l, std::sin( a ) * l ), i % 2 ? tone( 255, 220, 80 ) : tone( 255, 110, 60 ), r * 0.11f );
 			}
-			draw->AddCircleFilled( c, r * 0.18f, IM_COL32( 255, 255, 220, alpha ) );
+			draw->AddCircleFilled( c, r * 0.18f, tone( 255, 255, 220 ) );
 			break;
 		case ChaseItem::Smoke:
-			draw->AddCircleFilled( at( -0.4f, 0.2f ),  r * 0.42f, IM_COL32( 150, 155, 165, alpha ) );
-			draw->AddCircleFilled( at( 0.42f, 0.22f ), r * 0.40f, IM_COL32( 165, 170, 180, alpha ) );
-			draw->AddCircleFilled( at( 0.02f, -0.2f ), r * 0.52f, IM_COL32( 205, 210, 220, alpha ) );
+			draw->AddCircleFilled( at( -0.4f, 0.2f ),  r * 0.42f, tone( 150, 155, 165 ) );
+			draw->AddCircleFilled( at( 0.42f, 0.22f ), r * 0.40f, tone( 165, 170, 180 ) );
+			draw->AddCircleFilled( at( 0.02f, -0.2f ), r * 0.52f, tone( 205, 210, 220 ) );
 			break;
 		case ChaseItem::Umbrella:
 			draw->PathArcTo( at( 0.f, 0.05f ), r * 0.85f, 3.1416f, 6.2832f, 24 );
-			draw->PathFillConvex( IM_COL32( 210, 50, 50, alpha ) );
-			draw->AddLine( at( 0.f, -0.9f ), at( 0.f, 0.75f ), IM_COL32( 235, 225, 200, alpha ), r * 0.08f );
-			draw->AddLine( at( 0.f, 0.75f ), at( 0.22f, 0.75f ), IM_COL32( 235, 225, 200, alpha ), r * 0.08f );
+			draw->PathFillConvex( tone( 210, 50, 50 ) );
+			draw->AddLine( at( 0.f, -0.9f ), at( 0.f, 0.75f ), tone( 235, 225, 200 ), r * 0.08f );
+			draw->AddLine( at( 0.f, 0.75f ), at( 0.22f, 0.75f ), tone( 235, 225, 200 ), r * 0.08f );
 			break;
 		case ChaseItem::Binoculars:
 			for ( const float side : { -1.f, 1.f } )
 			{
 				const ImVec2 tube[] = { at( side * 0.22f - 0.17f, -0.65f ), at( side * 0.22f + 0.17f, -0.65f ), at( side * 0.46f + 0.36f, 0.35f ), at( side * 0.46f - 0.36f, 0.35f ) };
-				draw->AddConvexPolyFilled( tube, 4, IM_COL32( 70, 78, 92, alpha ) );
-				draw->AddCircleFilled( at( side * 0.46f, 0.42f ), r * 0.40f, IM_COL32( 45, 50, 60, alpha ) );
-				draw->AddCircleFilled( at( side * 0.46f, 0.42f ), r * 0.28f, IM_COL32( 120, 190, 235, alpha ) );
+				draw->AddConvexPolyFilled( tube, 4, tone( 70, 78, 92 ) );
+				draw->AddCircleFilled( at( side * 0.46f, 0.42f ), r * 0.40f, tone( 45, 50, 60 ) );
+				draw->AddCircleFilled( at( side * 0.46f, 0.42f ), r * 0.28f, tone( 120, 190, 235 ) );
 			}
-			draw->AddRectFilled( at( -0.14f, -0.35f ), at( 0.14f, 0.f ), IM_COL32( 95, 104, 120, alpha ) );
+			draw->AddRectFilled( at( -0.14f, -0.35f ), at( 0.14f, 0.f ), tone( 95, 104, 120 ) );
 			break;
 		case ChaseItem::Can:
 		{
 			const ImVec2 body[] = { at( -0.75f, 0.05f ), at( 0.35f, -0.62f ), at( 0.75f, 0.02f ), at( -0.35f, 0.70f ) };
-			draw->AddConvexPolyFilled( body, 4, IM_COL32( 225, 70, 45, alpha ) );
+			draw->AddConvexPolyFilled( body, 4, tone( 225, 70, 45 ) );
 			const ImVec2 stripe[] = { at( -0.38f, -0.18f ), at( -0.12f, -0.33f ), at( 0.28f, 0.31f ), at( 0.02f, 0.47f ) };
-			draw->AddConvexPolyFilled( stripe, 4, IM_COL32( 245, 235, 210, alpha ) );
-			draw->AddEllipseFilled( at( 0.55f, -0.30f ), ImVec2( r * 0.20f, r * 0.38f ), IM_COL32( 190, 195, 205, alpha ), -0.56f );
-			draw->AddEllipse( at( 0.55f, -0.30f ), ImVec2( r * 0.13f, r * 0.27f ), IM_COL32( 110, 115, 125, alpha ), -0.56f, 0, r * 0.05f );
+			draw->AddConvexPolyFilled( stripe, 4, tone( 245, 235, 210 ) );
+			draw->AddEllipseFilled( at( 0.55f, -0.30f ), ImVec2( r * 0.20f, r * 0.38f ), tone( 190, 195, 205 ), -0.56f );
+			draw->AddEllipse( at( 0.55f, -0.30f ), ImVec2( r * 0.13f, r * 0.27f ), tone( 110, 115, 125 ), -0.56f, 0, r * 0.05f );
 			break;
 		}
 		case ChaseItem::Slingshot:
 		{
-			const ImU32 wood = IM_COL32( 190, 125, 70, alpha ), rubber = IM_COL32( 225, 205, 160, alpha );
+			const ImU32 wood = tone( 190, 125, 70 ), rubber = tone( 225, 205, 160 );
 			draw->AddLine( at( 0.f, 0.9f ), at( 0.f, 0.15f ), wood, r * 0.26f );
 			for ( const float side : { -1.f, 1.f } )
 			{
@@ -130,12 +135,12 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 				draw->AddLine( at( side * 0.55f, -0.25f ), at( side * 0.55f, -0.85f ), wood, r * 0.22f );
 				draw->AddLine( at( side * 0.55f, -0.75f ), at( 0.f, -0.3f ), rubber, r * 0.09f );
 			}
-			draw->AddCircleFilled( at( 0.f, -0.3f ), r * 0.17f, IM_COL32( 165, 165, 170, alpha ) );
+			draw->AddCircleFilled( at( 0.f, -0.3f ), r * 0.17f, tone( 165, 165, 170 ) );
 			break;
 		}
 		default:
-			draw->AddCircle( c, r * 0.5f, IM_COL32( 200, 200, 200, alpha ), 32, r * 0.08f );
-			draw->AddLine( at( -0.35f, 0.35f ), at( 0.35f, -0.35f ), IM_COL32( 200, 200, 200, alpha ), r * 0.08f );
+			draw->AddCircle( c, r * 0.5f, tone( 200, 200, 200 ), 32, r * 0.08f );
+			draw->AddLine( at( -0.35f, 0.35f ), at( 0.35f, -0.35f ), tone( 200, 200, 200 ), r * 0.08f );
 			break;
 		}
 	};
@@ -144,8 +149,42 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	const ImVec2 box_min( right - 190.f * unit, 800.f * unit ), box_max( right - 30.f * unit, 960.f * unit );
 	draw->AddRectFilled( box_min, box_max, IM_COL32( 0, 0, 0, 130 ), 10.f * unit );
 	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 230 ), 10.f * unit, 0, 3.f * unit );
-	const bool is_empty = throwing::is_throwable( player.tool.selected ) && throwing::get_count( player.tool, player.tool.selected ) <= 0;
-	icon( player.tool.selected, ImVec2( right - 110.f * unit, 880.f * unit ), ( 58.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 70 : 255 );
+
+	// 限りのある道具は、残りの数を粒で見せる。使った分は、空の粒になる
+	struct Stock { int count, start; };
+	auto get_stock = [&] ( ChaseItem item ) -> Stock
+	{
+		switch ( item )
+		{
+		case ChaseItem::Firework:  return { player.tool.firework_count, ToolComponent::firework_start };
+		case ChaseItem::Smoke:     return { player.tool.smoke_count, ToolComponent::smoke_start };
+		case ChaseItem::Umbrella:  return { player.tool.umbrella_count, ToolComponent::umbrella_start };
+		case ChaseItem::Slingshot: return { player.tool.stone_count, ToolComponent::stone_max };
+		case ChaseItem::Can:       return { player.tool.held_can ? 1 : 0, 1 };
+		default:                   return { 0, 0 };
+		}
+	};
+	auto draw_stock = [&] ( const Stock& stock, const ImVec2& center, float step, float radius )
+	{
+		for ( int i = 0; i < ( std::max )( stock.count, stock.start ); ++i )
+		{
+			const ImVec2 p( center.x + ( static_cast< float >( i ) - ( ( std::max )( stock.count, stock.start ) - 1 ) * 0.5f ) * step, center.y );
+			if ( i < stock.count ) { draw->AddCircleFilled( p, radius, IM_COL32( 255, 220, 80, 255 ) ); }
+			else { draw->AddCircle( p, radius, IM_COL32( 170, 170, 170, 200 ), 0, radius * 0.35f ); }
+		}
+	};
+	// 1 つも持っていない物は、色を抜いた絵に、赤い斜めの線を引く
+	auto draw_none = [&] ( const ImVec2& c, float r )
+	{
+		draw->AddLine( ImVec2( c.x - r, c.y + r ), ImVec2( c.x + r, c.y - r ), IM_COL32( 20, 0, 0, 220 ), r * 0.42f );
+		draw->AddLine( ImVec2( c.x - r, c.y + r ), ImVec2( c.x + r, c.y - r ), IM_COL32( 235, 45, 35, 255 ), r * 0.22f );
+	};
+	const Stock selected_stock = get_stock( player.tool.selected );
+	const bool is_empty = selected_stock.start > 0 && selected_stock.count <= 0;
+	const ImVec2 selected_center( right - 110.f * unit, 872.f * unit );
+	icon( player.tool.selected, selected_center, ( 54.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 150 : 255, is_empty );
+	if ( is_empty ) { draw_none( selected_center, 52.f * unit ); }
+	draw_stock( selected_stock, ImVec2( right - 110.f * unit, 945.f * unit ), selected_stock.start > 3 ? 16.f * unit : 24.f * unit, selected_stock.start > 3 ? 5.f * unit : 7.f * unit );
 
 	for ( int i = 0; i < static_cast< int >( ChaseItem::Max ); ++i )
 	{
@@ -154,16 +193,28 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 		const float half = 22.f * unit;
 		draw->AddRectFilled( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 0, 0, 0, 130 ), 5.f * unit );
 		if ( is_selected ) { draw->AddRect( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 255, 255, 255, 255 ), 5.f * unit, 0, 2.f * unit ); }
-		icon( static_cast< ChaseItem >( i ), c, 16.f * unit, is_selected ? 255 : 130 );
+		const Stock stock = get_stock( static_cast< ChaseItem >( i ) );
+		const bool is_used_up = stock.start > 0 && stock.count <= 0;
+		icon( static_cast< ChaseItem >( i ), c, 15.f * unit, is_used_up ? 130 : is_selected ? 255 : 210, is_used_up );
+		if ( is_used_up ) { draw_none( c, 17.f * unit ); }
+		else if ( stock.start > 0 )
+		{
+			// 残りの数
+			const string_t count = std::to_string( stock.count );
+			const float size = 19.f * unit;
+			const ImVec2 at( c.x + half - size * 0.62f, c.y + half - size * 0.95f );
+			for ( const float x : { -1.f, 1.f } ) { for ( const float y : { -1.f, 1.f } ) { draw->AddText( ImGui::GetFont(), size, ImVec2( at.x + x * 1.5f * unit, at.y + y * 1.5f * unit ), IM_COL32( 0, 0, 0, 255 ), count.c_str() ); } }
+			draw->AddText( ImGui::GetFont(), size, at, IM_COL32( 255, 225, 90, 255 ), count.c_str() );
+		}
 	}
 
 	string_t name = "何も持たない";
-	if ( player.tool.selected == ChaseItem::Firework )  { name = "ネズミ花火 残り " + std::to_string( player.tool.firework_count ); }
-	if ( player.tool.selected == ChaseItem::Can )       { name = player.tool.held_can ? "空き缶" : "空き缶（持っていない）"; }
-	if ( player.tool.selected == ChaseItem::Smoke )     { name = "煙玉"; }
-	if ( player.tool.selected == ChaseItem::Slingshot ) { name = "パチンコ 石 " + std::to_string( player.tool.stone_count ); }
+	if ( player.tool.selected == ChaseItem::Firework )  { name = is_empty ? "ネズミ花火 なし" : "ネズミ花火 残り " + std::to_string( player.tool.firework_count ); }
+	if ( player.tool.selected == ChaseItem::Can )       { name = player.tool.held_can ? "空き缶" : "空き缶 なし"; }
+	if ( player.tool.selected == ChaseItem::Smoke )     { name = is_empty ? "煙玉 なし" : "煙玉 残り " + std::to_string( player.tool.smoke_count ); }
+	if ( player.tool.selected == ChaseItem::Slingshot ) { name = is_empty ? "パチンコ 石なし" : "パチンコ 石 " + std::to_string( player.tool.stone_count ); }
 	if ( player.tool.selected == ChaseItem::Binoculars ) { name = player.tool.is_looking ? "双眼鏡 " + std::to_string( static_cast< int >( std::lround( player.tool.zoom ) ) ) + " 倍（ホイールで変える）" : "双眼鏡（遠くを見る）"; }
-	if ( player.tool.selected == ChaseItem::Umbrella ) { name = "傘（落ちる間、押し続ける） 残り " + std::to_string( player.tool.umbrella_count ); }
+	if ( player.tool.selected == ChaseItem::Umbrella ) { name = is_empty ? "傘 なし" : "傘（落ちる間に押す） 残り " + std::to_string( player.tool.umbrella_count ); }
 
 	core::graphics::TextStyle style;
 	style.text_color = core::Color::White;
@@ -186,7 +237,7 @@ string_t ChaseHudSystem::get_text( const chase::Game& game ) const
 	else if ( run.is_alarm_raised )    { ss << game.stage.goal << "から、黄色い品物を盗め（仕掛けは切れた）\n"; }
 	else                            { ss << game.stage.goal << "から、黄色い品物を盗め。赤い光と赤い床に触れると警報が鳴る\n"; }
 
-	ss << "体力 " << static_cast< int >( player.health.hp ) << ( player.health.slow_timer > 0.f ? "（足が鈍っている）" : "" );
+	ss << "体力 " << static_cast< int >( player.health.hp ) << ( player.health.get_wound() == HealthComponent::Wound::Deep ? "（深手 : 歩くのがやっと）" : player.health.get_wound() == HealthComponent::Wound::Hurt ? "（けが : 走れない）" : "" );
 	if ( player.fps.fly_enabled ) { ss << "　燃料 " << static_cast< int >( player.fps.fly_fuel * 100.f ) << "%"; }
 
 	return ss.str();
@@ -214,7 +265,7 @@ void ChaseHudSystem::draw_run_end( chase::Game& game )
 		draw_over( [this, s, font_size, top, width, style] { graphics_manager_->draw_text( 960.f - width * 0.5f, top, 1910.f, top + font_size * 1.4f, s.c_str(), style ); } );
 	};
 	if ( ! run.is_replaying ) { text( run.end == ChaseRunComponent::End::Escaped ? "逃げ切った！" : run.end == ChaseRunComponent::End::Caught ? "捕まった" : "倒れた", 84.f, 400.f ); }
-	else { fade( 1.f - ( ChaseRunComponent::replay_time - run.end_timer ) / 0.2f ); }
+	else { fade( 1.f - replay::get_time( run ) / 0.12f ); }
 
 	fade( 1.f - run.end_timer / 0.25f );
 }
@@ -248,7 +299,7 @@ void ChaseHudSystem::draw_replay( const chase::Game& game ) const
 	const auto& frame = graphics_manager_->get_frame_render_data()->data();
 	const ImVec2 size = ImGui::GetIO().DisplaySize;
 	const float unit = size.y / 1080.f;
-	const float time = ChaseRunComponent::replay_time - run.end_timer;
+	const float time = replay::get_time( run );
 	auto* draw = ImGui::GetForegroundDrawList();
 
 	auto to_screen = [&] ( const Vector& p ) -> std::optional< ImVec2 >
@@ -258,47 +309,69 @@ void ChaseHudSystem::draw_replay( const chase::Game& game ) const
 		return ImVec2( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x, ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y );
 	};
 
-	if ( run.notice.eye )
+	if ( time < replay::rewind_time )
 	{
-		// ロボットの目で見た画 : 赤い走査線と、自分の姿を捉える枠
-		draw->AddRectFilled( ImVec2( 0.f, 0.f ), size, IM_COL32( 255, 40, 20, 38 ) );
-		for ( float y = std::fmod( time * 60.f, 6.f ) * unit; y < size.y; y += 6.f * unit ) { draw->AddLine( ImVec2( 0.f, y ), ImVec2( size.x, y ), IM_COL32( 60, 0, 0, 60 ), 1.5f * unit ); }
-
-		const auto feet = to_screen( run.notice.place ), head = to_screen( run.notice.place + Vector( 0.f, run.notice.is_crouched ? 1.0f : 1.75f, 0.f ) );
-		if ( feet && head )
+		// 巻き戻し : 横すじが、下から上へ流れる
+		const float strength = std::clamp( ( replay::rewind_time - time ) / 0.25f, 0.f, 1.f );
+		draw->AddRectFilled( ImVec2( 0.f, 0.f ), size, IM_COL32( 30, 50, 90, static_cast< int >( 60.f * strength ) ) );
+		for ( int i = 0; i < 14; ++i )
 		{
-			const float close = std::clamp( time / 0.5f, 0.f, 1.f );    // 広い枠が、縮んで捉える
-			const float half_h = ( feet->y - head->y ) * 0.5f * ( 1.15f + 1.6f * ( 1.f - close ) * ( 1.f - close ) ), half_w = half_h * 0.6f;
-			const ImVec2 c( ( feet->x + head->x ) * 0.5f, ( feet->y + head->y ) * 0.5f );
-			const bool is_lit = close < 1.f || std::fmod( time, 0.3f ) < 0.2f;
-			for ( const float sx : { -1.f, 1.f } )
-			{
-				for ( const float sy : { -1.f, 1.f } )
-				{
-					const ImVec2 corner( c.x + sx * half_w, c.y + sy * half_h );
-					const ImU32 color = IM_COL32( 255, 70, 40, is_lit ? 255 : 110 );
-					draw->AddLine( corner, ImVec2( corner.x - sx * half_w * 0.45f, corner.y ), color, 5.f * unit );
-					draw->AddLine( corner, ImVec2( corner.x, corner.y - sy * half_w * 0.45f ), color, 5.f * unit );
-				}
-			}
+			const float k = static_cast< float >( i );
+			const float y = ( 1.f - std::fmod( k * 0.6180f + time * ( 1.2f + std::fmod( k * 0.37f, 1.f ) ), 1.f ) ) * size.y, h = ( 2.f + 12.f * std::fmod( k * 0.271f, 1.f ) ) * unit;
+			draw->AddRectFilled( ImVec2( 0.f, y ), ImVec2( size.x, y + h ), IM_COL32( 235, 240, 255, static_cast< int >( 70.f * strength ) ) );
 		}
 	}
 	else
 	{
+		// 止まった時間 : 少し冷たい色
+		const float x = std::clamp( ( time - replay::rewind_time ) / 0.2f, 0.f, 1.f );
+		draw->AddRectFilled( ImVec2( 0.f, 0.f ), size, IM_COL32( 30, 50, 90, static_cast< int >( 45.f * x ) ) );
+
 		// 音・仕掛け : その場所から、床に沿って輪が広がる
-		for ( int ring = 0; ring < 4; ++ring )
+		if ( run.notice.is_heard || ! run.notice.enemy )
 		{
-			const float age = time - 0.35f * static_cast< float >( ring );
-			if ( age <= 0.f ) { continue; }
-			const float radius = 0.4f + age * 4.5f;
-			const int alpha = static_cast< int >( 230.f * std::clamp( 1.f - age / 1.5f, 0.f, 1.f ) );
-			std::vector< ImVec2 > points;
-			for ( int i = 0; i <= 48; ++i )
+			const ImU32 rgb = run.notice.enemy ? IM_COL32( 255, 170, 40, 0 ) : IM_COL32( 255, 40, 25, 0 );
+			for ( int ring = 0; ring < 4; ++ring )
 			{
-				const float a = 6.2831853f * static_cast< float >( i ) / 48.f;
-				if ( const auto p = to_screen( run.notice.place + Vector( std::sin( a ) * radius, 0.05f, std::cos( a ) * radius ) ) ) { points.push_back( * p ); }
+				const float radius = replay::get_ring_radius( run, time - 0.16f * static_cast< float >( ring ) );
+				const float age = time - replay::rewind_time - replay::turn_time - 0.16f * static_cast< float >( ring );
+				const int alpha = static_cast< int >( ( ring == 0 ? 245.f : 150.f ) * std::clamp( ( replay::ring_time + 0.35f - age ) / 0.35f, 0.f, 1.f ) );
+				if ( radius <= 0.05f || alpha <= 0 ) { continue; }
+				std::optional< ImVec2 > last;
+				for ( int i = 0; i <= 64; ++i )
+				{
+					const float a = 6.2831853f * static_cast< float >( i ) / 64.f;
+					const auto p = to_screen( run.notice.place + Vector( std::sin( a ) * radius, 0.05f, std::cos( a ) * radius ) );
+					if ( p && last ) { draw->AddLine( * last, * p, rgb | ( static_cast< ImU32 >( alpha ) << IM_COL32_A_SHIFT ), ( ring == 0 ? 9.f : 5.f ) * unit ); }
+					last = p;
+				}
 			}
-			if ( points.size() > 2 && alpha > 0 ) { draw->AddPolyline( points.data(), static_cast< int >( points.size() ), IM_COL32( 255, 170, 40, alpha ), 0, 6.f * unit ); }
+		}
+
+		// 気づいたロボットの目から、赤い光が届いて、画面が染まる
+		const float lit = ( time - replay::get_reveal_time( run ) ) / replay::light_time;
+		if ( run.notice.enemy && lit > 0.f )
+		{
+			const float t = std::clamp( lit, 0.f, 1.f ), spread = t * t * ( 3.f - 2.f * t );
+			const float beat = 0.85f + 0.15f * std::cos( ( time - replay::get_reveal_time( run ) ) * 12.f );
+			const auto& pose = run.rewind.front().enemies[ * run.notice.enemy ];
+			if ( const auto eye = to_screen( pose.position + Vector( 0.f, 1.49f, 0.f ) ) )
+			{
+				for ( int i = 0; i < 16; ++i )
+				{
+					const float r = std::pow( static_cast< float >( i + 1 ) / 16.f, 2.2f ) * size.x * 0.9f * spread;
+					draw->AddCircleFilled( * eye, r + 3.f * unit, IM_COL32( 255, 30, 15, static_cast< int >( 13.f * beat ) ), 64 );
+				}
+				for ( int i = 0; i < 14; ++i )
+				{
+					// 四方へ伸びる光の筋
+					const float a = 0.4488f * static_cast< float >( i ) + 0.2f, l = size.x * spread * ( i % 2 ? 0.9f : 0.55f ), w = l * 0.035f;
+					const ImVec2 d( std::cos( a ), std::sin( a ) );
+					draw->AddTriangleFilled( * eye, ImVec2( eye->x + d.x * l - d.y * w, eye->y + d.y * l + d.x * w ), ImVec2( eye->x + d.x * l + d.y * w, eye->y + d.y * l - d.x * w ), IM_COL32( 255, 70, 40, static_cast< int >( 38.f * beat ) ) );
+				}
+				draw->AddCircleFilled( * eye, ( 5.f + 6.f * beat ) * unit, IM_COL32( 255, 225, 205, 235 ), 24 );
+			}
+			draw->AddRectFilled( ImVec2( 0.f, 0.f ), size, IM_COL32( 255, 20, 10, static_cast< int >( 60.f * spread * beat ) ) );
 		}
 	}
 
@@ -312,6 +385,21 @@ void ChaseHudSystem::draw_damage( const chase::Game& game ) const
 {
 	auto& player = game.player;
 
+	// けがをしている間は、画面の縁が赤く、深手なら鼓動に合わせて濃く脈打つ
+	if ( const auto wound = player.health.get_wound(); wound != HealthComponent::Wound::None )
+	{
+		const ImVec2 size = ImGui::GetIO().DisplaySize;
+		const bool is_deep = wound == HealthComponent::Wound::Deep;
+		const float beat = is_deep ? 0.75f + 0.25f * std::pow( std::abs( std::sin( game.run.clock * 3.6f ) ), 6.f ) : 1.f;
+		const float w = size.x * ( is_deep ? 0.30f : 0.14f ), h = size.y * ( is_deep ? 0.34f : 0.16f );
+		const ImU32 dark = IM_COL32( 130, 0, 0, static_cast< int >( ( is_deep ? 190.f : 95.f ) * beat ) ), clear = IM_COL32( 130, 0, 0, 0 );
+		auto* draw = ImGui::GetForegroundDrawList();
+		draw->AddRectFilledMultiColor( ImVec2( 0.f, 0.f ), ImVec2( w, size.y ), dark, clear, clear, dark );
+		draw->AddRectFilledMultiColor( ImVec2( size.x - w, 0.f ), size, clear, dark, dark, clear );
+		draw->AddRectFilledMultiColor( ImVec2( 0.f, 0.f ), ImVec2( size.x, h ), dark, dark, clear, clear );
+		draw->AddRectFilledMultiColor( ImVec2( 0.f, size.y - h ), size, clear, clear, dark, dark );
+	}
+
 	float a = 0.f;
 	if ( player.health.hit_flash > 0.f )  { a = ( std::max )( a, ( player.health.hit_flash / 0.35f ) * 0.35f ); }    // 弾が当たった
 	if ( player.health.fall_flash > 0.f ) { a = ( std::max )( a, ( player.health.fall_flash / 0.5f ) * 0.45f ); }    // 高い所から落ちた
@@ -319,54 +407,6 @@ void ChaseHudSystem::draw_damage( const chase::Game& game ) const
 	if ( a <= 0.002f ) { return; }
 
 	ImGui::GetForegroundDrawList()->AddRectFilled( ImVec2( 0.f, 0.f ), ImGui::GetIO().DisplaySize, IM_COL32( 200, 20, 20, static_cast< int >( ( std::min )( a, 1.f ) * 255.f ) ) );
-}
-
-void ChaseHudSystem::draw_umbrella() const
-{
-	// 傘オーバーレイ: 開いている間、画面上部から吊り下がる和傘の内側を描く。
-	// 一人称では傘は視界の外（頭上）にあって見えないので、HUD 文字だけでは効果が分かりにくい。
-	// 画面上部を覆う「傘の下から見上げた内側」を描いて、落下が緩んでいることを体で伝える。
-	const ImVec2 sz = ImGui::GetIO().DisplaySize;
-	auto*        dl = ImGui::GetForegroundDrawList();
-
-	const float cx   = sz.x * 0.5f;
-	const float hubY = sz.y * 0.02f;   // 中棒の先（頂点＝一番近い）
-	const float half = sz.x * 0.52f;   // 画面幅より少し広く張り出す
-	const float sag  = sz.y * 0.30f;   // 縁の垂れ下がり
-
-	constexpr int K = 10;
-	ImVec2 hem[ K + 1 ];
-	for ( int i = 0; i <= K; ++i )
-	{
-		const float f  = static_cast< float >( i ) / K - 0.5f;  // -0.5..0.5
-		const float y  = hubY + sag * ( 4.f * f * f );          // 放物線: 中央が高く縁が垂れる
-		hem[ i ] = ImVec2( cx + f * 2.f * half, y );
-	}
-
-	const ImVec2 hub( cx, hubY );
-	const ImU32  panel_a = IM_COL32( 198,  66,  52, 224 );  // 和傘の朱
-	const ImU32  panel_b = IM_COL32( 226, 120,  96, 224 );  // 明るい朱（コマの交互）
-	const ImU32  rib     = IM_COL32(  74,  26,  22, 235 );  // 骨・縁（濃い焦茶）
-
-	// 扇形パネル（交互色）＝傘のコマ
-	for ( int i = 0; i < K; ++i )
-	{
-		dl->AddTriangleFilled( hub, hem[ i ], hem[ i + 1 ], ( i & 1 ) ? panel_b : panel_a );
-	}
-	// スカラップ（縁の下向きの膨らみ）＝和傘のフチのなみなみ
-	for ( int i = 0; i < K; ++i )
-	{
-		const ImVec2 mid( ( hem[ i ].x + hem[ i + 1 ].x ) * 0.5f,
-		                  ( hem[ i ].y + hem[ i + 1 ].y ) * 0.5f + sz.y * 0.03f );
-		dl->AddTriangleFilled( hem[ i ], hem[ i + 1 ], mid, ( i & 1 ) ? panel_a : panel_b );
-	}
-	// 骨（ハブ→縁の放射線）と縁のライン
-	for ( int i = 0; i <= K; ++i )
-	{
-		dl->AddLine( hub, hem[ i ], rib, 2.f );
-	}
-	dl->AddPolyline( hem, K + 1, rib, 0, 2.5f );
-	dl->AddCircleFilled( hub, 5.f, rib );  // 中棒の先端（石突）
 }
 
 void ChaseHudSystem::draw_over( std::function< void() > draw )

@@ -21,7 +21,7 @@ struct SoundComponent : public core::ecs::Component
 	enum class Action
 	{
 		PLAY,			///< 鳴らす（position が無ければ、物体の位置で）
-		MOVE,			///< 鳴っている音の位置を position へ動かす（鳴らし直さない）
+		MOVE,			///< 鳴っている音の位置を position へ動かし、volume があれば大きさも変える（鳴らし直さない）
 		STOP,			///< 止める（音は物体ごとではなく名前ごとに 1 つ）
 		FADE_OUT,		///< だんだん小さくする
 	};

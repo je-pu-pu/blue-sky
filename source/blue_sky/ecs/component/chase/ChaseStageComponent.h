@@ -43,15 +43,11 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< core::ecs::EntityId > trap_marks;		///< 仕掛けの見た目
 	std::vector< core::math::Vector > trap_mark_positions;	///< その底の中心（trap_marks と同順）
 	std::vector< core::ecs::EntityId > cans;			///< 拾って投げられる空き缶
-	std::vector< core::ecs::EntityId > stones;			///< 落ちている石（ひと山ずつ）
+	std::vector< core::ecs::EntityId > pickups;		///< 落ちている道具
 	core::ecs::EntityId smoke_id = 0;					///< 視線を遮る煙の球（使わないときは地下に置く）
 	std::vector< core::ecs::EntityId > gate_doors;
 	std::vector< core::math::Vector > gate_door_positions;	///< 閉じたときの底の中心（gate_doors と同順）
 	std::vector< float > gate_door_heights;				///< 開くときに上がる高さ（同上）
-
-	// 見せ直すときの、自分の姿
-	struct FigurePart { core::ecs::EntityId entity_id; core::math::Vector offset, size; };
-	std::vector< FigurePart > figure;
 
 	// 地形
 	const core::nav::NavMesh* navmesh = nullptr;		///< 歩ける面（持ち主はシーン）
@@ -62,7 +58,8 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< chase_stage::Zipline > ziplines;
 	std::vector< core::ecs::EntityId > zipline_handles;	///< その取っ手（ziplines と同順）
 	std::vector< chase_stage::Hideout > hideouts;
-	std::vector< std::size_t > hideout_interiors;		///< 隠れ場所ごとの、中から見た形の番号（同じ形は使い回す）
+	static constexpr std::size_t no_interior = SIZE_MAX;
+	std::vector< std::size_t > hideout_interiors;		///< 隠れ場所ごとの、中から見た形の番号（同じ形は使い回す）。no_interior なら、外から見えている形のまま中に入る
 	std::vector< chase_stage::Beam > beams;				///< 高い所の、細い渡り道
 	std::vector< core::ecs::EntityId > beam_ids;		///< その見た目（beams と同順）
 	std::vector< PatrolComponent::Crossing > crossings;	///< 階段・板・飛び降りる所の渡り方

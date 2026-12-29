@@ -59,10 +59,16 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 				other.perception.last_seen_position = other.pursuit.known_position = enemy.pursuit.known_position;
 				other.perception.has_last_seen = true;
 				other.pursuit.since_detected = 0.f;
+				other.pursuit.has_sensed = false;    // 聞いただけ
 				other.alert.awareness = ( std::max )( other.alert.awareness, 0.65f );
 			}
 		}
-		if ( enemy.pursuit.since_detected < 0.5f )    { chase::say( game, enemy, "found" ); }
+		if ( enemy.pursuit.has_sensed && enemy.pursuit.since_detected < 0.5f )
+		{
+			// 探している途中でまた見つけたなら、追っている続きなので「待て」
+			chase::say( game, enemy, enemy.pursuit.has_called_out ? "wait" : "found" );
+			enemy.pursuit.has_called_out = true;
+		}
 		else if ( enemy.pursuit.empty_time > 0.f )    { chase::say( game, enemy, "stolen" ); }
 		else if ( run.quiet_timer <= 0.f )   { chase::say( game, enemy, "what" ); }    // もう 1 体の声や警報で気づいた。同時にはしゃべらない
 
@@ -70,7 +76,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 		if ( enemy.pursuit.since_detected < 0.5f )
 		{
 			run.alarm_cause = enemy.pursuit.cause;
-			chase::record_notice( game, enemy.pursuit.cause_sound.empty() ? & enemy : nullptr, enemy.pursuit.cause_sound );
+			chase::record_notice( game, & enemy, enemy.pursuit.cause_sound );
 			if ( run.is_alarm_raised ) { debug_log( "[追いかけっこ] また見つかった : " + enemy.pursuit.cause ); }
 			chase::raise_alarm( game, enemy.pursuit.cause, enemy.pursuit.known_position );
 		}
@@ -78,19 +84,27 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	if ( enemy.pursuit.prev_state > 0 && state == 0 && ! enemy.perception.downed )
 	{
 		chase::say( game, enemy, enemy.pursuit.was_chasing ? "giveup" : "mistake" );    // 追った後なら「いない…戻ろう」、あやしんだだけなら「気のせいか」
-		enemy.pursuit.was_chasing = false;
+		enemy.pursuit.was_chasing = enemy.pursuit.has_called_out = false;
 		debug_log( "[追いかけっこ] 敵があきらめて、巡回に戻った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 	}
 	if ( enemy.pursuit.prev_state == alarmed && state != alarmed )
 	{
 		if ( has_chasing ) { sound_request::stop( enemy.entity, chasing_name.c_str() ); }
-		debug_log( "[追いかけっこ] 敵が見失った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
-		if ( ! enemy.perception.downed ) { chase::say( game, enemy, "lost" ); }
+	}
+
+	// 「見失った」は、最後に見た所に着いて、まわりを探してもいないときに 1 回だけ。仲間がまだ追っているなら言わない
+	if ( state == static_cast< int >( ai::AlertState::Searching ) && enemy.pursuit.has_called_out && ! enemy.perception.downed && enemy.pursuit.search_time > PursuitComponent::lost_time && run.quiet_timer <= 0.f )
+	{
+		const bool is_seen_by_others = std::any_of( enemies.begin(), enemies.end(), [&] ( const chase::Enemy& other ) { return & other != & enemy && ! other.perception.downed && other.pursuit.has_sensed && other.pursuit.since_detected < PursuitComponent::chase_memory; } );
+		if ( ! is_seen_by_others )
+		{
+			enemy.pursuit.has_called_out = false;
+			debug_log( "[追いかけっこ] 敵が見失った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
+			chase::say( game, enemy, "lost" );
+		}
 	}
 	enemy.pursuit.prev_state = state;
 	talk( game, enemy );
-
-	if ( has_chasing && state == alarmed ) { sound_request::move( enemy.entity, chasing_name.c_str(), chest ); }
 }
 
 void EnemyVoiceSystem::talk( chase::Game& game, chase::Enemy& enemy ) const

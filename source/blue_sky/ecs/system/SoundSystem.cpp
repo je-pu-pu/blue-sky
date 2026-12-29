@@ -55,6 +55,10 @@ void process( core::Sound& sound, const SoundComponent::Request& request, core::
 		{
 			sound.set_3d_position( request.position->x(), request.position->y(), request.position->z() );
 		}
+		if ( request.volume )
+		{
+			sound.set_volume( * request.volume );
+		}
 		break;
 
 	case SoundComponent::Action::STOP:

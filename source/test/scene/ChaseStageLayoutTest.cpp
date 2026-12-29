@@ -349,7 +349,7 @@ public:
 	/// (x, y, z) から着ける面。[升目][面の番号]
 	std::vector< std::vector< bool > > reach_from( float x, float y, float z ) const
 	{
-		constexpr float safe_drop = 3.2f;    // 着地が 8m/s まで（EnemyAiTestScene::fall_safe_speed_）
+		constexpr float safe_drop = 3.2f;    // 着地が 8m/s まで（FallDamageSystem の safe_speed）
 
 		std::vector< std::vector< bool > > reached( heights_.size() );
 		for ( std::size_t i = 0; i < heights_.size(); ++i ) { reached[ i ].assign( heights_[ i ].size(), false ); }

@@ -8,7 +8,7 @@
 /**
  * 追いかけっこを試すステージ（enemy_ai_test_chase）の配置。
  *
- * 描画も物理も知らない、箱と点だけのデータ。シーン（EnemyAiTestScene）が組み立てに使い、
+ * 描画も物理も知らない、箱と点だけのデータ。シーン（ChaseScene）が組み立てに使い、
  * テスト（test/scene/ChaseStageLayoutTest.cpp）が「どこか 1 か所をふさいでも道が残る」ことを確かめる。
  *
  * 上から見た形（1 辺 26m。+z が北、+x が東）:

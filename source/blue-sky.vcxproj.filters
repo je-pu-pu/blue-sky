@@ -4,6 +4,9 @@
     <ClCompile Include="blue_sky\ecs\system\chase\EscapeSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\ChaseScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\TrapSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -610,6 +613,12 @@
   <ItemGroup>
     <ClInclude Include="blue_sky\ecs\system\chase\EscapeSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\NavMeshBoxes.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ChaseScene.h">
+      <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\TrapSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>

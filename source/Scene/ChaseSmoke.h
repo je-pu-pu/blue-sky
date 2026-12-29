@@ -6,7 +6,7 @@
  * 煙玉の煙（追いかけっこ）の設定
  *
  * 出す・進める・描くのは ParticleEffectSystem。
- * 敵の視線を遮る判定（半径 3.5m の球・5 秒）は EnemyAiTestScene と SmokeComponent が持つ。見た目はそれに合わせてある。
+ * 敵の視線を遮る判定（半径 3.5m の球・5 秒）は ToolSystem と SmokeComponent が持つ。見た目はそれに合わせてある。
  */
 namespace blue_sky::chase_smoke
 {

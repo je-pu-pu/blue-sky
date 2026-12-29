@@ -14,6 +14,7 @@
 
 #include <Scene/PhysicsTestScene.h>
 #include <Scene/MusicGamePrototypeScene.h>
+#include <Scene/ChaseScene.h>
 #include <Scene/EnemyAiTestScene.h>
 #include <Scene/PauseMenuScene.h>
 #include <Scene/OptionsScene.h>
@@ -50,7 +51,7 @@ void SceneManager::register_all_scene()
 	// 同じシーンクラスを形状違いで2つ登録（機構は共通・地形/敵/目標だけ切り替え）
 	register_scene< EnemyAiTestScene >( "enemy_ai_test",       [] ( GameMain& game_main ) { return new EnemyAiTestScene( game_main, EnemyAiTestScene::StageKind::Compact ); } );
 	register_scene< EnemyAiTestScene >( "enemy_ai_test_large", [] ( GameMain& game_main ) { return new EnemyAiTestScene( game_main, EnemyAiTestScene::StageKind::Large ); } );
-	register_scene< EnemyAiTestScene >( "enemy_ai_test_chase", [] ( GameMain& game_main ) { return new EnemyAiTestScene( game_main, EnemyAiTestScene::StageKind::Chase ); } );
+	register_scene< ChaseScene >();
 
 	register_scene< PauseMenuScene >();
 	register_scene< OptionsScene >();

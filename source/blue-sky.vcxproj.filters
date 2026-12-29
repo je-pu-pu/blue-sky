@@ -1623,6 +1623,15 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <Filter Include="blue_sky\ecs\system\chase">
+      <UniqueIdentifier>{0e5ff731-c7dd-43c5-beb8-b5d9d6f35014}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="blue_sky\ecs\component\chase">
+      <UniqueIdentifier>{793b2b5a-6879-4d6c-a12d-2415408a1d1b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="blue_sky\ecs\chase">
+      <UniqueIdentifier>{fb72d72c-edec-424b-83b5-bb2b052cbd19}</UniqueIdentifier>
+    </Filter>
     <Filter Include="blue_sky\dev">
       <UniqueIdentifier>{83d0482a-65cc-4d38-bd04-c4bf1f8f08d3}</UniqueIdentifier>
     </Filter>

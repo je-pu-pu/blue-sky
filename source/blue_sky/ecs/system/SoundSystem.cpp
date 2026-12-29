@@ -25,8 +25,13 @@ void process( core::Sound& sound, const SoundComponent::Request& request, core::
 		{
 			const EntityObject object( entity );
 
+			if ( request.position )
+			{
+				sound.set_3d_position( request.position->x(), request.position->y(), request.position->z() );
+			}
+
 			// 位置の無い物体なら、音の位置は変えない
-			if ( object.is_valid() )
+			else if ( object.is_valid() )
 			{
 				// 以前の GameObject::play_sound と同じ値を渡す（速度の 2 つ目に z を渡しているのも以前のまま）
 				const core::Vector location = object.get_location();
@@ -36,7 +41,19 @@ void process( core::Sound& sound, const SoundComponent::Request& request, core::
 				sound.set_3d_velocity( velocity.x(), velocity.z(), velocity.z() );
 			}
 
+			if ( request.volume )
+			{
+				sound.set_volume( * request.volume );
+			}
+
 			sound.play( request.loop );
+		}
+		break;
+
+	case SoundComponent::Action::MOVE:
+		if ( request.position )
+		{
+			sound.set_3d_position( request.position->x(), request.position->y(), request.position->z() );
 		}
 		break;
 

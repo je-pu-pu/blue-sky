@@ -18,10 +18,12 @@ public:
 	static inline int alive = 0;
 	static inline int created = 0;
 	static inline int play_count = 0;		///< 鳴らした回数（全部の音の合計）
+	static inline core::Vector3 last_position;	///< 最後に決められた音の位置
 
 private:
 	std::vector< unsigned char > data_;
 	bool is_playing_ = false;
+	float volume_ = 1.f;
 
 public:
 	explicit FakeSoundBuffer( size_t size ) : data_( size ) { alive++; created++; }
@@ -32,11 +34,11 @@ public:
 	void* lock( size_t offset = 0, size_t = 0 ) override { return data_.data() + offset; }
 	void unlock() override { }
 
-	void set_3d_position( const core::Vector3& ) override { }
+	void set_3d_position( const core::Vector3& p ) override { last_position = p; }
 	void set_3d_velocity( const core::Vector3& ) override { }
 
-	float get_volume() const override { return 1.f; }
-	void set_volume( float ) override { }
+	float get_volume() const override { return volume_; }
+	void set_volume( float v ) override { volume_ = v; }
 
 	float get_speed() const override { return 1.f; }
 	void set_speed( float ) override { }

@@ -3,6 +3,7 @@
 #include "ManualContext.h"
 #include "../sound/FakeSound.h"
 
+#include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/SoundComponent.h>
 #include <blue_sky/ecs/system/SoundSystem.h>
 
@@ -102,4 +103,24 @@ TEST( SoundSystemTest, 知らない音と音の持ち主が無いときは_何�
 	f.manager.update();
 	EXPECT_TRUE( s.requests.empty() );
 	EXPECT_EQ( FakeSoundBuffer::play_count, 0 );
+}
+
+TEST( SoundSystemTest, 決めた大きさで鳴らせる_位置を動かすだけの頼みでは鳴らない )
+{
+	SoundFixture f;
+	auto* e = f.manager.create_entity();
+	e->add_component< SoundComponent >();
+
+	blue_sky::ecs::sound_request::move( e, "a", core::math::Vector( 1.f, 2.f, 3.f ) );
+	f.manager.update();
+	EXPECT_FALSE( f.is_playing( "a" ) );
+	EXPECT_FLOAT_EQ( FakeSoundBuffer::last_position.y(), 2.f );
+
+	blue_sky::ecs::sound_request::play_at_volume( e, "a", 0.25f );
+	blue_sky::ecs::sound_request::play_at( e, "b", core::math::Vector( 4.f, 5.f, 6.f ), true );
+	f.manager.update();
+	EXPECT_FLOAT_EQ( FakeSoundBuffer::last_position.y(), 5.f );
+	EXPECT_TRUE( f.is_playing( "a" ) );
+	EXPECT_FLOAT_EQ( f.sounds.get_sound( "a" )->get_volume(), 0.25f );
+	EXPECT_TRUE( f.is_playing( "b" ) );
 }

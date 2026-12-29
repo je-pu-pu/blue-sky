@@ -1,5 +1,6 @@
 #pragma once
 
+#include <core/math/Vector.h>
 #include <core/type.h>
 
 namespace core::ecs { class Entity; class EntityManager; }
@@ -20,6 +21,15 @@ namespace blue_sky::ecs::sound_request
  * @param force 鳴っていても初めから鳴らし直すか（false なら、鳴っている間は何もしない）
  */
 void play( core::ecs::Entity* entity, const char_t* name, bool loop = false, bool force = true );
+
+/// 決めた位置で鳴らす（銃口・頭の高さ・物が落ちた所 など）
+void play_at( core::ecs::Entity* entity, const char_t* name, const core::math::Vector& position, bool loop = false );
+
+/// 大きさを決めて、物体の位置で鳴らす
+void play_at_volume( core::ecs::Entity* entity, const char_t* name, float volume );
+
+/// 鳴っている音の位置を動かす（歩きながら話す声 など。毎フレーム頼む）
+void move( core::ecs::Entity* entity, const char_t* name, const core::math::Vector& position );
 
 /// 止める
 void stop( core::ecs::Entity* entity, const char_t* name );

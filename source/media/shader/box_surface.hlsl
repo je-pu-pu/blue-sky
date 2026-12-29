@@ -8,7 +8,7 @@ cbuffer BoxSurfaceConstantBuffer : register( b10 )
 {
 	float4 BoxSurfaceColor;		// テクスチャに掛ける色
 	float BoxSurfaceTile;		// 模様 1 枚の大きさ (m)
-	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚
+	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）
 	float BoxSurfaceGrime;		// 地面に近い所の暗さ (0..1)
 	float BoxSurfacePadding;
 };
@@ -57,7 +57,11 @@ BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
 		extent = size.xy;
 	}
 
-	if ( BoxSurfaceFit > 1.5f )
+	if ( BoxSurfaceFit > 2.5f )
+	{
+		uv = input.TexCoord;
+	}
+	else if ( BoxSurfaceFit > 1.5f )
 	{
 		uv /= extent;
 	}
@@ -75,7 +79,7 @@ BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
 
 	output.TexCoord = uv;
 	output.Light = lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), d );
-	output.Height = float2( world.y, a.y > 0.5f ? 1.f : 0.f );
+	output.Height = float2( world.y, a.y > 0.5f && BoxSurfaceFit < 2.5f ? 1.f : 0.f );
 
 	return output;
 }

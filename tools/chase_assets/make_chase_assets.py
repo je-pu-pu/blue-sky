@@ -4,7 +4,7 @@
 
 使い方 : python tools/chase_assets/make_chase_assets.py（--sound を付けると音だけ）
 要る物 : numpy・Pillow・ffmpeg（libvorbis。PATH に無ければ環境変数 FFMPEG で場所を渡す）
-出力   : source/media/texture/chase/*.jpg・smoke.png ・ source/media/sound/chase-*.ogg ・ source/media/music/chase-wind.ogg
+出力   : source/media/texture/chase/*.jpg・smoke.png ・ source/media/model/chase-*.obj ・ source/media/sound/chase-*.ogg ・ source/media/music/chase-wind.ogg
 ロボットの声の言葉と話し方は robot_voice.py の LINES で決める
 """
 import os
@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2] / "source" / "media"
 TEXTURE = ROOT / "texture" / "chase"
 SOUND = ROOT / "sound"
 MUSIC = ROOT / "music"
+MODEL = ROOT / "model"
 N = 1024
 
 
@@ -940,6 +941,156 @@ def make_robot():
     save("robot-plain", worn(flat((0.86, 0.84, 0.79)), 540, N, N))
 
 
+# ---------------------------------------------------------------- 触れると音が鳴る物（空き缶・植木鉢）
+
+def write_model(name, faces):
+    """faces : 外から見て左回りの面。頂点は（位置・法線・UV）。Y が上"""
+    v, vn, vt, f = [], [], [], []
+    for face in faces:
+        row = []
+        for p, n, uv in face:
+            v.append("v %.5f %.5f %.5f" % tuple(p))
+            vn.append("vn %.5f %.5f %.5f" % tuple(n))
+            vt.append("vt %.5f %.5f" % tuple(uv))
+            row.append(f"{len(v)}/{len(v)}/{len(v)}")
+        f.append("f " + " ".join(row))
+    (MODEL / f"{name}.obj").write_text("\n".join([f"o {name}"] + v + vt + vn + f) + "\n", encoding="ascii", newline="\n")
+    print(f"モデルを書いた : {name}.obj（面 {len(f)}）")
+
+
+def lathe(profile, sides=20):
+    """縦の軸のまわりに回した形。profile : 下（外側）から順に（半径・高さ・UV の v）。面の向きは、輪郭の進む向きの右が外"""
+    faces = []
+    for (r0, y0, v0), (r1, y1, v1) in zip(profile, profile[1:]):
+        length = np.hypot(r1 - r0, y1 - y0)
+        nr, ny = (y1 - y0) / length, -(r1 - r0) / length
+        for i in range(sides):
+            a, b = 2 * np.pi * i / sides, 2 * np.pi * (i + 1) / sides
+            def at(r, y, t, vv, u):
+                return (r * np.sin(t), y, r * np.cos(t)), (nr * np.sin(t), ny, nr * np.cos(t)), (u, vv)
+            u0, u1 = i / sides, (i + 1) / sides
+            quad = [at(r0, y0, a, v0, u0), at(r0, y0, b, v0, u1), at(r1, y1, b, v1, u1), at(r1, y1, a, v1, u0)]
+            faces.append([q for k, q in enumerate(quad) if not (r0 == 0 and k == 1) and not (r1 == 0 and k == 2)])
+    return faces
+
+
+def make_props():
+    """空き缶・植木鉢・草・かけら（1 辺 1 の大きさで作り、使う側が伸ばす）"""
+    # 空き缶 : 横倒し（軸は X）、原点は真ん中。v の下半分が胴の絵、上半分がふた
+    can = lathe([(0, -0.5, 0.52), (0.40, -0.47, 0.70), (0.44, -0.5, 0.74), (0.5, -0.42, 0.02), (0.5, 0.42, 0.48), (0.44, 0.5, 0.74), (0.40, 0.47, 0.70), (0, 0.47, 0.52)])
+    write_model("chase-can", [[((p[1], -p[0], p[2]), (n[1], -n[0], n[2]), uv) for p, n, uv in face] for face in can])
+    # 植木鉢 : 底が原点。口の縁が太く、中に土が見える
+    write_model("chase-pot", lathe([(0, 0, 0.03), (0.33, 0, 0.05), (0.42, 0.74, 0.50), (0.5, 0.74, 0.52), (0.5, 1.0, 0.66), (0.43, 1.0, 0.70), (0.41, 0.88, 0.74), (0, 0.90, 0.99)]))
+    # 草 : 根元から広がる細長い葉。どちらからも見えるよう、裏の面も作る
+    leaves = []
+    rng = np.random.default_rng(900)
+    for i in range(17):
+        t = 2 * np.pi * i / 17 + rng.uniform(-0.2, 0.2)
+        spread, height, width = rng.uniform(0.18, 0.5), rng.uniform(0.6, 1.0), rng.uniform(0.045, 0.07)
+        out, side = np.array([np.sin(t), 0, np.cos(t)]), np.array([np.cos(t), 0, -np.sin(t)])
+        steps = 4
+        row = []
+        for k in range(steps + 1):
+            s = k / steps
+            center = out * (0.05 + spread * s ** 1.6) + np.array([0, height * (s - 0.35 * s ** 3), 0])
+            half = width * np.sin(np.pi * (0.15 + 0.85 * s)) + 0.002
+            row.append((center - side * half, center + side * half, s))
+        n = out * 0.5 + np.array([0, 0.86, 0])
+        for (a0, b0, s0), (a1, b1, s1) in zip(row, row[1:]):
+            quad = [(a0, n, (0, s0)), (b0, n, (1, s0)), (b1, n, (1, s1)), (a1, n, (0, s1))]
+            leaves += [quad, [(p, m * 0.8, uv) for p, m, uv in reversed(quad)]]
+    write_model("chase-plant", leaves)
+    # かけら : 鉢の胴の一部。厚みのある、欠けた三角
+    top = [np.array(p) for p in ((-0.5, 0.12, -0.35), (0.10, 0.20, 0.5), (0.5, 0.10, -0.2), (0.0, 0.16, -0.5))]
+    low = [p - np.array([0, 0.12, 0]) for p in top]
+    uvs = [(0.1, 0.15), (0.2, 0.4), (0.3, 0.15), (0.2, 0.1)]
+    faces = [[(p, (0, 1, 0), uv) for p, uv in zip(top, uvs)], [(p, (0, -1, 0), uv) for p, uv in reversed(list(zip(low, uvs)))]]
+    for i in range(4):
+        j = (i + 1) % 4
+        e = top[j] - top[i]
+        n = np.cross(np.array([0, 1.0, 0]), e)
+        n = -n / np.linalg.norm(n)
+        faces.append([(low[i], n, uvs[i]), (low[j], n, uvs[j]), (top[j], n, uvs[j]), (top[i], n, uvs[i])])
+    write_model("chase-shard", faces)
+
+    # 絵。画像の上が v = 1。小さい物なので 512
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    v = 1 - y
+    # 空き缶 : 朱色の胴に、白い帯と丸。ふたは磨いた鉄
+    image = shade(flat((0.88, 0.16, 0.08), n, n), 0.88 + noise(901, 1.2, n, n) * 0.24)
+    image = mix(image, (0.96, 0.92, 0.80), step(0.030 - np.abs(v - 0.13), 0, 0.004) + step(0.030 - np.abs(v - 0.37), 0, 0.004))
+    for cx in (0.25, 0.75):
+        image = mix(image, (0.98, 0.78, 0.16), 1 - step(np.hypot((x - cx) * 1.9, (v - 0.25) * 1.7), 0.10, 0.108))
+    scratch = step(np.abs(noise(902, 1.4, n, n) - 0.5), 0.006, 0) * step(noise(903, 1.7, n, n), 0.45, 0.6)
+    image = mix(image, (0.80, 0.82, 0.85), scratch * 0.8)
+    lid = flat((0.74, 0.76, 0.80), n, n) * (0.75 + 0.35 * np.abs(np.sin(x * np.pi * 6)))[..., None]
+    lid = shade(lid, 0.55 + 0.45 * step(np.abs(v - 0.70), 0.004, 0.02))
+    save("can", image * (v < 0.5)[..., None] + lid * (v >= 0.5)[..., None])
+    # 植木鉢 : 素焼き。白く粉をふき、口の縁の下が暗い。v が 0.74 より上は土
+    image = shade(flat((0.83, 0.38, 0.20), n, n), 0.80 + noise(910, 1.3, n, n) * 0.40)
+    image = mix(image, (0.90, 0.72, 0.60), step(noise(911, 1.6, n, n), 0.52, 0.75) * 0.55)
+    image = shade(image, (1 - 0.45 * (1 - step(np.abs(v - 0.51), 0, 0.05))) * (0.75 + 0.25 * step(v, 0.02, 0.15)))
+    soil = shade(flat((0.20, 0.13, 0.08), n, n), 0.6 + noise(912, 0.5, n, n) * 0.9)
+    save("pot", image * (v < 0.74)[..., None] + soil * (v >= 0.74)[..., None])
+    image = shade(flat((0.22, 0.52, 0.16), n, n), (0.55 + 0.6 * v) * (0.85 + noise(913, 1.0, n, n) * 0.3))
+    save("leaf", mix(image, (0.62, 0.80, 0.38), (1 - step(np.abs(x - 0.5), 0.01, 0.05)) * 0.7))
+
+
+def tinny(seconds, seed, pitch, decay, body=1.0):
+    """薄い空き缶の響き : 高くて短い、わずかに濁った金属音"""
+    t = t_(seconds)
+    ring = ringing(t, ((pitch, decay, 0.7), (pitch * 1.47, decay * 1.2, 0.55), (pitch * 2.09, decay * 1.5, 0.45), (pitch * 2.91, decay * 1.9, 0.35), (pitch * 4.3, decay * 2.6, 0.2)))
+    return ring + ringing(t, ((pitch * 0.36, decay * 1.6, 0.6 * body),)) + hiss(seconds, seed, 2500, 11000) * np.exp(-t * 170) * 0.9
+
+
+def make_noise_props():
+    """空き缶（蹴る・当たる・転がる・拾う・投げる）と、植木鉢（傾く・割れる）"""
+    out = np.zeros(int(RATE * 0.55))
+    put(out, 0.0, tinny(0.26, 920, 1240, 24, 1.4))
+    put(out, 0.12, tinny(0.18, 921, 1390, 34) * 0.45)
+    put(out, 0.21, tinny(0.18, 922, 1180, 36) * 0.3)
+    write_sound("chase-can-kick", out, 0.8)
+
+    out = np.zeros(int(RATE * 0.75))
+    for at, gain, pitch in ((0.0, 1.0, 1120), (0.13, 0.55, 1290), (0.22, 0.35, 1210), (0.29, 0.2, 1340)):
+        put(out, at, tinny(0.34, 925 + int(at * 100), pitch, 17 + at * 40, 1.6) * gain)
+    write_sound("chase-can-hit", out, 0.9)
+
+    out = np.zeros(int(RATE * 0.62))
+    rng = np.random.default_rng(930)
+    t = t_(0.6)
+    put(out, 0.0, (hiss(0.6, 931, 900, 5200) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 7.5 * t))) * 0.35) * np.hanning(len(t)) ** 0.4)
+    for i in range(9):
+        put(out, 0.02 + i * 0.062 + rng.uniform(0, 0.02), tinny(0.07, 932 + i, 980 + rng.uniform(-90, 120), 60, 0.8) * rng.uniform(0.12, 0.35))
+    write_sound("chase-can-roll", out, 0.5)
+
+    out = np.zeros(int(RATE * 0.22))
+    put(out, 0.0, hiss(0.05, 945, 700, 3500) * np.hanning(int(RATE * 0.05)) * 0.5)
+    put(out, 0.04, tinny(0.16, 946, 1500, 60, 0.6) * 0.5)
+    write_sound("chase-can-pick", out, 0.4)
+
+    t = t_(0.30)
+    write_sound("chase-can-throw", hiss(0.30, 950, 500, 3800) * np.sin(np.pi * np.minimum(1, t / 0.22)) ** 2 * (t < 0.22), 0.5)
+
+    # 植木鉢 : 底がこすれて傾く
+    out = np.zeros(int(RATE * 0.34))
+    put(out, 0.0, rustle(0.24, 955, 500, 3200, 90) * np.hanning(int(RATE * 0.24)))
+    put(out, 0.18, ringing(t_(0.14), ((520, 45, 0.6), (930, 60, 0.4))))
+    write_sound("chase-pot-tip", out, 0.6)
+
+    # 割れる : 鈍い衝撃 → 素焼きが砕ける → かけらと土が散る
+    out = np.zeros(int(RATE * 1.25))
+    put(out, 0.0, np.tanh((thud(0.22, 210, 85, 45, 22) * 1.2 + hiss(0.22, 960, 600, 8000) * np.exp(-t_(0.22) * 32) * 1.3) * 2.0))
+    rng = np.random.default_rng(961)
+    for i in range(30):
+        at = 0.005 + rng.random() ** 2.2 * 0.75
+        f = rng.uniform(1500, 4200)
+        put(out, at, (ringing(t_(0.10), ((f, 55, 0.7), (f * 1.63, 75, 0.45), (f * 2.4, 95, 0.25))) + hiss(0.10, 970 + i, 2500, 9000) * np.exp(-t_(0.10) * 130) * 0.5) * rng.uniform(0.12, 0.55) * (1 - at))
+    put(out, 0.08, rustle(0.75, 962, 400, 4200, 120) * np.exp(-t_(0.75) * 4.5) * 0.45)
+    write_sound("chase-pot-break", out, 0.95)
+
+
 if __name__ == "__main__":
     TEXTURE.mkdir(parents=True, exist_ok=True)
     if "--only" in sys.argv:    # 名前を挙げた物だけ作り直す（例 : --only steel iron）
@@ -948,8 +1099,8 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot):
+                 make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props):
         make()
     for make in (make_aim, make_lost, make_plate, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_robot_sounds, make_voices):
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_robot_sounds, make_voices, make_noise_props):
         make()

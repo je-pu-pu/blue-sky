@@ -116,7 +116,8 @@
 - [x] 粒子の効果を共通の部品にした。設定 `blue_sky/effect/ParticleEffect.h`（粒の出し方・動き・絵・色）を 1 つ書き、Entity に位置と `ParticleEffectComponent`（設定入り）を付けると出る。`fade_time` を入れると薄れて消える。描くのは `ParticleEffectRenderSystem`（描く System の最後）。煙玉は `Scene/ChaseSmoke.h` の設定。まだ無いもの : 光を足す描き方（火花・炎）、出し続ける効果、動く物に付いていく効果。古い実験用の `ParticleSystemComponent`（試験用のシーンとテストだけが使う）は残してある
 - [x] System を外から関数で呼ぶのをやめた（本編も。2026-12-29）: 頼みごとは部品に書き、System は `update()` だけで動く。順は `SystemPhase.h`。決めたことは `doc/ECS移行計画.md` の 7 章
 - [x] コンポーネントをデータだけに、System を働きごとに（2026-12-29）: 音は `SoundSystem`、スイッチの動きは `StageActionComponent`、`TargetMover` は廃止。`doc/ECS移行計画.md` の 7.1
-- [ ] ECS の原則に合わない残り（同 7.1 の終わり）: `EnemyAiTestScene` の処理を System へ・`EntityObject::restart` などの種類ごとの分岐・`EntityManager` の `is_render_system`
+- [x] 追いかけっこのステージを `Scene/ChaseScene` に分け、処理を System に移した（2026-12-29）: コンポーネントは `component/chase`、System は `system/chase`（順は `ChasePhase.h`）、共通の操作は `ecs/chase/ChaseGame.h`。テストは `test/ecs/ChaseSystemsTest.cpp`
+- [ ] ECS の原則に合わない残り（同 7.1 の終わり）: `EntityObject::restart` などの種類ごとの分岐・`EntityManager` の `is_render_system`
 - [x] 連射 : 構え終わると 12 発を 1 秒ほどで撃つ。はじめは手前の地面、だんだん体へ寄る。1 発は体力 8、3 発続くと足が鈍る。0.4 秒で陰に入れば体力 12 ほどで済む。数字は `Scene/ChaseBurst.h` の 4 つ
 - [x] 隠れ場所の覆いを、画面の端から端までに。案内の文字は、覆いと双眼鏡の縁の上に描く（`draw_over`）
 - [x] 双眼鏡（道具。左クリックでのぞく、ホイールで 3・6・10 倍）。のぞくと、丸い視界の外が黒くなる（`Scene/BinocularView.h`）。本編の望遠鏡の消えていた黒い縁も、これで戻した

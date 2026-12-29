@@ -652,8 +652,14 @@ Debug:
 
 変わった振る舞い : スイッチの動きがほかのスイッチを切り替えるとき、切り替わるのは次のフレーム（以前は同じフレーム）。
 
+追いかけっこのステージ（`enemy_ai_test_chase`）も、`EnemyAiTestScene` から分けて `Scene/ChaseScene` にし、処理を System に移した（同じ日）:
+
+- `ChaseScene` は組み立て（物を置く・コンポーネントを付ける・System を並べる）だけ。毎フレームの処理は `blue_sky/ecs/system/chase/` の System、順は `ChasePhase.h`
+- 状態は `blue_sky/ecs/component/chase/` のコンポーネント。1 つしか無い物（1 回の進み具合・ステージの場所の一覧）も、`ChaseRunComponent`・`ChaseStageComponent` を 1 つの Entity に付ける
+- 複数の System が同じことをする操作（警報を鳴らす・声を出す・1 回を終える など）は、`blue_sky/ecs/chase/ChaseGame.h` の普通の関数に置く。関数はコンポーネントに書くだけで、System を呼ばない
+- 作り替えの前後は、同じ乱数・同じ入力で 12 通り（各 3,300 フレーム）を操縦し、位置・体力・敵の状態・鳴らした音などを比べて確かめた
+
 まだ残っている、原則に合わない所（次に直す候補）:
 
-- `Scene/EnemyAiTestScene.cpp` : 敵の射撃・足音・道具・捕まる判定をシーンが直接行い、音もシーンが鳴らす
 - `EntityObject::restart`・`kill`・`arrive_at_target_location` : 少女・敵・風船・プレイヤーの決まりを、汎用の窓口が種類ごとに分けて行う
 - `EntityManager` が描く System だけを分けて動かす（`is_render_system`）。段階の番号で分けられる

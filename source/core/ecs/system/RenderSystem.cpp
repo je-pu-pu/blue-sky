@@ -5,6 +5,7 @@
 #include <core/graphics/Model.h>
 #include <core/graphics/Shader.h>
 #include <core/graphics/RenderTargetTexture.h>
+#include <core/graphics/ScreenFilter.h>
 
 #include <common/math.h>
 
@@ -14,9 +15,10 @@
 namespace core::ecs
 {
 
-RenderSystem::RenderSystem( core::graphics::GraphicsManager* graphics_manager, const core::TimeManager* time_manager )
+RenderSystem::RenderSystem( core::graphics::GraphicsManager* graphics_manager, const core::TimeManager* time_manager, core::graphics::ScreenFilter* screen_filter )
 	: graphics_manager_( graphics_manager )
 	, time_manager_( time_manager )
+	, screen_filter_( screen_filter )
 	// , render_result_texture_1_( get_graphics_manager()->create_render_target_texture( core::graphics::PixelFormat::R8_UINT ) )
 	, render_result_texture_1_( get_graphics_manager()->create_render_target_texture() )
 	, render_result_texture_2_( get_graphics_manager()->create_render_target_texture() )
@@ -65,6 +67,15 @@ void RenderSystem::clear_model_instances()
 			++i;
 		}
 	}
+}
+
+Matrix RenderSystem::make_world_matrix( const TransformComponent& transform )
+{
+	Matrix world;
+	world.set_scaling( transform.scale.x(), transform.scale.y(), transform.scale.z() );
+	world *= Matrix().set_rotation_quaternion( transform.transform.get_rotation() );
+	world *= Matrix().set_translation( transform.transform.get_position() );
+	return world;
 }
 
 void RenderSystem::update()
@@ -120,14 +131,8 @@ void RenderSystem::update()
 			continue;
 		}
 
-		// ワールド行列を計算（スケール → 回転 → 平行移動）
-		Matrix world;
-		world.set_scaling( transform->scale.x(), transform->scale.y(), transform->scale.z() );
-		world *= Matrix().set_rotation_quaternion( transform->transform.get_rotation() );
-		world *= Matrix().set_translation( transform->transform.get_position() );
-
 		// モデルごとにグループ化
-		model_instances_[ model_component->model ].push_back( world );
+		model_instances_[ model_component->model ].push_back( make_world_matrix( * transform ) );
 	}
 
 	auto* instanced_shader = resolve_shader( instanced_shader_ );
@@ -191,7 +196,15 @@ void RenderSystem::update()
 	if ( is_post_effect_enabled )
 	{
 		get_graphics_manager()->set_post_effect_shader( beat_pulse_shader );
-		get_graphics_manager()->render_post_effect( render_result_texture_1_.get() ); // 直接バックバッファへ
+
+		if ( auto* target = screen_filter_ ? screen_filter_->get_input_target() : nullptr )
+		{
+			get_graphics_manager()->render_post_effect( render_result_texture_1_.get(), target );
+		}
+		else
+		{
+			get_graphics_manager()->render_post_effect( render_result_texture_1_.get() ); // 直接バックバッファへ
+		}
 
 
 		/*

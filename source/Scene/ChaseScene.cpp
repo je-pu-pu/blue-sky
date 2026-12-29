@@ -4,6 +4,8 @@
 #include <blue_sky/Fader.h>
 #include <blue_sky/Input.h>
 #include <blue_sky/graphics/GraphicsManager.h>
+#include <blue_sky/graphics/StyleLab.h>
+#include <blue_sky/GameMain.h>
 
 #include <blue_sky/ecs/chase/ChaseGame.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
@@ -18,6 +20,7 @@
 #include <blue_sky/ecs/system/PatrolSystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 #include <blue_sky/ecs/system/SoundSystem.h>
+#include <blue_sky/ecs/system/StyleRenderSystem.h>
 #include <blue_sky/ecs/system/chase/BinocularsSystem.h>
 #include <blue_sky/ecs/system/chase/CatchSystem.h>
 #include <blue_sky/ecs/system/chase/ChaseHudSystem.h>
@@ -162,6 +165,11 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 	get_graphics_manager()->set_sky_box( "sky-box-3" );
+
+	// 筆を 1 本ずつ描く表現は、物体の一覧（ObjectRenderDataSystem）を使わないこのシーンでは描けない
+	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
+	style_lab_->disable_stroke_modes();
+	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
 	load_sounds();
 	add_systems();
@@ -328,7 +336,8 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::CatchSystem >( phase::CATCH, physics );
 	manager->add_system< ecs::SoundSystem >( phase::SOUND, & sound_context_ );
 
-	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time );
+	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );
+	manager->add_system< ecs::StyleRenderSystem >( phase::STYLE, graphics, style_lab_.get() );
 	manager->add_system< ecs::ParticleEffectRenderSystem >( phase::PARTICLE_EFFECT_RENDER, graphics );
 	manager->add_system< ecs::RobotLightSystem >( phase::ROBOT_LIGHT, graphics, physics );
 	manager->add_system< ecs::FocusOutlineSystem >( phase::FOCUS_OUTLINE, graphics );
@@ -693,6 +702,12 @@ void ChaseScene::render()
 {
 	get_entity_manager()->render();
 	get_graphics_manager()->render_debug_bullet();
+	style_lab_->render_gui();
+}
+
+void ChaseScene::on_function_key_down( int key )
+{
+	style_lab_->on_function_key_down( key );
 }
 
 } // namespace blue_sky

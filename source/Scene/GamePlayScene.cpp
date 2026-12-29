@@ -67,14 +67,7 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 
 	if ( const auto& style = get_game_main()->get_dev_options().style )
 	{
-		if ( const auto mode = graphics::StyleLab::parse_mode( * style ) )
-		{
-			style_lab_->set_mode( * mode );
-		}
-		else
-		{
-			debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・none）: " + * style );
-		}
+		style_lab_->set_mode_by_name( * style );
 	}
 
 	// ShadowMap（以前はステージの設定 graphics.shadow-map-enabled も見ていたが、ステージを読む前に見ていたので常に既定の true だった）

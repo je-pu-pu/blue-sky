@@ -16,6 +16,7 @@
 
 namespace core::ecs { class Entity; }
 namespace blue_sky::ecs { struct ChaseStageComponent; }
+namespace blue_sky::graphics { class StyleLab; }
 
 namespace blue_sky
 {
@@ -36,6 +37,8 @@ public:
 
 	void update() override;
 	void render() override;
+
+	void on_function_key_down( int ) override;		///< F6 : 手描き風の表現を順に替える（なし も含む）・F7 : その調整の窓
 
 	bool is_clip_cursor_required() override { return true; }
 
@@ -68,6 +71,7 @@ private:
 	ecs::ChaseStageComponent* stage_ = nullptr;		///< 配置（持ち主は EntityManager）
 	core::ecs::Entity* player_ = nullptr;
 	std::unique_ptr< core::nav::NavMesh > navmesh_;
+	std::unique_ptr< graphics::StyleLab > style_lab_;	///< 手描き風の表現（切っているときは何もしない）
 	GameObjectContext sound_context_;				///< SoundSystem に渡すもの（音だけ）
 
 	std::vector< core::graphics::ModelHandle > cloned_models_;		///< シーンを出るときに解放する

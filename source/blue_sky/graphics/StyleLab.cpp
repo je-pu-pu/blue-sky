@@ -237,11 +237,53 @@ void StyleLab::set_mode( Mode mode )
 	debug_log( string_t( "[StyleLab] 表現 : " ) + get_mode_name( mode_ ) );
 }
 
+void StyleLab::set_mode_by_name( const string_t& name )
+{
+	const auto mode = parse_mode( name );
+
+	if ( ! mode )
+	{
+		debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・stroke_watercolor・none）: " + name );
+		return;
+	}
+
+	if ( is_stroke_mode( * mode ) && ! is_stroke_supported_ )
+	{
+		debug_log( "[StyleLab] このシーンでは、筆を 1 本ずつ描く表現を使えません : " + name );
+		return;
+	}
+
+	set_mode( * mode );
+}
+
+void StyleLab::on_function_key_down( int key )
+{
+	if ( key == 6 )
+	{
+		Mode mode = get_next_mode( mode_ );
+		while ( is_stroke_mode( mode ) && ! is_stroke_supported_ ) { mode = get_next_mode( mode ); }
+		set_mode( mode );
+	}
+	else if ( key == 7 )
+	{
+		toggle_gui();
+	}
+}
+
 void StyleLab::begin()
+{
+	if ( auto* target = get_input_target() )
+	{
+		// 深度は画面と同じものを使う（set_render_target は同じ深度を結ぶ）
+		graphics_manager_->set_render_target( target );
+	}
+}
+
+core::graphics::RenderTarget* StyleLab::get_input_target()
 {
 	if ( ! is_enabled() )
 	{
-		return;
+		return nullptr;
 	}
 
 	// 使うときに初めて作る（切ったままなら作らない）。大きさは作った時点の画面に合わせる
@@ -252,12 +294,15 @@ void StyleLab::begin()
 	}
 
 	color_texture_->clear( Color( 0.f, 0.f, 0.f, 1.f ) );
-
-	// 深度は画面と同じものを使う（set_render_target は同じ深度を結ぶ）
-	graphics_manager_->set_render_target( color_texture_.get() );
+	return color_texture_.get();
 }
 
 void StyleLab::end()
+{
+	end( [this] { graphics_manager_->render_objects_normal_depth(); } );
+}
+
+void StyleLab::end( const std::function< void() >& render_normal_depth )
 {
 	if ( ! is_enabled() || ! color_texture_ )
 	{
@@ -269,7 +314,7 @@ void StyleLab::end()
 	// 法線と深度 : メインのパスの深度を使い回して、見えている面だけを書く（何も描いていない所は 0 のまま）
 	normal_depth_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
 	graphics_manager_->set_render_target( normal_depth_texture_.get() );
-	graphics_manager_->render_objects_normal_depth();
+	render_normal_depth();
 
 	// 水彩 : 背景でない物（アイテム・敵など）の印。同じく見えている面だけを書く
 	if ( is_stroke_mode() && stroke_renderer_ && stroke_renderer_->get_data().medium > 0.5f )
@@ -465,9 +510,13 @@ void StyleLab::render_gui()
 	ImGui::RadioButton( "インク##detail", & mode, 4 ); ImGui::SameLine();
 	ImGui::RadioButton( "水彩##detail", & mode, 5 );
 	ImGui::RadioButton( "筆で塗る", & mode, 6 ); ImGui::SameLine();
-	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 ); ImGui::SameLine();
-	ImGui::RadioButton( "筆を 1 本ずつ", & mode, 8 ); ImGui::SameLine();
-	ImGui::RadioButton( "筆を 1 本ずつ＋手の遅れ", & mode, 9 );
+	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 );
+	if ( is_stroke_supported_ )
+	{
+		ImGui::SameLine();
+		ImGui::RadioButton( "筆を 1 本ずつ", & mode, 8 ); ImGui::SameLine();
+		ImGui::RadioButton( "筆を 1 本ずつ＋手の遅れ", & mode, 9 );
+	}
 
 	if ( mode != static_cast< int >( mode_ ) )
 	{

@@ -143,6 +143,7 @@
 - [x] System を外から関数で呼ぶのをやめた（本編も。2026-12-29）: 頼みごとは部品に書き、System は `update()` だけで動く。順は `SystemPhase.h`。決めたことは `doc/ECS移行計画.md` の 7 章
 - [x] コンポーネントをデータだけに、System を働きごとに（2026-12-29）: 音は `SoundSystem`、スイッチの動きは `StageActionComponent`、`TargetMover` は廃止。`doc/ECS移行計画.md` の 7.1
 - [x] 追いかけっこのステージを `Scene/ChaseScene` に分け、処理を System に移した（2026-12-29）: コンポーネントは `component/chase`、System は `system/chase`（順は `ChasePhase.h`）、共通の操作は `ecs/chase/ChaseGame.h`。テストは `test/ecs/ChaseSystemsTest.cpp`
+- [x] 手描き風の表現を、追いかけっこでも F6 で切り替えられるようにした（既定は「なし」。2026-12-29）: `StyleRenderSystem`。使い方は `doc/手描き風の表現の検証.md`。まだ無いもの : 「筆を 1 本ずつ描く」（引き伸ばした箱に合わせて筆を作る必要がある）。遠くの白いロボットは、線が重なって暗く見える
 - [ ] ECS の原則に合わない残り（同 7.1 の終わり）: `EntityObject::restart` などの種類ごとの分岐・`EntityManager` の `is_render_system`
 - [x] 連射 : 構え終わると 12 発を 1 秒ほどで撃つ。はじめは手前の地面、だんだん体へ寄る。1 発は体力 8、3 発続くと足が鈍る。0.4 秒で陰に入れば体力 12 ほどで済む。数字は `Scene/ChaseBurst.h` の 4 つ
 - [x] 隠れ場所の覆いを、画面の端から端までに。案内の文字は、覆いと双眼鏡の縁の上に描く（`draw_over`）

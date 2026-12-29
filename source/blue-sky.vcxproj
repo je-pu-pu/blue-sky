@@ -205,6 +205,7 @@
     <ClCompile Include="blue_sky\ecs\system\RobotBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerBehaviorSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PlayerInputSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\StyleRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ObjectUpdater.cpp" />
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\BinocularsSystem.cpp" />
@@ -496,6 +497,7 @@
     <ClInclude Include="core\graphics\ShaderResource.h" />
     <ClInclude Include="core\graphics\ShadowMap.h" />
     <ClInclude Include="core\graphics\Frustum.h" />
+    <ClInclude Include="core\graphics\ScreenFilter.h" />
     <ClInclude Include="core\graphics\Sprite.h" />
     <ClInclude Include="core\graphics\Texture.h" />
     <ClInclude Include="core\graphics\VertexBuffer.h" />
@@ -611,6 +613,7 @@
     <ClInclude Include="blue_sky\ecs\component\PlayerBehaviorComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\PlayerBehaviorSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\PlayerInputSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\StyleRenderSystem.h" />
     <ClInclude Include="blue_sky\ObjectUpdater.h" />
     <ClInclude Include="blue_sky\ecs\ContactRules.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h" />

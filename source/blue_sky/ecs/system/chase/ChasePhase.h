@@ -56,6 +56,7 @@ enum Priority : int
 
 	// 描く（重ねる順）
 	RENDER = 1000,
+	STYLE,					///< 手描き風の表現を掛ける。煙・灯・文字は、この後にそのまま重ねる
 	PARTICLE_EFFECT_RENDER,	///< 画面の深度を読むので、ほかの物をすべて描いた後
 	ROBOT_LIGHT,
 	FOCUS_OUTLINE,

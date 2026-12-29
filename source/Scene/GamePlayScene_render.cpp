@@ -95,14 +95,7 @@ void GamePlayScene::render()
  */
 void GamePlayScene::on_function_key_down( int key )
 {
-	if ( key == 6 )
-	{
-		style_lab_->set_mode( graphics::StyleLab::get_next_mode( style_lab_->get_mode() ) );
-	}
-	else if ( key == 7 )
-	{
-		style_lab_->toggle_gui();
-	}
+	style_lab_->on_function_key_down( key );
 }
 
 /**

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/ecs/chase/ChaseGame.h>
+#include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
 #include <cstddef>
 #include <optional>
@@ -32,6 +33,9 @@ bool can_throw( const chase::Game& game );
 
 /// たまり具合 (0..1) から、飛び出す速さ (m/s)
 float get_speed( ChaseItem item, float charge );
+
+/// 飛んでいる物が、鐘やロボットなど硬い物に当たって落ちる。まっすぐ飛んでいた石も、ここからは重さで落ち、投げた人の手元までは戻らない
+void drop_after_hit( ThrownItemComponent& item );
 
 Launch get_launch( const core::physics::PhysicsManager& physics, const chase::Player& player, ChaseItem item, float charge );
 

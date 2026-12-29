@@ -107,8 +107,9 @@ void ThrownItemSystem::fly( chase::Game& game, Item& item ) const
 	if ( is_floor && state.item == ChaseItem::Smoke )    { begin_smoke( game, item ); return; }
 
 	// 跳ね返る
-	state.velocity = ( state.velocity + hit.normal * ( ( std::max )( 0.f, impact ) * 1.4f ) ) * ( state.item == ChaseItem::Slingshot ? 0.45f : 0.5f );
-	if ( state.item != ChaseItem::Slingshot ) { return; }
+	const bool is_stone = state.item == ChaseItem::Slingshot, is_shot = is_stone && state.bounces == 0;    // 撃った石が初めに当たったときは、勢いのほとんどを失う（手元まで跳ね返さない）
+	state.velocity = ( state.velocity + hit.normal * ( ( std::max )( 0.f, impact ) * ( is_shot ? 1.15f : 1.4f ) ) ) * ( is_shot ? 0.3f : is_stone ? 0.45f : 0.5f );
+	if ( ! is_stone ) { return; }
 
 	state.gravity = 9.8f;    // まっすぐ飛ぶのは、何かに当たるまで
 	if ( ++state.bounces == 1 )
@@ -163,9 +164,7 @@ bool ThrownItemSystem::hit_enemy( chase::Game& game, Item& item, const Vector& f
 	}
 	else { return false; }
 
-	state.bounces = 1;
-	state.velocity = state.velocity * -0.12f + Vector( 0.f, 1.2f, 0.f );
-	state.gravity = 9.8f;
+	throwing::drop_after_hit( state );
 	return true;
 }
 

@@ -45,6 +45,16 @@ float get_speed( ChaseItem item, float charge )
 	return 2.f + 10.5f * std::pow( x, 1.2f );    // 足元に転がす .. 建物の向こう・屋根の上
 }
 
+void drop_after_hit( ThrownItemComponent& item )
+{
+	constexpr float back_rate = 0.12f, back_max = 2.5f;    // 戻る速さは、当たった速さのこの割合。ただし back_max (m/s) まで
+	const float speed = item.velocity.length();
+	const float back = ( std::min )( speed * back_rate, back_max );
+	item.velocity = item.velocity * ( speed > 0.001f ? -back / speed : 0.f ) + Vector( 0.f, 1.2f, 0.f );
+	item.gravity = 9.8f;
+	item.bounces = ( std::max )( 1, item.bounces + 1 );
+}
+
 Launch get_launch( const core::physics::PhysicsManager& physics, const chase::Player& player, ChaseItem item, float charge )
 {
 	const bool is_sling = item == ChaseItem::Slingshot;

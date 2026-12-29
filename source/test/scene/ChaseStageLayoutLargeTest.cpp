@@ -464,6 +464,31 @@ TEST( ChaseStageLayoutLarge, 銃を撃つロボット_撃たないロボット_�
 	EXPECT_EQ( counts[ 2 ], 11 );
 }
 
+TEST( ChaseStageLayoutLarge, 瓶は1か所の棚にだけあり_歩いて触れず_門番の横に聞こえて_近づく道から石で狙える )
+{
+	const auto& l = layout();
+	ASSERT_EQ( l.bottles.size(), 3u );
+	const auto guard = std::find_if( l.enemies.begin(), l.enemies.end(), [] ( const EnemyPlan& e ) { return e.kind == RobotKind::Gatekeeper && std::hypot( e.posts.front().position.x + 21.f, e.posts.front().position.z + 25.f ) < 0.1f; } );
+	ASSERT_NE( guard, l.enemies.end() );
+	const auto& post = guard->posts.front();
+	for ( const auto& p : l.bottles )
+	{
+		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.position.x, p.position.z ) && std::abs( b.top - p.position.y ) < 0.01f; } ) ) << "棚に載っている";
+		EXPECT_GT( p.position.y, 1.7f ) << "通るだけでは触れない";
+		const float dx = p.position.x - post.position.x, dz = p.position.z - post.position.z, d = std::hypot( dx, dz );
+		EXPECT_LT( d, 16.f ) << "割れる音が届く";
+		// 門番が瓶の方を向くと、道の反対側（西の壁ぎわ）が見えている範囲から外れる
+		EXPECT_LT( ( dx * -1.f ) / d, std::cos( guard->view_half_angle ) );
+		// 南から近づく道（8m 手前の、目の高さ）から、間に何も無い
+		const Point eye{ -21.4f, 1.5f, -33.f };
+		for ( float t = 0.f; t < 0.97f; t += 0.01f )
+		{
+			const float x = eye.x + ( p.position.x - eye.x ) * t, y = eye.y + ( p.position.y + 0.15f - eye.y ) * t, z = eye.z + ( p.position.z - eye.z ) * t;
+			for ( const auto& b : l.blocks ) { ASSERT_FALSE( b.rect.contains( x, z ) && y > b.bottom && y < b.top ) << x << ", " << y << ", " << z; }
+		}
+	}
+}
+
 TEST( ChaseStageLayoutLarge, 主な道は_どれも門番の目をそらさないと通れない )
 {
 	const auto& l = layout();

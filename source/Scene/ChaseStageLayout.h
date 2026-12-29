@@ -174,7 +174,7 @@ struct Climb
 	std::optional< Point > via = std::nullopt;    ///< 途中で通る点
 };
 
-/// 触れると音が鳴る植木鉢。窓辺の棚や屋根の縁に置く
+/// 触れると音が鳴る植木鉢や瓶。窓辺の棚や屋根の縁に置く
 struct Pot
 {
 	Point position;             ///< 底の真ん中
@@ -241,6 +241,7 @@ struct Layout
 
 	std::vector< Point > cans;          ///< 路地に落ちている空き缶（触れると転がる。拾って投げられる）。y は床の高さ
 	std::vector< Pot > pots;
+	std::vector< Pot > bottles;         ///< 石や缶を当てると割れる瓶。手の届かない棚に並べ、割れる音で敵の目をそらさせる
 	std::vector< Block > obstacles;     ///< blocks のうち、陰にはなるが中へは入れない障害物（数えるため）
 	std::vector< Pickup > pickups;      ///< 落ちている道具
 	std::vector< Prop > props;          ///< 置いてあるだけの物

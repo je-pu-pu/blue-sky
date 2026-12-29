@@ -35,7 +35,10 @@ private:
 
 	void touch( const chase::Game& game, Prop& prop ) const;		///< プレイヤーの体が触れたら、蹴る・落とす
 	void move( chase::Game& game, Prop& prop ) const;				///< 転がる・跳ねる・落ちる
-	void break_pot( chase::Game& game, Prop& prop ) const;
+	void break_prop( chase::Game& game, Prop& prop ) const;
+
+	/// 飛んできた物が、このフレームに当たったか（当たった物は、勢いを失って落ちる）
+	bool is_struck( const Prop& prop ) const;
 	void make_noise( Prop& prop, const char_t* sound, float loudness, float time, float volume ) const;
 
 	core::physics::PhysicsManager* physics_manager_;

@@ -646,6 +646,15 @@ inline Layout make_large_layout()
 		l.bells.push_back( { { 0.f, y, -1.1f }, 1.8f, 3.65f, 1.5708f, true } );
 	}
 
+	// --- 瓶 : 石や空き缶を当てると割れ、近くの敵が音の方を向く。まず 1 か所だけで試す（2026-12-30） ---
+	// 南西の門番の脇の壁の、頭より高い棚。門番の肩越しに、近づく道から見える。割れると東の壁を向くので、西側を抜けられる
+	{
+		constexpr float wall_x = -14.f - building, shelf = 2.0f, z0 = -24.1f, step = 0.24f;
+		l.blocks.push_back( { { wall_x - 0.20f, z0 - 0.16f, wall_x + 0.02f, z0 + step * 2.f + 0.16f }, shelf - 0.05f, shelf, Paint::Iron, false, false } );
+		for ( int i = 0; i < 3; ++i ) { l.bottles.push_back( { { wall_x - 0.10f, shelf, z0 + step * static_cast< float >( i ) }, -1.f, 0.f } ); }
+		b.reserve( { wall_x - 0.5f, z0 - 0.4f, wall_x + 0.02f, z0 + step * 2.f + 0.4f }, shelf - 0.3f, shelf + 0.8f );    // 見える所に、洗濯物や看板を掛けない
+	}
+
 	// --- 滑車 : 高い所から、遠くの屋根へ一気に滑り降りる。滑る音は聞こえる ---
 	auto zipline = [&] ( const Point& from, const Point& to )
 	{

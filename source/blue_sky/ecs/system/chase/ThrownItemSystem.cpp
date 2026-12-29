@@ -89,6 +89,7 @@ void ThrownItemSystem::fly( chase::Game& game, Item& item ) const
 	state.spin += 11.f * dt;
 
 	Vector position = item.transform.transform.get_position();
+	state.last_position = position;
 	const Vector step = state.velocity * dt;
 	const float length = step.length();
 	if ( length < 1e-6f ) { return; }

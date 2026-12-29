@@ -308,7 +308,7 @@ void ChaseScene::load_sounds()
 	for ( const char* sound : { "binoculars-up", "binoculars-down", "binoculars-zoom" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load( "can-pick",    "chase-can-pick" );
 	sm->load( "can-throw",   "chase-can-throw" );
-	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break", "bottle-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab", "rewind", "cloth", "item-pick", "umbrella-close", "climb", "sling-slack" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell", "bell-great" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-rat-firework" );
@@ -859,20 +859,34 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 		stage_->pickups.push_back( get_id( first ) );
 	}
 
-	for ( const auto& p : layout.pots )
+	// 落ちて割れる物（植木鉢・瓶）
+	auto add_breakable = [&] ( const chase_stage::Pot& p, ecs::NoisePropComponent::Kind kind, const char* model, const char* texture, float shard_size )
 	{
-		auto* pot = spawn_round_model( "chase-pot", "pot", Vector( 1.f, 1.f, 1.f ) );
-		auto* prop = add_prop( pot, ecs::NoisePropComponent::Kind::Pot, to_vector( p.position ), std::atan2( p.fall_x, p.fall_z ) );
+		core::graphics::ShaderHandle shader;
+		auto* e = spawn_round_model( model, texture, Vector( 1.f, 1.f, 1.f ), & shader );
+		if ( kind == ecs::NoisePropComponent::Kind::Bottle )
+		{
+			// 狙える物だと遠くから気づくよう、落ちている道具と同じく、ゆっくり明滅する。右クリックの相手にはならない
+			set_glow( * e, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size(), shader, core::Color::White );
+			e->get_component< ecs::GlowComponent >()->bottom = -0.5f;
+			e->get_component< ecs::GlowComponent >()->idle = 0.7f;
+		}
+		auto* prop = add_prop( e, kind, to_vector( p.position ), std::atan2( p.fall_x, p.fall_z ) );
 		prop->fall_direction = Vector( p.fall_x, 0.f, p.fall_z );
-		prop->plant_id = get_id( spawn_round_model( "chase-plant", "leaf", Vector( 0.40f, 0.36f, 0.40f ) ) );
 		for ( int i = 0; i < 9; ++i )
 		{
-			const float s = 0.10f + 0.03f * static_cast< float >( i % 4 );
-			auto* shard = spawn_round_model( "chase-shard", "pot", Vector( s, s, s ) );
+			const float s = shard_size * ( 1.f + 0.3f * static_cast< float >( i % 4 ) );
+			auto* shard = spawn_round_model( "chase-shard", texture, Vector( s, s, s ) );
 			shard->add_component< ecs::DebrisComponent >();
 			prop->shards.push_back( get_id( shard ) );
 		}
+		return prop;
+	};
+	for ( const auto& p : layout.pots )
+	{
+		add_breakable( p, ecs::NoisePropComponent::Kind::Pot, "chase-pot", "pot", 0.10f )->plant_id = get_id( spawn_round_model( "chase-plant", "leaf", Vector( 0.40f, 0.36f, 0.40f ) ) );
 	}
+	for ( const auto& p : layout.bottles ) { add_breakable( p, ecs::NoisePropComponent::Kind::Bottle, "chase-bottle", "bottle", 0.065f ); }
 }
 
 void ChaseScene::create_props( const chase_stage::Layout& layout )

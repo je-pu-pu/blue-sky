@@ -2,8 +2,10 @@
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/chase/Throwing.h>
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
@@ -36,6 +38,7 @@ void NoisePropSystem::update()
 		{
 			if ( game.is_playing() ) { touch( game, prop ); }
 			if ( prop.state.is_moving ) { move( game, prop ); }
+			if ( prop.state.kind == NoisePropComponent::Kind::Bottle && ! prop.state.is_broken && ! prop.state.is_moving && is_struck( prop ) ) { break_prop( game, prop ); }
 		}
 
 		// 鳴っている間だけ、敵が気づく。置いてあるだけの物は、見えても気にしない
@@ -61,7 +64,7 @@ void NoisePropSystem::touch( const chase::Game& game, Prop& prop ) const
 {
 	auto& player = game.player;
 	if ( prop.state.touch_timer > 0.f || ! player.posture.is_moving || player.hiding.phase != HidingComponent::Phase::None ) { return; }
-	if ( prop.state.kind == NoisePropComponent::Kind::Pot && prop.state.is_moving ) { return; }
+	if ( prop.state.kind != NoisePropComponent::Kind::Can && prop.state.is_moving ) { return; }
 
 	const Vector position = prop.transform.transform.get_position();
 	const Vector ppos = player.get_position();
@@ -78,11 +81,11 @@ void NoisePropSystem::touch( const chase::Game& game, Prop& prop ) const
 	prop.state.is_moving = true;
 	prop.state.touch_timer = 0.5f;
 
-	if ( prop.state.kind == NoisePropComponent::Kind::Pot )
+	if ( prop.state.kind != NoisePropComponent::Kind::Can )
 	{
 		prop.state.velocity = prop.state.fall_direction * 1.1f + Vector( 0.f, 0.6f, 0.f );
 		sound_request::play_at( prop.entity, "pot-tip", position );
-		debug_log( "[追いかけっこ] 植木鉢に触れた" );
+		debug_log( "[追いかけっこ] 植木鉢か瓶に触れた" );
 		return;
 	}
 
@@ -99,7 +102,7 @@ void NoisePropSystem::move( chase::Game& game, Prop& prop ) const
 	auto& state = prop.state;
 	const float dt = time_manager_->get_delta_time();
 	const bool  is_can = state.kind == NoisePropComponent::Kind::Can;
-	const float radius = is_can ? noise_prop::can_radius : 0.f;    // 空き缶の原点は真ん中、植木鉢は底
+	const float radius = is_can ? noise_prop::can_radius : 0.f;    // 空き缶の原点は真ん中、植木鉢と瓶は底
 	auto cast = [&] ( const Vector& from, const Vector& to ) { return physics_manager_->ray_test_closest( from, to, & game.player.body.handle ); };
 
 	Vector position = prop.transform.transform.get_position();
@@ -119,7 +122,7 @@ void NoisePropSystem::move( chase::Game& game, Prop& prop ) const
 			const float impact = - state.velocity.dot( hit.normal );
 			position = hit.point + hit.normal * ( radius + 0.002f );
 
-			if ( ! is_can ) { prop.transform.transform.set_position( position ); break_pot( game, prop ); return; }
+			if ( ! is_can ) { prop.transform.transform.set_position( position ); break_prop( game, prop ); return; }
 
 			// 跳ね返る。当たるたびに、面に沿う勢いも弱まる
 			if ( impact > 0.f ) { state.velocity += hit.normal * ( impact * ( impact > 1.f ? 1.4f : 1.f ) ); }
@@ -157,14 +160,48 @@ void NoisePropSystem::move( chase::Game& game, Prop& prop ) const
 	prop.transform.transform.set_position( position );
 }
 
-void NoisePropSystem::break_pot( chase::Game& game, Prop& prop ) const
+bool NoisePropSystem::is_struck( const Prop& prop ) const
+{
+	const Vector center = prop.transform.transform.get_position() + Vector( 0.f, noise_prop::get_height( prop.state.kind ) * 0.5f, 0.f );
+	auto is_near = [&] ( const Vector& from, const Vector& to ) { return throwing::get_distance( from, to, center ) < noise_prop::bottle_hit_radius; };
+	bool result = false;
+
+	get_entity_manager()->for_each< ThrownItemComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, ThrownItemComponent& item, core::ecs::TransformComponent& t )
+	{
+		// 速い石は、同じフレームのうちに後ろの壁で跳ね返る。速度から逆算せず、動く前の位置を使う
+		const Vector to = t.transform.get_position();
+		if ( result || item.phase != ThrownItemComponent::Phase::Flying || ! is_near( item.last_position, to ) ) { return; }
+		// 当たった所から、来た方へ落とす。通り過ぎた先に置いたままだと、1 つの石で隣の瓶まで割ってしまう
+		const Vector way = to - item.last_position;
+		const float length = way.length();
+		const Vector direction = length > 0.001f ? way * ( 1.f / length ) : Vector( 0.f, 0.f, 0.f );
+		const Vector point = item.last_position + direction * std::clamp( ( center - item.last_position ).dot( direction ) - noise_prop::bottle_hit_radius, 0.f, length );
+		item.velocity = direction * item.velocity.length();
+		throwing::drop_after_hit( item );
+		t.transform.set_position( point );
+		item.last_position = point;
+		result = true;
+	} );
+	get_entity_manager()->for_each< NoisePropComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, NoisePropComponent& other, core::ecs::TransformComponent& t )
+	{
+		const Vector to = t.transform.get_position();
+		if ( result || other.kind != NoisePropComponent::Kind::Can || ! other.is_moving || other.is_held || ! is_near( to - other.velocity * time_manager_->get_delta_time(), to ) ) { return; }
+		other.velocity = other.velocity * 0.3f;
+		result = true;
+	} );
+
+	if ( result ) { debug_log( "[追いかけっこ] 瓶に当てて割った" ); }
+	return result;
+}
+
+void NoisePropSystem::break_prop( chase::Game& game, Prop& prop ) const
 {
 	auto& state = prop.state;
 	const Vector position = prop.transform.transform.get_position();
 
 	state.is_broken = true;
 	state.is_moving = false;
-	make_noise( prop, "pot-break", 1.6f, 0.6f, 1.f );
+	make_noise( prop, state.kind == NoisePropComponent::Kind::Bottle ? "bottle-break" : "pot-break", 1.6f, 0.6f, 1.f );
 
 	// 見た目だけ消す。音は割れた所から聞こえるので、位置は動かさない
 	prop.transform.scale = Vector( 0.001f, 0.001f, 0.001f );

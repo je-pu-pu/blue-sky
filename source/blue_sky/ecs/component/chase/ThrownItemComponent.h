@@ -24,6 +24,7 @@ struct ThrownItemComponent : public core::ecs::Component
 	ChaseItem item = ChaseItem::None;
 	Phase phase = Phase::Rest;
 	core::math::Vector velocity;
+	core::math::Vector last_position;	///< このフレームに動く前の位置（途中で触れた物を調べる）
 	float gravity = 9.8f;
 	core::math::Vector thrown_from;		///< 投げた人のいた所（外した石で、敵がそちらを向く）
 	float timer = 0.f;					///< 今の段階の、残り時間 (s)

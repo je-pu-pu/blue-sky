@@ -1461,6 +1461,40 @@ TEST( ChaseSystemsTest, 植木鉢は_触れると落ちて割れ_空き缶より
 	EXPECT_NEAR( position_of( pot ).y(), 0.f, 0.02f );
 }
 
+TEST( ChaseSystemsTest, 瓶は_石が1つ当たるとその瓶だけ割れて_石は勢いを失う )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	auto* hit = add_noise_prop( f, NoisePropComponent::Kind::Bottle, Vector( 0.f, 2.f, 5.f ) );
+	auto* side = add_noise_prop( f, NoisePropComponent::Kind::Bottle, Vector( 0.24f, 2.f, 5.f ) );
+
+	// 1 フレームの間に瓶を通り過ぎ、後ろの壁で跳ね返った石
+	auto* stone = f.create( Vector( 0.05f, 2.15f, 5.1f ) );
+	auto* item = stone->add_component< ThrownItemComponent >();
+	item->item = ChaseItem::Slingshot;
+	item->phase = ThrownItemComponent::Phase::Flying;
+	item->last_position = Vector( 0.f, 2.15f, 4.5f );
+	item->velocity = Vector( 0.f, 0.f, -9.f );
+	f.run( 1 );
+
+	EXPECT_TRUE( hit->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_TRUE( ChaseFixture::has_sound( hit, "bottle-break" ) );
+	EXPECT_TRUE( hit->get_component< PerceivableComponent >()->emitting_noise );
+	EXPECT_GT( hit->get_component< PerceivableComponent >()->noise_loudness, 1.3f ) << "石が壁に当たる音より、遠くまで届く";
+	EXPECT_FALSE( side->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_LT( item->velocity.length(), 3.f );
+
+	// 棚に沿って飛んできて、2 本の横を通り過ぎた石も、手前の 1 本だけを割る
+	auto* front = add_noise_prop( f, NoisePropComponent::Kind::Bottle, Vector( 5.f, 2.f, 5.f ) );
+	auto* back = add_noise_prop( f, NoisePropComponent::Kind::Bottle, Vector( 5.f, 2.f, 5.24f ) );
+	item->last_position = Vector( 5.05f, 2.15f, 4.6f );
+	stone->get_component< core::ecs::TransformComponent >()->transform.set_position( Vector( 5.05f, 2.15f, 5.3f ) );
+	item->velocity = Vector( 0.f, 0.f, 40.f );
+	f.run( 1, 3 );
+	EXPECT_TRUE( front->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_FALSE( back->get_component< NoisePropComponent >()->is_broken );
+}
+
 TEST( ChaseSystemsTest, 空き缶は_長く押すほど遠くへ飛び_右クリックでやめられる )
 {
 	auto throw_can = [] ( int frames, bool cancels )

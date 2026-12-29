@@ -1231,6 +1231,36 @@ def make_props():
     save("leaf", mix(image, (0.62, 0.80, 0.38), (1 - step(np.abs(x - 0.5), 0.01, 0.05)) * 0.7))
 
 
+def make_bottle():
+    """瓶（棚の上に立ち、石を当てると割れる）。底が原点。かけらは chase-shard を同じ絵で使う"""
+    write_model("chase-bottle", lathe([(0, 0, 0.0), (0.44, 0, 0.02), (0.5, 0.05, 0.06), (0.5, 0.52, 0.50), (0.40, 0.64, 0.60), (0.19, 0.76, 0.70), (0.17, 0.92, 0.86), (0.23, 0.93, 0.88), (0.23, 1.0, 0.96), (0.12, 1.0, 0.99), (0, 0.97, 1.0)]))
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    v = 1 - y
+    # 日が透けたような明るい緑のガラス。縦の細い光と、胴の色あせた紙
+    image = shade(flat((0.20, 0.74, 0.42), n, n), 0.80 + 0.35 * np.sin(x * np.pi * 4) ** 2)
+    for cx, w in ((0.12, 0.020), (0.37, 0.012), (0.62, 0.020), (0.87, 0.012)):
+        image = mix(image, (0.90, 1.0, 0.92), (1 - step(np.abs(x - cx), w * 0.5, w)) * step(v, 0.05, 0.10) * (1 - step(v, 0.82, 0.88)))
+    label = step(v, 0.17, 0.175) * (1 - step(v, 0.40, 0.405))
+    paper = shade(flat((0.95, 0.88, 0.66), n, n), 0.88 + noise(1601, 1.2, n, n) * 0.2)
+    paper = mix(paper, (0.82, 0.20, 0.14), step(0.018 - np.abs(v - 0.205), 0, 0.004) + step(0.018 - np.abs(v - 0.37), 0, 0.004))
+    image = image * (1 - label[..., None]) + paper * label[..., None]
+    save("bottle", image)
+
+
+def make_bottle_sounds():
+    """瓶が割れる : 硬く鋭い「パリン」→ 高く澄んだかけらが、はねて散る。素焼きの鉢より高く、余韻が長い"""
+    out = np.zeros(int(RATE * 1.5))
+    t = t_(0.30)
+    put(out, 0.0, np.tanh((hiss(0.30, 1610, 2500, 15000) * np.exp(-t * 42) * 1.6 + ringing(t, ((1850, 26, 0.7), (3120, 32, 0.6), (4870, 38, 0.5), (7300, 48, 0.3)))) * 1.6))
+    rng = np.random.default_rng(1611)
+    for i in range(38):
+        at = 0.01 + rng.random() ** 1.9 * 1.0
+        f = rng.uniform(2800, 7600)
+        put(out, at, ringing(t_(0.22), ((f, 26, 0.7), (f * 1.52, 36, 0.4), (f * 2.17, 50, 0.2))) * rng.uniform(0.06, 0.34) * (1.15 - at))
+    write_sound("chase-bottle-break", out, 0.95)
+
+
 def tinny(seconds, seed, pitch, decay, body=1.0):
     """薄い空き缶の響き : 高くて短い、わずかに濁った金属音"""
     t = t_(seconds)
@@ -1538,8 +1568,8 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_gear, make_umbrella):
+                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_bottle, make_gear, make_umbrella):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_fall_wind, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_fall_wind, make_robot_sounds, make_voices, make_noise_props, make_bottle_sounds, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):
         make()

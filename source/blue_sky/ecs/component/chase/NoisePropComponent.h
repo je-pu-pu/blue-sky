@@ -10,7 +10,7 @@ namespace blue_sky::ecs
 {
 
 /**
- * 触れると音が鳴る物（空き缶・植木鉢）
+ * 触れると音が鳴る物（空き缶・植木鉢・瓶）
  *
  * 位置は TransformComponent、敵に聞こえるかは同じ Entity の PerceivableComponent（鳴っている間だけ、聞こえる）
  */
@@ -20,16 +20,17 @@ struct NoisePropComponent : public core::ecs::Component
 	{
 		Can,	///< 空き缶 : 触れると転がる。拾って投げられる
 		Pot,	///< 植木鉢 : 触れると落ちて割れる
+		Bottle,	///< 瓶 : 植木鉢と同じく落ちて割れるほか、飛んできた物が当たると、その場で割れる
 	};
 
 	Kind kind = Kind::Can;
 	core::math::Vector home;				///< 最初に置いてある所
 	float home_yaw = 0.f;
-	core::math::Vector fall_direction;		///< 植木鉢が落ちていく向き
+	core::math::Vector fall_direction;		///< 植木鉢・瓶が落ちていく向き
 
 	core::math::Vector velocity;
 	bool  is_moving = false;
-	bool  is_broken = false;				///< 割れたか（植木鉢）
+	bool  is_broken = false;				///< 割れたか（植木鉢・瓶）
 	bool  is_held = false;					///< 手に持っているか（空き缶）
 	float yaw = 0.f, roll = 0.f;			///< 転がっている向きと、回った角度
 	float touch_timer = 0.f;				///< もう一度触れるまでの残り時間 (s)

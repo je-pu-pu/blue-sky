@@ -374,7 +374,7 @@ void reset_thrown_items( Game& game )
 	} );
 }
 
-/// 空き缶と植木鉢を、最初の所へ戻す
+/// 空き缶・植木鉢・瓶を、最初の所へ戻す
 void reset_noise_props( Game& game )
 {
 	game.entity_manager.for_each< NoisePropComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, NoisePropComponent& prop, core::ecs::TransformComponent& transform )
@@ -384,9 +384,7 @@ void reset_noise_props( Game& game )
 		prop.yaw = prop.home_yaw;
 		prop.roll = prop.touch_timer = prop.noise_timer = 0.f;
 		transform.transform.set_position( prop.home );
-		transform.scale = prop.kind == NoisePropComponent::Kind::Can
-			? Vector( noise_prop::can_length, noise_prop::can_radius * 2.f, noise_prop::can_radius * 2.f )
-			: Vector( noise_prop::pot_radius * 2.f, noise_prop::pot_height, noise_prop::pot_radius * 2.f );
+		transform.scale = noise_prop::get_scale( prop.kind );
 
 		for ( const auto id : prop.shards )
 		{

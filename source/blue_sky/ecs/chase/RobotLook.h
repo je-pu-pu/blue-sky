@@ -8,6 +8,13 @@ namespace blue_sky::ecs::robot
 {
 
 inline const core::math::Vector body_size( 0.62f, 1.30f, 0.40f );    ///< 胴の大きさ (m)
+constexpr float switch_radius = 0.30f;    ///< 背中のスイッチに石が当たったとみなす距離 (m)。見た目より少し甘くする
+
+/// 背中のスイッチの真ん中
+inline core::math::Vector get_switch_position( const core::math::Vector& feet, const core::math::Vector& forward )
+{
+	return feet - forward * ( body_size.z() * 0.5f + 0.05f ) + core::math::Vector( 0.f, 0.92f, 0.f );
+}
 
 /// 灯の色。画面の印は出さず、敵自身の光と動きで状態を示す
 inline core::math::Vector get_lamp_color( ai::AlertState state )

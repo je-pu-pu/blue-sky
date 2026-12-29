@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/ecs/chase/ChaseGame.h>
+#include <blue_sky/ecs/chase/Floor.h>
 
 #include <core/ecs/System.h>
 
@@ -11,7 +12,7 @@ namespace blue_sky::ecs
 {
 
 /**
- * 自分の動きの音 : 足音・板のきしみ・鉄板。敵に聞こえる広さと、耳に聞こえる大きさをそろえる
+ * 自分の動きの音 : 足音（床の素材と、しゃがむ・歩く・走るで変わる）・板のきしみ。敵に聞こえる広さと、耳に聞こえる大きさをそろえる
  */
 class PlayerNoiseSystem : public core::ecs::System< ChaseStageComponent, ChaseRunComponent >
 {
@@ -21,7 +22,7 @@ public:
 	void update() override;
 
 private:
-	void play_footstep( chase::Game& game, float volume ) const;    ///< 立っている所に合う足音を鳴らす
+	static string_t get_step_name( floor_kind::Floor floor, floor_kind::Step step, int foot );    ///< 足音の名前（床の素材・動き・左右）
 
 	core::physics::PhysicsManager* physics_manager_;
 	const core::TimeManager* time_manager_;

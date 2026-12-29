@@ -31,7 +31,7 @@ constexpr float pitch    = 14.f;     ///< 区画の間隔
 constexpr float building = 5.75f;    ///< 建物の 1 辺の半分
 constexpr float half     = 50.f;     ///< 外壁の内側の 1 辺の半分
 constexpr float lower_strip = 5.4f;  ///< 段のある建物の、低い方の幅（階段が収まる）
-constexpr float beam_width = 0.5f;   ///< 細い渡り道の幅
+constexpr float beam_width = 0.3f;   ///< 細い渡り道の幅。しゃがんで真ん中にいれば、風に吹かれても縁の手前で残る
 constexpr float beam_level = 5.f;    ///< その高さ（階）
 constexpr float item_level = 3.f;    ///< 品物の部屋の高さ（階）
 
@@ -186,6 +186,7 @@ struct Builder
 	{
 		const bool along_x = r.max_x - r.min_x > r.max_z - r.min_z;
 		l.blocks.push_back( { r, top - 0.14f, top, Paint::Iron, true, false } );
+		l.iron_floors.push_back( { r, top } );
 		if ( along_x )
 		{
 			detail::add_guard( l, { r.min_x + 0.02f, r.min_z + 0.01f, r.max_x - 0.02f, r.min_z + 0.05f }, top );
@@ -870,6 +871,20 @@ inline Layout make_large_layout()
 	};
 	for ( const auto& [ cx, cz ] : { std::pair{ -35.f, -28.f }, { -21.f, -38.f }, { -21.f, -14.f }, { -7.f, -28.f }, { -7.f, -40.f }, { 7.f, -31.5f }, { 21.f, -28.f }, { 21.f, -16.f }, { 35.f, -14.f },
 		{ -12.f, -10.f }, { 11.f, -3.f }, { 3.f, 11.5f }, { -11.f, 4.f }, { 2.f, 0.f }, { -20.f, 6.f }, { 20.f, -5.f }, { 7.f, 28.f }, { 7.f, 43.f }, { -7.f, 27.f }, { -21.f, 28.f }, { -35.f, 27.f }, { -35.f, 6.f }, { 21.f, 28.f }, { 35.f, 14.f } } ) { can( cx, cz ); }
+
+	// 石 : 開始の塔の上（見下ろして、すぐ試せる）・屋根・路地の隅
+	auto stone = [&] ( float cx, float cz, float y )
+	{
+		for ( int trial = 0; trial < 20; ++trial )
+		{
+			const float px = cx + b.random( -1.6f, 1.6f ), pz = cz + b.random( -1.6f, 1.6f );
+			if ( ! b.is_clear( Builder::around( px, pz, 0.3f ), y + 0.05f, y + 0.5f, false ) || ! b.has_floor( Builder::around( px, pz, 0.25f ), y ) ) { continue; }
+			l.stones.push_back( { px, y, pz } );
+			return;
+		}
+	};
+	l.stones.push_back( { l.spawn.x - 1.f, 6.f * storey, l.spawn.z - 0.5f } );
+	for ( const auto& [ cx, cz, level ] : { std::array{ -28.f, -42.f, 1.f }, { -28.f, -15.f, 1.f }, { 2.f, -25.f, 3.f }, { 25.f, -42.f, 1.f }, { 42.f, -14.f, 1.f }, { 32.f, 1.f, 1.f }, { -31.f, 1.f, 1.f }, { -28.f, 17.f, 2.f }, { 28.f, 15.f, 2.f }, { 14.f, 28.f, 1.f }, { -14.f, 42.f, 1.f }, { -35.f, -14.f, 0.f }, { 10.f, -7.f, 0.f }, { -9.f, 8.f, 0.f }, { 35.f, 28.f, 0.f }, { -21.f, 35.f, 0.f } } ) { stone( cx, cz, level * storey ); }
 
 	// 窓辺の棚の植木鉢
 	int pots = 0;

@@ -37,7 +37,7 @@ struct PostureComponent : public core::ecs::Component
 	// 足音（進んだ距離で鳴らす）
 	float foot_distance = 0.f;			///< 前の足音から進んだ距離 (m)
 	int   foot_count = 0;
-	float floor_step = 0.f;				///< 板・鉄板の上で、次の音までの距離 (m)
+	float floor_step = 0.f;				///< 板の上で、次にきしむまでの距離 (m)
 
 	/// 目の高さ (m)
 	float get_eye_height() const { return 1.5f - 0.7f * crouch * crouch * ( 3.f - 2.f * crouch ); }

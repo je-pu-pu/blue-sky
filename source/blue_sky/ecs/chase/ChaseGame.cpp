@@ -5,6 +5,8 @@
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
@@ -163,6 +165,31 @@ void say( Game& game, Enemy& enemy, const char_t* line )
 	sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( line ).c_str(), enemy.transform.transform.get_position() + Vector( 0.f, 1.4f, 0.f ) );
 }
 
+void neutralize( Enemy& enemy )
+{
+	// しゃべりかけた言葉が切れる（追っている間の声も）
+	sound_request::stop( enemy.entity, enemy.voice.get_sound_name( enemy.voice.line.empty() ? "chasing" : enemy.voice.line ).c_str() );
+	sound_request::play_at( enemy.entity, "neutralize", enemy.transform.transform.get_position() );
+
+	// もう 1 体が、倒れているのに気づくのは EnemySenseSystem
+	enemy.perception.downed = true;
+	enemy.alert.awareness = 0.f;
+	enemy.alert.state = ai::AlertState::Unaware;
+}
+
+void investigate( Enemy& enemy, const Vector& position )
+{
+	enemy.pursuit.since_detected = 0.6f;
+	enemy.pursuit.known_position = enemy.perception.last_seen_position = position;
+	enemy.perception.has_last_seen = true;
+	enemy.pursuit.has_arrived = false;
+	enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f;
+	enemy.pursuit.searched.clear();
+	enemy.pursuit.peek = SIZE_MAX;
+	enemy.alert.awareness = 0.69f;
+	enemy.alert.state = ai::AlertState::Searching;
+}
+
 void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 {
 	auto& run = game.run;
@@ -271,6 +298,25 @@ void fail_run( Game& game )
 namespace
 {
 
+/// 投げた物を片付け、落ちている石を戻す
+void reset_thrown_items( Game& game )
+{
+	const Vector underground( 0.f, -1000.f, 0.f );
+	game.entity_manager.for_each< ThrownItemComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, ThrownItemComponent& item, core::ecs::TransformComponent& transform )
+	{
+		item.phase = ThrownItemComponent::Phase::Rest;
+		item.noise_timer = 0.f;
+		item.effect.reset();
+		transform.transform.set_position( underground );
+	} );
+	game.entity_manager.for_each< StoneComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, StoneComponent& stone, core::ecs::TransformComponent& transform )
+	{
+		stone.is_taken = false;
+		transform.transform.set_position( stone.home );
+		for ( std::size_t i = 0; i < stone.extras.size(); ++i ) { if ( auto* t = find_transform( game, stone.extras[ i ] ) ) { t->transform.set_position( stone.extra_homes[ i ] ); } }
+	} );
+}
+
 /// 空き缶と植木鉢を、最初の所へ戻す
 void reset_noise_props( Game& game )
 {
@@ -308,11 +354,13 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.tool.carried.reset();
 	player.tool.umbrella_count = ToolComponent::umbrella_start;
 	player.tool.firework_count = ToolComponent::firework_start;
+	player.tool.stone_count = 0;
 	player.tool.held_can.reset();
 	player.tool.is_charging = false;
 	player.tool.charge = 0.f;
 	if ( player.tool.selected == ChaseItem::Can ) { player.tool.selected = ChaseItem::None; }
 	reset_noise_props( game );
+	reset_thrown_items( game );
 	player.health.hp = player.health.max;
 	player.health.fall_flash = 0.f;
 	player.fps.fall_speed = 0.f;
@@ -332,9 +380,8 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.posture.roof_noise_radius = 0.f;
 	player.view.timer = 0.f;
 	player.hiding.shutter = 0.f;
-	player.tool.throw_timer = 0.f;
+	player.tool.hint_timer = player.tool.sling_zoom = 0.f;
 	run.steal_timer = 0.f;
-	if ( auto* thrown = find_transform( game, player.tool.thrown_id ) ) { thrown->transform.set_position( Vector( 0.f, -1000.f, 0.f ) ); }
 	std::fill( run.gate_shift.begin(), run.gate_shift.end(), 0.f );
 	player.camera.eye_offset = Vector( 0.f, 1.5f, 0.f );
 	run.attacker = 0;

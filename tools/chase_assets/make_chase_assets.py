@@ -489,15 +489,6 @@ def make_lost():
     write_sound("chase-gun-lost", out, 0.7)
 
 
-def make_plate():
-    """鉄板を踏む : 薄い板がたわんで鳴る「ガン」。歩いても響くと分かる、金物の音"""
-    seconds = 0.45
-    t = t_(seconds)
-    out = sum(sweep(f + 0 * t) * np.exp(-t * d) * g for f, d, g in ((187, 11, 0.8), (431, 14, 0.5), (760, 18, 0.35), (1290, 26, 0.25)))
-    out[:len(t_(0.05))] += hiss(0.05, 250, 900, 5000) * np.exp(-t_(0.05) * 90)
-    write_sound("chase-plate", out * step(t, 0, 0.002), 0.75)
-
-
 def make_creak():
     """板の上を歩く : 木がきしむ「ギッ」。小刻みに引っかかりながら音程が上がる"""
     seconds = 0.38
@@ -588,26 +579,50 @@ def loop_noise(seconds, seed, low, high):
 
 # ---------------------------------------------------------------- 自分の音
 
+FLOORS = ("stone", "concrete", "wood", "iron", "tin")
+
+
+def floor_hit(floor, seconds, g, seed):
+    """床の素材ごとの、踏まれたときの響き（強さ 1）。自分とロボットの足音で共通"""
+    t = t_(seconds)
+    if floor == "stone":       # 敷石 : 硬く短い
+        return thud(seconds, 190 * g, 75 * g, 60, 45) * 0.9 + hiss(seconds, seed, 900, 5200) * np.exp(-t * 95) * 0.8
+    if floor == "concrete":    # 屋上 : 下が空いていて、こもって響く
+        return thud(seconds, 150 * g, 88 * g, 40, 19) + ringing(t, ((212 * g, 24, 0.5), (347 * g, 33, 0.3))) + hiss(seconds, seed, 700, 3500) * np.exp(-t * 70) * 0.5
+    if floor == "wood":        # 板 : 「コン」と鳴り、釘の所がきしむ
+        creak = sweep((430 + 160 * np.sin(2 * np.pi * 9 * t)) * g) * rustle(seconds, seed + 1, 300, 1800, 120) * np.exp(-t * 14)
+        return ringing(t, ((178 * g, 21, 0.9), (402 * g, 34, 0.6), (735 * g, 48, 0.3))) + hiss(seconds, seed, 500, 2600) * np.exp(-t * 85) * 0.5 + creak * 0.45
+    if floor == "iron":        # 鉄の階段・橋 : 踏み板が鳴り、手すりが長く震える
+        return ringing(t, ((233 * g, 8, 0.7), (518 * g, 10, 0.55), (911 * g, 13, 0.4), (1467 * g, 17, 0.3), (2690 * g, 26, 0.18))) + hiss(seconds, seed, 1200, 7000) * np.exp(-t * 90) * 0.8
+    # トタン : 薄い板がたわんで「ベコッ」と鳴り、びりびり震える
+    buckle = sweep((310 - 130 * np.minimum(1, t / 0.07)) * g) * np.exp(-t * 16)
+    rattle = hiss(seconds, seed, 1300, 6500) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 47 * g * t))) * np.exp(-t * 13)
+    return buckle * 0.9 + ringing(t, ((276 * g, 11, 0.5), (613 * g, 14, 0.5), (1190 * g, 18, 0.35))) + rattle * 0.55
+
+
 def make_steps():
-    """自分の足音 : 踏む物ごとに違う。かかとの当たりと、つま先のすれを 2 回に分ける。同じ音が続かないよう 3 つずつ"""
-    for k in range(3):
-        g = 1 + (k - 1) * 0.07
-        # 敷石 : 硬く短い
-        out = np.zeros(int(RATE * 0.22))
-        put(out, 0.0, thud(0.10, 190 * g, 75 * g, 60, 45) * 0.9 + hiss(0.10, 300 + k, 900, 5200) * np.exp(-t_(0.10) * 95) * 0.8)
-        put(out, 0.065, hiss(0.12, 310 + k, 1800, 7500) * np.exp(-t_(0.12) * 45) * 0.32)
-        write_sound(f"chase-step-stone-{k + 1}", out, 0.6)
-        # 屋根 : 下が空いていて、こもって響く
-        out = np.zeros(int(RATE * 0.30))
-        put(out, 0.0, thud(0.28, 150 * g, 88 * g, 40, 19) + ringing(t_(0.28), ((212 * g, 24, 0.5), (347 * g, 33, 0.3))))
-        put(out, 0.0, hiss(0.08, 320 + k, 700, 3500) * np.exp(-t_(0.08) * 70) * 0.5)
-        put(out, 0.08, rustle(0.14, 330 + k, 1500, 6000) * 0.25)
-        write_sound(f"chase-step-roof-{k + 1}", out, 0.6)
-        # 鉄の階段 : 踏み板が鳴り、手すりが震える
-        t = t_(0.55)
-        out = ringing(t, ((233 * g, 9, 0.7), (518 * g, 11, 0.55), (911 * g, 14, 0.4), (1467 * g, 18, 0.3), (2690 * g, 26, 0.18)))
-        out[:len(t_(0.05))] += hiss(0.05, 340 + k, 1200, 7000) * np.exp(-t_(0.05) * 90) * 0.9
-        write_sound(f"chase-step-iron-{k + 1}", out * step(t, 0, 0.001), 0.6)
+    """自分の足音 : 床の素材（5）× 動き（しゃがみ・歩き・走り）× 左右。動きは大きさだけでなく、足の着き方も違う
+
+    しゃがみ : かかとからそっと転がして、すれる音だけ　歩き : かかと → つま先　走り : つま先から強く当たり、蹴り出す
+    """
+    for f, floor in enumerate(FLOORS):
+        for k in range(2):
+            g, seed = 1 + (k - 0.5) * 0.09, 3000 + f * 20 + k
+            out = np.zeros(int(RATE * 0.42))
+            soft = band(floor_hit(floor, 0.34, g, seed), 60, 900)
+            put(out, 0.03, soft / np.abs(soft).max() * step(t_(0.34), 0, 0.03) * 0.55)
+            put(out, 0.0, rustle(0.24, seed + 5, 900, 4200, 70) * np.hanning(int(RATE * 0.24)) * 0.5)
+            write_sound(f"chase-step-{floor}-soft-{k + 1}", out, 0.45)
+
+            out = np.zeros(int(RATE * 0.55))
+            put(out, 0.0, floor_hit(floor, 0.45, g, seed))
+            put(out, 0.075, floor_hit(floor, 0.30, g * 1.13, seed + 7) * 0.35 + hiss(0.30, seed + 8, 1800, 7500) * np.exp(-t_(0.30) * 45) * 0.15)
+            write_sound(f"chase-step-{floor}-walk-{k + 1}", out, 0.6)
+
+            out = np.zeros(int(RATE * 0.62))
+            put(out, 0.0, np.tanh((floor_hit(floor, 0.55, g * 0.92, seed + 9) + thud(0.55, 170 * g, 55 * g, 45, 24) * 0.9) * 1.7))
+            put(out, 0.055, hiss(0.10, seed + 10, 1500, 8000) * np.exp(-t_(0.10) * 40) * 0.45)
+            write_sound(f"chase-step-{floor}-run-{k + 1}", out, 0.8)
 
 
 def make_moves():
@@ -822,14 +837,14 @@ def make_wind():
 
 def make_robot_sounds():
     """足音・追いかけている間のうなり・倒れる音"""
-    for k in range(2):
-        g = 1 + k * 0.09
-        out = np.zeros(int(RATE * 0.34))
-        t = t_(0.12)
-        put(out, 0.0, sweep((260 + 240 * t / 0.12) * g) * np.hanning(len(t)) * 0.22)      # 膝の動力
-        put(out, 0.09, thud(0.22, 150 * g, 58 * g, 45, 20) * 1.2 + ringing(t_(0.22), ((342 * g, 24, 0.4), (787 * g, 32, 0.25))))
-        put(out, 0.09, hiss(0.06, 480 + k, 1000, 5000) * np.exp(-t_(0.06) * 85) * 0.5)
-        write_sound(f"chase-robot-step-{k + 1}", out, 0.7)
+    for f, floor in enumerate(FLOORS):
+        for k in range(2):
+            g = 1 + k * 0.09
+            out = np.zeros(int(RATE * 0.55))
+            t = t_(0.12)
+            put(out, 0.0, sweep((260 + 240 * t / 0.12) * g) * np.hanning(len(t)) * 0.22)      # 膝の動力
+            put(out, 0.09, thud(0.40, 150 * g, 58 * g, 45, 20) * 1.2 + floor_hit(floor, 0.40, g * 0.8, 480 + f * 4 + k) * 0.9)    # 重い体が、床を鳴らす
+            write_sound(f"chase-robot-step-{floor}-{k + 1}", out, 0.75)
 
     # 追う : 動力が唸り、回る警告灯と同じ速さで脈を打つ。ちょうど 1 秒で繰り返す
     t = t_(1.0)
@@ -956,7 +971,7 @@ def make_robot():
 # ---------------------------------------------------------------- 触れると音が鳴る物（空き缶・植木鉢）
 
 def write_model(name, faces):
-    """faces : 外から見て左回りの面。頂点は（位置・法線・UV）。Y が上"""
+    """faces : 外から見て左回りの面。頂点は（位置・法線・UV）。Y が上。読み込むと Z の符号が反対になる（ゲームは左手系）"""
     v, vn, vt, f = [], [], [], []
     for face in faces:
         row = []
@@ -1103,6 +1118,173 @@ def make_noise_props():
     write_sound("chase-pot-break", out, 0.95)
 
 
+# ---------------------------------------------------------------- 投げる物・パチンコ・背中のスイッチ・鐘・滑車
+
+def sphere(rows=8, sides=12, radius=0.5, bump=None):
+    """球（中心が原点）。bump( 向き ) で、向きごとの半径の割合を変えられる"""
+    faces = []
+    def at(i, j):
+        a, b = np.pi * i / rows, 2 * np.pi * j / sides
+        n = np.array([np.sin(a) * np.sin(b), np.cos(a), np.sin(a) * np.cos(b)])
+        r = radius * (bump(np.array([np.sin(a) * np.sin(b % (2 * np.pi)), np.cos(a), np.sin(a) * np.cos(b)])) if bump else 1.0)
+        return n * r, n, (j / sides, 1 - i / rows)
+    for i in range(rows):
+        for j in range(sides):
+            quad = [at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), at(i, j)]
+            faces.append([q for k, q in enumerate(quad) if not (i == rows - 1 and k == 1) and not (i == 0 and k == 2)])
+    return faces
+
+
+def tube(points, radii, sides=10, v0=0.0, v1=1.0):
+    """点の列を通る管（両端は閉じる）"""
+    points = [np.array(p, float) for p in points]
+    rings = []
+    for i, p in enumerate(points):
+        d = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
+        d /= np.linalg.norm(d)
+        x = np.cross(d, (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (0.0, 1.0, 0.0))
+        x /= np.linalg.norm(x)
+        y = np.cross(d, x)
+        v = v0 + (v1 - v0) * i / (len(points) - 1)
+        rings.append(([(p + (x * np.cos(t) + y * np.sin(t)) * radii[i], x * np.cos(t) + y * np.sin(t), (k / sides, v)) for k, t in enumerate(np.linspace(0, 2 * np.pi, sides + 1))], p, d, v))
+    faces = []
+    for (a, *_), (b, *_) in zip(rings, rings[1:]):
+        for k in range(sides):
+            faces.append([a[k], a[k + 1], b[k + 1], b[k]])
+    for (ring, p, d, v), sign in ((rings[0], -1), (rings[-1], 1)):
+        for k in range(sides):
+            tri = [(p, d * sign, (0.5, v)), (ring[k][0], d * sign, ring[k][2]), (ring[k + 1][0], d * sign, ring[k + 1][2])]
+            faces.append(tri if sign > 0 else tri[::-1])
+    return faces
+
+
+def torus(ring, thick, sides=28, around=8, flat_y=1.0):
+    """横に寝た輪（中心が原点、輪の軸が Y）"""
+    faces = []
+    def at(i, j):
+        a, b = 2 * np.pi * i / sides, 2 * np.pi * j / around
+        out = np.array([np.sin(a), 0, np.cos(a)])
+        n = out * np.cos(b) + np.array([0, np.sin(b), 0])
+        return out * (ring + thick * np.cos(b)) + np.array([0, thick * flat_y * np.sin(b), 0]), n, (i / sides * 4, j / around)
+    for i in range(sides):
+        for j in range(around):
+            faces.append([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)])
+    return faces
+
+
+def make_gear():
+    """石・煙玉・ネズミ花火・パチンコ・背中のスイッチ・鐘・滑車と、飛ぶ道の印（粒・輪）の形と絵"""
+    rng = np.random.default_rng(1200)
+    lumps = [(v / np.linalg.norm(v), rng.uniform(-0.22, 0.12)) for v in rng.normal(size=(14, 3))]
+    write_model("chase-stone", [[((p[0], p[1] * 0.72, p[2]), n, uv) for p, n, uv in f] for f in sphere(9, 14, 0.5, lambda d: 1 + sum(g * max(0.0, float(d @ c)) ** 6 for c, g in lumps))])
+    fuse = tube([(0, 0.46, 0), (0.05, 0.62, 0.02), (0.16, 0.74, 0.03)], (0.045, 0.045, 0.03), 8, 0.96, 1.0)
+    write_model("chase-smoke-ball", sphere(10, 16) + fuse)
+    write_model("chase-rat-firework", torus(0.38, 0.12) + tube([(0.38, 0.05, 0.05), (0.46, 0.10, 0.20), (0.44, 0.22, 0.36)], (0.035, 0.035, 0.02), 8, 0.9, 1.0))
+    write_model("chase-slingshot", tube([(0, -0.5, 0.0), (0, -0.25, 0.01), (0, 0.0, 0)], (0.075, 0.062, 0.07), 12) + tube([(0, -0.03, 0), (-0.13, 0.12, 0), (-0.24, 0.30, 0), (-0.25, 0.48, 0)], (0.065, 0.055, 0.05, 0.052), 12) + tube([(0, -0.03, 0), (0.13, 0.12, 0), (0.24, 0.30, 0), (0.25, 0.48, 0)], (0.065, 0.055, 0.05, 0.052), 12))
+    # 背中のスイッチ : 丸い押しボタン。ゲームの中では、奥（z = 0）から手前（-z）へ出っ張る（ファイルの中では +z）
+    button = lathe([(0.5, 0, 0.1), (0.5, 0.62, 0.4), (0.44, 0.82, 0.5), (0.28, 0.95, 0.7), (0, 1.0, 1.0)], 24)
+    write_model("chase-button", [[((p[0], -p[2], p[1]), (n[0], -n[2], n[1]), uv) for p, n, uv in f] for f in button])
+    # 鐘 : つり下げる所が原点
+    write_model("chase-bell", lathe([(0, -0.92, 0.0), (0.42, -0.92, 0.1), (0.50, -1.0, 0.16), (0.47, -0.82, 0.3), (0.34, -0.50, 0.55), (0.29, -0.22, 0.75), (0.17, -0.08, 0.9), (0, -0.04, 1.0)], 24) + sphere(6, 10, 0.10) + [[((p[0], p[1] - 1.0, p[2]), n, uv) for p, n, uv in f] for f in sphere(6, 10, 0.11)])
+    write_model("chase-bead", sphere(6, 10))
+    write_model("chase-ring", torus(0.43, 0.07, 32, 6, 0.5))
+
+    n = 256
+    y, x = np.mgrid[0:n, 0:n] / n
+    v = 1 - y
+    image = shade(flat((0.56, 0.55, 0.53), n, n), 0.6 + noise(1210, 1.1, n, n) * 0.85)
+    save("stone", mix(image, (0.80, 0.78, 0.72), step(noise(1211, 1.5, n, n), 0.62, 0.78) * 0.6))
+    image = shade(flat((0.30, 0.38, 0.34), n, n), 0.8 + noise(1212, 1.2, n, n) * 0.4)    # 煙玉 : 灰緑の紙玉に、白い帯
+    image = mix(image, (0.92, 0.90, 0.80), step(0.07 - np.abs(v - 0.5), 0, 0.01))
+    save("smoke-ball", mix(image, (0.85, 0.72, 0.45), step(v, 0.955, 0.965)))
+    stripe = step(np.abs((x * 3 + v) % 1.0 - 0.5), 0.27, 0.29)                              # ネズミ花火 : 赤い紙に、金の斜め帯
+    image = mix(shade(flat((0.90, 0.14, 0.10), n, n), 0.85 + noise(1213, 1.2, n, n) * 0.3), (1.0, 0.80, 0.22), stripe)
+    save("rat-firework", image)
+    grain = np.abs(np.sin((v * 5 + noise(1214, 1.5, n, n) * 2.2) * np.pi * 3))
+    save("sling-wood", shade(flat((0.66, 0.40, 0.20), n, n), 0.72 + grain * 0.35 + noise(1215, 0.9, n, n) * 0.15))
+    save("brass", shade(flat((0.86, 0.62, 0.22), n, n), 0.70 + noise(1216, 1.4, n, n) * 0.55) * (1 - 0.35 * step(noise(1217, 1.6, n, n), 0.60, 0.80))[..., None])
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    hazard = step(np.abs(((x + y) * 5) % 1.0 - 0.5), 0.24, 0.26)                            # スイッチの台 : 黄と黒の縞。遠くからでも背中と分かる
+    r = np.hypot(x - 0.5, y - 0.5)
+    image = mix(flat((0.10, 0.10, 0.11), n, n), (1.0, 0.80, 0.06), hazard)
+    image = mix(image, (0.90, 0.92, 0.95), 1 - step(r, 0.455, 0.465))
+    image = mix(image, (0.20, 0.20, 0.23), 1 - step(r, 0.405, 0.415))
+    save("switch-plate", shade(image, 0.85 + noise(1218, 1.3, n, n) * 0.3))
+
+    # 火花 : 細い筋・星・丸い粒。どれも白く光り、縁だけ透ける
+    tile = 128
+    yy, xx = np.mgrid[0:tile, 0:tile] / (tile / 2) - 1 + 1 / tile
+    r = np.hypot(xx, yy)
+    dots_ = [np.exp(-(xx * 9) ** 2 - (yy * 1.6) ** 2 * 2), np.exp(-r * 7) + np.exp(-(np.abs(xx) * 26 + np.abs(yy) * 3)) + np.exp(-(np.abs(yy) * 26 + np.abs(xx) * 3)), np.exp(-(r * 3.2) ** 2), np.exp(-(xx * 6) ** 2 - ((yy + 0.2) * 1.5) ** 2 * 2)]
+    sheet = np.ones((tile * 2, tile * 2, 4))
+    for i, d in enumerate(dots_):
+        sheet[(i // 2) * tile:(i // 2 + 1) * tile, (i % 2) * tile:(i % 2 + 1) * tile, 3] = np.clip(d * 1.4, 0, 1) * (1 - step(r, 0.8, 0.98))
+    Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(TEXTURE / "spark.png", optimize=True)
+    print("画像を書いた : spark.png")
+
+
+def make_gear_sounds():
+    """パチンコ（引く・放つ・石が当たる・ロボットの体に当たる）、ネズミ花火、鐘、滑車"""
+    # 引く : ゴムが伸びてきしむ。高さが上がっていく
+    t = t_(0.95)
+    out = sweep(150 + 260 * (t / 0.95) ** 1.3 + 18 * np.sin(2 * np.pi * 27 * t)) * rustle(0.95, 1300, 200, 2200, 90) * 1.4 + hiss(0.95, 1302, 600, 3000) * 0.10
+    write_sound("chase-sling-pull", out * step(t, 0, 0.08), 0.42)
+    # 放つ : ゴムが戻って「パチン」、石が風を切る
+    out = np.zeros(int(RATE * 0.42))
+    put(out, 0.0, ringing(t_(0.2), ((310, 30, 0.9), (742, 42, 0.5))) * (1 + 0.6 * np.sin(2 * np.pi * 70 * t_(0.2))) + hiss(0.2, 1305, 1200, 8000) * np.exp(-t_(0.2) * 95))
+    put(out, 0.02, hiss(0.34, 1306, 900, 5200) * np.exp(-t_(0.34) * 11) * 0.4)
+    write_sound("chase-sling-shot", out, 0.75)
+    out = np.zeros(int(RATE * 0.30))
+    put(out, 0.0, ringing(t_(0.16), ((1650, 60, 0.6), (2480, 80, 0.4), (610, 45, 0.5))) + hiss(0.16, 1308, 1500, 9000) * np.exp(-t_(0.16) * 150))
+    put(out, 0.10, ringing(t_(0.12), ((1830, 75, 0.25),)))
+    write_sound("chase-stone-hit", out, 0.7)
+    out = np.zeros(int(RATE * 0.16))
+    put(out, 0.0, rustle(0.08, 1310, 700, 3200, 90) * 0.6)
+    put(out, 0.05, ringing(t_(0.10), ((1450, 85, 0.6),)) * 0.7)
+    write_sound("chase-stone-pick", out, 0.35)
+    # 体に当たって、はじかれた
+    write_sound("chase-robot-clang", ringing(t_(0.6), ((386, 9, 0.8), (871, 12, 0.6), (1624, 16, 0.45), (2950, 25, 0.25))) + hiss(0.6, 1312, 1200, 8000) * np.exp(-t_(0.6) * 110), 0.85)
+    # 背中のスイッチが押された
+    out = np.zeros(int(RATE * 0.5))
+    put(out, 0.0, click(1314, 900, 0.08) * 1.2 + thud(0.08, 260, 110, 50, 40))
+    put(out, 0.09, click(1315, 1350, 0.06))
+    t = t_(0.34)
+    put(out, 0.12, (np.sin(2 * np.pi * 880 * t) * (t < 0.12) + np.sin(2 * np.pi * 587 * t) * (t >= 0.12)) * 0.4 * np.exp(-t * 4))
+    write_sound("chase-switch", out, 0.85)
+
+    # ネズミ花火 : 「シュルシュルシュル」と回りながら鳴き、最後に「パン！」（3 秒）
+    out = np.zeros(int(RATE * 3.7))
+    t = t_(3.0)
+    turn = 9 + 7 * np.minimum(1, t / 1.2)
+    phase = np.cumsum(turn) / RATE
+    whirl = 0.5 + 0.5 * np.sin(2 * np.pi * phase)
+    squeal = sweep(1500 + 900 * whirl + 500 * np.sin(2 * np.pi * 1.3 * t) + 300 * t)
+    put(out, 0.0, (hiss(3.0, 1320, 1800, 11000) * (0.35 + 0.65 * whirl) + squeal * 0.35 * whirl) * step(t, 0, 0.12) * (0.75 + 0.25 * step(t, 2.2, 2.9)))
+    rng = np.random.default_rng(1321)
+    for i in range(70):
+        put(out, rng.uniform(0.05, 2.95), hiss(0.012, 1330 + i, 3000, 11000) * np.exp(-t_(0.012) * 320) * rng.uniform(0.3, 0.9))
+    bang = np.tanh((thud(0.5, 260, 55, 28, 12) * 1.3 + hiss(0.5, 1322, 200, 8000) * np.exp(-t_(0.5) * 26)) * 2.8)
+    put(out, 3.0, bang * 1.9)
+    for at, gain in ((3.10, 0.45), (3.21, 0.28), (3.36, 0.15)):
+        put(out, at, band(bang, 90, 1900) * gain)
+    write_sound("chase-rat-firework", out, 0.95)
+
+    # 鐘 : 長く響く。わずかに高さの違う響きがうなる
+    t = t_(3.2)
+    out = ringing(t, ((523, 1.3, 0.8), (525.6, 1.4, 0.6), (1046, 1.9, 0.5), (1258, 2.3, 0.5), (1571, 2.8, 0.35), (2093, 3.6, 0.3), (2790, 5.0, 0.2), (3560, 8, 0.12))) + hiss(3.2, 1340, 2000, 9000) * np.exp(-t * 130) * 0.7
+    write_sound("chase-bell", out, 0.95)
+
+    # 滑車 : 綱の上を車が走る。ちょうど 1 秒で繰り返す
+    t = t_(1.0)
+    out = loop_noise(1.0, 1350, 500, 4200) * (0.65 + 0.35 * np.sin(2 * np.pi * 24 * t)) + sum(np.sin(2 * np.pi * 92 * k * t + k) / k for k in range(1, 9)) * 0.22 + np.sin(2 * np.pi * 1180 * t) * (0.5 + 0.5 * np.sin(2 * np.pi * 24 * t)) * 0.12
+    write_sound("chase-zipline", out, 0.6, True)
+    out = np.zeros(int(RATE * 0.5))
+    put(out, 0.0, click(1352, 720, 0.12) + ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35)))[:int(RATE * 0.12)])
+    put(out, 0.06, ringing(t_(0.4), ((330, 11, 0.5), (805, 15, 0.35))))
+    write_sound("chase-zipline-grab", out, 0.7)
+
+
 if __name__ == "__main__":
     TEXTURE.mkdir(parents=True, exist_ok=True)
     if "--only" in sys.argv:    # 名前を挙げた物だけ作り直す（例 : --only steel iron）
@@ -1111,8 +1293,8 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props):
+                 make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear):
         make()
-    for make in (make_aim, make_lost, make_plate, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props):
+    for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds):
         make()

@@ -46,7 +46,10 @@ void BinocularsSystem::update()
 	player.tool.zoom += ( zooms[ player.tool.zoom_step ] - player.tool.zoom ) * ( 1.f - std::exp( - dt * 14.f ) );
 
 	// 視野は、画面に大きく写る割合（tan）で決める。目に当てる途中は、その間をなめらかに通る
-	const float magnify = std::pow( player.tool.zoom, player.tool.binoculars * player.tool.binoculars * ( 3.f - 2.f * player.tool.binoculars ) );
+	// パチンコを引いて狙う間は、少しだけ寄る（遠くの背中のスイッチを狙えるように）
+	const float aim = player.tool.is_charging && player.tool.charge_item == ChaseItem::Slingshot ? player.tool.charge : 0.f;
+	player.tool.sling_zoom += ( aim - player.tool.sling_zoom ) * ( 1.f - std::exp( - dt * 9.f ) );
+	const float magnify = std::pow( player.tool.zoom, player.tool.binoculars * player.tool.binoculars * ( 3.f - 2.f * player.tool.binoculars ) ) * ( 1.f + 1.1f * player.tool.sling_zoom );
 	const float half = std::atan( std::tan( ::math::degree_to_radian( player.tool.default_fov * 0.5f ) ) / magnify );
 	player.camera.fov = half * 2.f * 180.f / 3.14159265f;
 	player.fps.look_rate = 1.f / magnify;

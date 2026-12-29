@@ -1,6 +1,7 @@
 #include "EnemyFootstepSystem.h"
 
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/chase/Floor.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
@@ -20,10 +21,10 @@ void EnemyFootstepSystem::update()
 	auto& game = * found;
 	auto& enemies = game.enemies;
 
-	for ( auto& enemy : enemies ) { update_enemy( enemy ); }
+	for ( auto& enemy : enemies ) { update_enemy( game, enemy ); }
 }
 
-void EnemyFootstepSystem::update_enemy( chase::Enemy& enemy ) const
+void EnemyFootstepSystem::update_enemy( const chase::Game& game, chase::Enemy& enemy ) const
 {
 	const float dt = time_manager_->get_delta_time();
 	const Vector pos = enemy.footing.position;
@@ -35,7 +36,10 @@ void EnemyFootstepSystem::update_enemy( chase::Enemy& enemy ) const
 	if ( enemy.footing.step_distance >= 1.4f )
 	{
 		enemy.footing.step_distance = 0.f;
-		sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( ++enemy.footing.step_count % 2 ? "step1" : "step2" ).c_str(), pos );
+
+		// 踏んでいる床の素材で音が変わるので、見えなくても、どこを歩いているかが分かる。追ってくるときは、強く踏む
+		const string_t sound = string_t( "step-" ) + floor_kind::get_name( floor_kind::get_floor( game.stage, pos ) ) + ( ++enemy.footing.step_count % 2 ? "-1" : "-2" );
+		sound_request::play_at_volume( enemy.entity, enemy.voice.get_sound_name( sound.c_str() ).c_str(), enemy.alert.state == ai::AlertState::Alarmed ? 1.f : 0.75f );
 	}
 }
 

@@ -17,7 +17,13 @@
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
-#include <blue_sky/ecs/system/chase/CanThrowSystem.h>
+#include <blue_sky/ecs/chase/RobotLook.h>
+#include <blue_sky/ecs/chase/Throwing.h>
+#include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
+#include <blue_sky/ecs/system/chase/FocusSystem.h>
+#include <blue_sky/ecs/system/chase/ThrownItemSystem.h>
+#include <blue_sky/ecs/system/chase/ThrowSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
 
@@ -28,11 +34,13 @@
 #include <core/physics/PhysicsManager.h>
 
 #include <algorithm>
+#include <cmath>
 
 // ---- 追いかけっこ : System を 1 つずつ動かし、コンポーネントに書かれた結果で確かめる ----
 
 using namespace blue_sky::ecs;
 using blue_sky::ai::AlertState;
+namespace chase_stage = blue_sky::chase_stage;
 using core::math::Vector;
 
 namespace
@@ -69,7 +77,7 @@ struct ChaseFixture
 		player->add_component< HealthComponent >();
 		player->add_component< PostureComponent >();
 		player->add_component< HidingComponent >();
-		player->add_component< ToolComponent >()->thrown_id = get_id( create( Vector( 0.f, -1000.f, 0.f ) ) );
+		player->add_component< ToolComponent >();
 		player->add_component< FocusComponent >();
 		player->add_component< ViewMoveComponent >();
 		player->add_component< ChaseInputComponent >();
@@ -96,9 +104,6 @@ struct ChaseFixture
 		enemy->add_component< SoundComponent >();
 		stage->enemies.push_back( get_id( enemy ) );
 
-		auto* firework = create( Vector( 0.f, -1000.f, 0.f ) );
-		firework->add_component< PerceivableComponent >();
-		stage->firework_id = get_id( firework );
 		stage->smoke_id = get_id( create( Vector( 0.f, -1000.f, 0.f ) ) );
 		stage->item_id = get_id( create( Vector( 0.f, 1.f, 1.f ) ) );
 		stage->item_position = Vector( 0.f, 1.f, 1.f );
@@ -127,6 +132,30 @@ struct ChaseFixture
 		return e;
 	}
 
+	/// 投げて飛ばす物を足す
+	core::ecs::Entity* add_thrown( ChaseItem item )
+	{
+		auto* e = create( Vector( 0.f, -1000.f, 0.f ) );
+		e->add_component< ThrownItemComponent >()->item = item;
+		auto* perceivable = e->add_component< PerceivableComponent >();
+		perceivable->is_hidden = true;
+		perceivable->is_minor = item == ChaseItem::Slingshot;
+		e->add_component< SoundComponent >();
+		return e;
+	}
+
+	/// 左ボタンを frames 回押し続けて離す（ThrowSystem が 1 番）
+	void hold( int frames )
+	{
+		auto g = game();
+		g.player.input.use = g.player.input.use_held = true;
+		run( 1 );
+		g.player.input.use = false;
+		run( 1, frames );
+		g.player.input.use_held = false;
+		run( 1 );
+	}
+
 	/// 物を動かしたり足したりした後に、物理の世界へ伝える（進めはしない）
 	void sync() { manager.update( 0, 0 ); }
 
@@ -141,6 +170,8 @@ struct ChaseFixture
 		return std::any_of( r.begin(), r.end(), [&] ( const auto& x ) { return x.name == name; } );
 	}
 };
+
+Vector position_of( const core::ecs::Entity* e ) { return e->get_component< core::ecs::TransformComponent >()->transform.get_position(); }
 
 } // namespace
 
@@ -261,36 +292,45 @@ TEST( ChaseSystemsTest, 警報は_決めた距離より遠くの敵には届か�
 	}
 }
 
-TEST( ChaseSystemsTest, 細い渡り道の風は_前ぶれの後に吹き_立っていると縁を越え_しゃがめば耐えられる )
+TEST( ChaseSystemsTest, 細い渡り道の風は_前ぶれの後に吹き_しゃがめばぎりぎり残り_歩くと落ち_走るともっと流される )
 {
-	for ( const bool is_crouched : { false, true } )
+	constexpr float half_width = 0.15f;
+	float drifts[ 3 ] = {};
+	for ( const int step : { 0, 1, 2 } )    // しゃがむ・歩く・走る
 	{
 		ChaseFixture f;
 		f.player->add_component< BalanceComponent >();
 		f.manager.add_system< BalanceSystem >( 1, & f.time );
 		auto g = f.game();
-		g.stage.beams.push_back( { { -8.f, -0.25f, 8.f, 0.25f }, 0.f } );
-		g.player.posture.is_crouched = is_crouched;
+		g.stage.beams.push_back( { { -8.f, - half_width, 8.f, half_width }, 0.f } );
+		g.player.posture.is_crouched = step == 0;
+		g.player.posture.is_moving = true;
+		g.player.posture.stamina.is_running = step == 2;
 
-		float drift = 0.f;
+		float z = 0.f;
 		int warned = -1, pushed = -1;
-		for ( int i = 0; i < 60 * 4; ++i )
+		const int frames = step == 0 ? 60 * 60 : 60 * 4;    // しゃがむ方は、1 分のあいだ何度吹かれても落ちないこと
+		for ( int i = 0; i < frames; ++i )
 		{
 			f.run( 1 );
 			if ( warned < 0 && f.has_sound( f.player, "gust" ) ) { warned = i; }
-			if ( pushed < 0 && g.player.fps.push.length() > 0.f ) { pushed = i; }
+			if ( pushed < 0 && g.player.fps.push.length() > 0.2f * ( step == 0 ? 0.2f : 1.f ) ) { pushed = i; }
 			EXPECT_FLOAT_EQ( g.player.fps.push.x(), 0.f ) << "押されるのは、渡り道に直角な向きだけ";
-			drift += g.player.fps.push.z() / 60.f;
+			z += g.player.fps.push.z() / 60.f;
+			drifts[ step ] = std::max( drifts[ step ], std::abs( z ) );
+			if ( step == 0 ) { g.player.transform.transform.set_position( Vector( 0.f, 0.f, z ) ); }
 		}
 		ASSERT_GE( warned, 0 );
 		EXPECT_GT( pushed - warned, 45 ) << "音がしてから吹くまでに、身構える間がある";
-		if ( is_crouched ) { EXPECT_LT( std::abs( drift ), 0.15f ); }
-		else               { EXPECT_GT( std::abs( drift ), 0.5f ); }
 
 		g.player.transform.transform.set_position( Vector( 0.f, 0.f, 3.f ) );
 		f.run( 1 );
 		EXPECT_FLOAT_EQ( g.player.fps.push.length(), 0.f ) << "降りれば押されない";
 	}
+	EXPECT_LT( drifts[ 0 ], half_width );
+	EXPECT_GT( drifts[ 0 ], half_width * 0.6f ) << "しゃがんでも、縁の近くまで流される";
+	EXPECT_GT( drifts[ 1 ], half_width * 3.f );
+	EXPECT_GT( drifts[ 2 ], drifts[ 1 ] * 1.5f );
 }
 
 TEST( ChaseSystemsTest, 自分の足音は_走ると敵に聞こえ_歩くと聞こえない )
@@ -303,24 +343,57 @@ TEST( ChaseSystemsTest, 自分の足音は_走ると敵に聞こえ_歩くと聞
 
 	walk( 3.f, 60 );
 	EXPECT_FALSE( g.player.perceivable.emitting_noise );
-	EXPECT_TRUE( f.has_sound( f.player, "step-stone-2" ) );
+	EXPECT_TRUE( f.has_sound( f.player, "step-stone-walk-2" ) );
 
 	g.player.posture.stamina.is_running = true;
-	walk( 5.f, 10 );
+	walk( 5.f, 60 );
 	EXPECT_TRUE( g.player.perceivable.emitting_noise );
 
 	f.run( 1, 2 );
 	EXPECT_FALSE( g.player.perceivable.emitting_noise ) << "立ち止まれば、走るキーを押していても静か";
 
-	// 鉄板の上は、歩いても響く
+	EXPECT_TRUE( f.has_sound( f.player, "step-stone-run-1" ) || f.has_sound( f.player, "step-stone-run-2" ) );
+
+	// トタンの上は、歩いても響く。しゃがめば、近くにしか聞こえない
 	g.player.posture.stamina.is_running = false;
 	g.stage.noisy_floors.push_back( { -100.f, -100.f, 100.f, 100.f } );
-	walk( 3.f, 10 );
+	walk( 3.f, 60 );
 	EXPECT_TRUE( g.player.perceivable.emitting_noise );
-	EXPECT_TRUE( f.has_sound( f.player, "plate" ) );
+	EXPECT_NEAR( g.player.perceivable.noise_loudness, 0.75f, 0.001f );
+	EXPECT_TRUE( f.has_sound( f.player, "step-tin-walk-1" ) );
+	g.player.posture.is_crouched = true;
+	walk( 1.f, 130 );
+	EXPECT_LT( g.player.perceivable.noise_loudness, 0.4f );
+	EXPECT_TRUE( f.has_sound( f.player, "step-tin-soft-1" ) );
 }
 
-TEST( ChaseSystemsTest, 敵の足音は_歩いた長さで鳴る )
+TEST( ChaseSystemsTest, 床の素材は_場所と高さで決まり_響く素材ほど遠くまで聞こえる )
+{
+	using floor_kind::Floor;
+	using floor_kind::Step;
+	ChaseStageComponent stage;
+	const chase_stage::Rect r = { -1.f, -1.f, 1.f, 1.f };
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 0.f, 0.f ) ), Floor::Stone );
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 3.2f, 0.f ) ), Floor::Concrete );
+	stage.stairs = { r };
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 1.f, 0.f ) ), Floor::Iron );
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 0.f, 0.f ) ), Floor::Stone ) << "階段の下の地面";
+	stage.noisy_floors = { r };
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 0.f, 0.f ) ), Floor::Tin );
+	stage.iron_floors = { { r, 9.6f } };
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 9.6f, 0.f ) ), Floor::Iron );
+	stage.beams = { { r, 16.f } };
+	EXPECT_EQ( floor_kind::get_floor( stage, Vector( 0.f, 16.f, 0.f ) ), Floor::Wood );
+
+	for ( const auto floor : floor_kind::all )
+	{
+		EXPECT_LE( floor_kind::get_noise_radius( floor, Step::Sneak ), floor_kind::get_noise_radius( floor, Step::Walk ) );
+		EXPECT_LT( floor_kind::get_noise_radius( floor, Step::Walk ), floor_kind::get_noise_radius( floor, Step::Run ) );
+		EXPECT_LE( floor_kind::get_noise_radius( floor, Step::Sneak ), 3.f ) << "しゃがめば、どの床でも近くにしか聞こえない";
+	}
+}
+
+TEST( ChaseSystemsTest, 敵の足音は_歩いた長さで鳴り_床の素材で変わる )
 {
 	ChaseFixture f;
 	f.manager.add_system< EnemyFootstepSystem >( 1, & f.time );
@@ -330,27 +403,187 @@ TEST( ChaseSystemsTest, 敵の足音は_歩いた長さで鳴る )
 	g.enemies[ 0 ].entity->get_component< SoundComponent >()->requests.clear();
 	for ( int i = 1; i <= 60; ++i ) { g.enemies[ 0 ].footing.position = Vector( 0.05f * i, 0.f, 0.f ); f.run( 1 ); }
 	EXPECT_EQ( f.enemy->get_component< SoundComponent >()->requests.size(), 2u ) << "3m 歩けば、1.4m ごとに 2 回";
+	EXPECT_TRUE( f.has_sound( f.enemy, "step-stone-1-0" ) );
+
+	g.stage.stairs.push_back( { -100.f, -100.f, 100.f, 100.f } );
+	for ( int i = 1; i <= 60; ++i ) { g.enemies[ 0 ].footing.position = Vector( 3.f + 0.05f * i, 1.f, 0.f ); f.run( 1 ); }
+	EXPECT_TRUE( f.has_sound( f.enemy, "step-iron-1-0" ) );
 }
 
-TEST( ChaseSystemsTest, 花火は_投げてから落ちた所で鳴る )
+TEST( ChaseSystemsTest, 花火は_狙った向きへ_押した長さだけ飛び_落ちた所から走り回って鳴る )
+{
+	auto land = [] ( int frames, float yaw )
+	{
+		ChaseFixture f;
+		f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+		auto* firework = f.add_thrown( ChaseItem::Firework );
+		auto g = f.game();
+		g.player.tool.selected = ChaseItem::Firework;
+		g.player.fps.yaw = yaw;
+		f.hold( frames );
+		auto& state = * firework->get_component< ThrownItemComponent >();
+		auto& noise = * firework->get_component< PerceivableComponent >();
+		EXPECT_EQ( g.player.tool.firework_count, ToolComponent::firework_start - 1 );
+		f.run( 2 );
+		EXPECT_FALSE( noise.emitting_noise ) << "まだ飛んでいる";
+		for ( int i = 0; i < 300 && state.phase == ThrownItemComponent::Phase::Flying; ++i ) { f.run( 2 ); }
+		const Vector p = position_of( firework );
+		f.run( 2 );
+		EXPECT_TRUE( noise.emitting_noise );
+		EXPECT_GT( noise.noise_loudness, 2.f );
+		EXPECT_TRUE( ChaseFixture::has_sound( firework, "firework" ) );
+		f.run( 2, 60 );
+		const Vector q = position_of( firework );
+		EXPECT_GT( ( q - p ).length(), 0.05f ) << "じっとしていない";
+		EXPECT_LT( ( q - p ).length(), 3.f );
+		EXPECT_NEAR( q.y(), 0.f, 0.1f );
+		f.run( 2, 150 );
+		EXPECT_FALSE( noise.emitting_noise ) << "3 秒で鳴り終わる";
+		EXPECT_EQ( state.phase, ThrownItemComponent::Phase::Rest );
+		return p;
+	};
+	const Vector tap = land( 1, 0.f ), full = land( 60, 0.f ), side = land( 60, 1.5708f );
+	EXPECT_LT( tap.z(), 4.f );
+	EXPECT_GT( full.z(), tap.z() + 6.f );
+	EXPECT_GT( side.x(), 6.f );
+	EXPECT_NEAR( side.z(), 0.f, 0.6f );
+}
+
+TEST( ChaseSystemsTest, 煙玉は_落ちた床の上に煙が立ち_5秒で消える )
 {
 	ChaseFixture f;
-	f.manager.add_system< ToolSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+	f.add_thrown( ChaseItem::Smoke );
+	f.add_wall( Vector( 0.f, 1.f, 8.f ), Vector( 4.f, 1.f, 5.f ) );    // 高さ 2m の台
+	f.sync();
 	auto g = f.game();
-	auto& noise = * f.manager.find( g.stage.firework_id )->get_component< PerceivableComponent >();
-	g.player.tool.selected = ChaseItem::Firework;
+	auto* smoke = chase::find_transform( g, g.stage.smoke_id );
+	g.player.tool.selected = ChaseItem::Smoke;
+	g.player.fps.pitch = -0.6f;
+	f.hold( 45 );
+	f.run( 2, 120 );
+	EXPECT_NEAR( smoke->transform.get_position().y(), 2.f + 1.2f, 0.2f ) << "台の上に落ちたら、台の上";
+	EXPECT_GT( g.player.tool.smoke_timer, 3.f );
+	f.run( 2, 300 );
+	EXPECT_LT( smoke->transform.get_position().y(), -100.f );
+}
 
-	g.player.input.use = true;
+TEST( ChaseSystemsTest, 投げる操作は_どの道具も同じで_見えた飛ぶ道のとおりに飛ぶ )
+{
+	for ( const auto item : { ChaseItem::Firework, ChaseItem::Smoke, ChaseItem::Slingshot } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+		auto* e = f.add_thrown( item );
+		auto g = f.game();
+		g.enemies[ 0 ].transform.transform.set_position( Vector( 30.f, 0.f, 30.f ) );
+		g.player.tool.selected = item;
+		g.player.tool.stone_count = 3;
+		g.player.fps.pitch = -0.3f;
+
+		g.player.input.use = g.player.input.use_held = true;
+		f.run( 1 );
+		g.player.input.use = false;
+		f.run( 1, 30 );
+		EXPECT_TRUE( g.player.tool.is_charging );
+		EXPECT_NEAR( g.player.tool.charge, 0.5f, 0.02f );
+		const auto launch = throwing::get_launch( f.physics, g.player, item, g.player.tool.charge );
+		g.player.input.use_held = false;
+		f.run( 1 );
+		EXPECT_FALSE( g.player.tool.is_charging );
+		for ( int i = 1; i <= 30; ++i )
+		{
+			f.run( 2 );
+			EXPECT_LT( ( position_of( e ) - launch.at( i / 60.f ) ).length(), 0.12f ) << static_cast< int >( item ) << " : " << i;
+		}
+	}
+}
+
+TEST( ChaseSystemsTest, すぐ離したときは_長く押した場合の道を見せ_一度長く押したら見せない )
+{
+	ChaseFixture f;
+	f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+	for ( int i = 0; i < 4; ++i ) { f.add_thrown( ChaseItem::Slingshot ); }
+	auto g = f.game();
+	g.player.tool.selected = ChaseItem::Slingshot;
+	g.player.tool.stone_count = 4;
+
+	f.hold( 1 );
+	EXPECT_GT( g.player.tool.hint_timer, 1.f );
+	EXPECT_EQ( g.player.tool.hint_item, ChaseItem::Slingshot );
+	f.run( 1, 90 );
+	EXPECT_FLOAT_EQ( g.player.tool.hint_timer, 0.f );
+
+	f.hold( 45 );
+	EXPECT_TRUE( g.player.tool.has_held );
+	f.hold( 1 );
+	EXPECT_FLOAT_EQ( g.player.tool.hint_timer, 0.f );
+	EXPECT_EQ( g.player.tool.stone_count, 1 );
+}
+
+TEST( ChaseSystemsTest, パチンコは_遠くから背中のスイッチを押して止め_正面から当てると気づかれる )
+{
+	for ( const bool is_back : { true, false } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+		auto* stone = f.add_thrown( ChaseItem::Slingshot );
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		enemy.transform.transform.set_position( Vector( 0.f, 0.f, 25.f ) );
+		if ( is_back )
+		{
+			core::math::Quaternion away;
+			away.set_yaw_pitch_roll( 0.f, 0.f, 0.f );
+			enemy.transform.transform.set_rotation( away );
+		}
+		g.player.tool.selected = ChaseItem::Slingshot;
+		g.player.tool.stone_count = 1;
+		g.player.fps.pitch = std::atan2( 1.5f - 0.92f, 25.f ) - 0.045f;    // 落ちるぶん、少し上を狙う
+		f.hold( 60 );
+		f.run( 2, 90 );
+
+		EXPECT_EQ( enemy.perception.downed, is_back );
+		EXPECT_EQ( ChaseFixture::has_sound( stone, is_back ? "switch" : "robot-clang" ), true );
+		if ( ! is_back )
+		{
+			EXPECT_EQ( enemy.alert.state, AlertState::Searching );
+			EXPECT_NEAR( enemy.pursuit.known_position.z(), 0.f, 0.1f ) << "撃った人のいた方を調べに来る";
+		}
+		EXPECT_EQ( g.player.tool.stone_count, 0 );
+	}
+}
+
+TEST( ChaseSystemsTest, 石は_拾うと3つ増えて_やり直すと戻る )
+{
+	ChaseFixture f;
+	f.manager.add_system< FocusSystem >( 1 );
+	f.manager.add_system< InteractSystem >( 2 );
+	auto* stone = f.create( Vector( 0.f, 0.05f, 1.2f ) );
+	stone->add_component< StoneComponent >()->home = Vector( 0.f, 0.05f, 1.2f );
+	auto g = f.game();
+	g.stage.item_position = Vector( 50.f, 0.f, 0.f );
+	g.stage.stones.push_back( ChaseFixture::get_id( stone ) );
+	g.player.fps.pitch = 0.85f;
+
 	f.run( 1 );
-	g.player.input = {};
-	EXPECT_FALSE( noise.emitting_noise ) << "まだ飛んでいる";
+	ASSERT_EQ( g.player.focus.kind, FocusComponent::Kind::Stone );
+	g.player.input.interact = true;
+	f.run( 2 );
+	g.player.input.interact = false;
+	EXPECT_EQ( g.player.tool.stone_count, 3 );
+	EXPECT_EQ( g.player.tool.selected, ChaseItem::Slingshot );
+	f.run( 1 );
+	EXPECT_EQ( g.player.focus.kind, FocusComponent::Kind::None ) << "拾った石は、もう無い";
 
-	f.run( 1, 30 );
-	EXPECT_TRUE( noise.emitting_noise );
-	EXPECT_NEAR( f.manager.find( g.stage.firework_id )->get_component< core::ecs::TransformComponent >()->transform.get_position().z(), 8.f, 0.1f );
-
-	f.run( 1, 200 );
-	EXPECT_FALSE( noise.emitting_noise ) << "3 秒で鳴り終わる";
+	chase::reset( f.physics, g );
+	EXPECT_EQ( g.player.tool.stone_count, 0 );
+	EXPECT_NEAR( position_of( stone ).z(), 1.2f, 0.001f );
 }
 
 TEST( ChaseSystemsTest, 盗むだけでは警報は鳴らず_仕掛けに触れると鳴って門が閉まる )
@@ -463,8 +696,6 @@ core::ecs::Entity* add_noise_prop( ChaseFixture& f, NoisePropComponent::Kind kin
 	return e;
 }
 
-Vector position_of( const core::ecs::Entity* e ) { return e->get_component< core::ecs::TransformComponent >()->transform.get_position(); }
-
 constexpr float can_y = noise_prop::can_radius + 0.002f;
 
 } // namespace
@@ -542,7 +773,7 @@ TEST( ChaseSystemsTest, 空き缶は_長く押すほど遠くへ飛び_右クリ
 	auto throw_can = [] ( int frames, bool cancels )
 	{
 		ChaseFixture f;
-		f.manager.add_system< CanThrowSystem >( 1, & f.physics, & f.time );
+		f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
 		f.manager.add_system< NoisePropSystem >( 2, & f.physics, & f.time );
 		auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 0.f, can_y, 0.f ) );
 		can->get_component< NoisePropComponent >()->is_held = true;
@@ -612,19 +843,14 @@ TEST( ChaseSystemsTest, 敵は_空き缶の音を調べに行くが_見えてい
 TEST( ChaseSystemsTest, 花火は_数に限りがあり_やり直すと戻る )
 {
 	ChaseFixture f;
-	f.manager.add_system< ToolSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+	for ( int i = 0; i < 4; ++i ) { f.add_thrown( ChaseItem::Firework ); }
 	auto g = f.game();
 	g.player.tool.selected = ChaseItem::Firework;
 
 	int thrown = 0;
-	for ( int i = 0; i < 5; ++i )
-	{
-		g.player.input.use = true;
-		f.run( 1 );
-		g.player.input.use = false;
-		if ( g.player.tool.throw_timer > 0.f ) { ++thrown; }
-		f.run( 1, 40 );
-	}
+	for ( int i = 0; i < 5; ++i ) { f.hold( 5 ); }
+	f.manager.for_each< ThrownItemComponent >( [&] ( core::ecs::EntityId, const ThrownItemComponent& t ) { thrown += t.phase == ThrownItemComponent::Phase::Flying ? 1 : 0; } );
 	EXPECT_EQ( ToolComponent::firework_start, thrown );
 
 	auto* can = add_noise_prop( f, NoisePropComponent::Kind::Can, Vector( 2.f, can_y, 0.f ) );
@@ -660,13 +886,13 @@ TEST( ChaseSystemsTest, 捕まると_気づかれた瞬間を見せ直してか�
 	// 音で気づかれた : 上から見下ろす。天井があれば、その下から
 	f.add_wall( Vector( 0.f, 3.f, 0.f ), Vector( 5.f, 0.1f, 5.f ) );
 	f.sync();
-	chase::record_notice( g, nullptr, "plate" );
+	chase::record_notice( g, nullptr, "step-tin-walk-1" );
 	chase::fail_run( g );
 	f.run( 1, 90 );
 	EXPECT_TRUE( g.run.is_replaying );
 	EXPECT_LT( g.run.replay_eye.y(), 2.9f );
 	EXPECT_GT( g.run.replay_eye.y(), 1.5f );
-	EXPECT_TRUE( ChaseFixture::has_sound( f.player, "plate" ) );
+	EXPECT_TRUE( ChaseFixture::has_sound( f.player, "step-tin-walk-1" ) );
 	g.player.input.use = true;
 	f.run( 1 );
 	EXPECT_TRUE( g.is_playing() ) << "クリックで飛ばせる";

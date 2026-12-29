@@ -2,6 +2,7 @@
 
 #include <Scene/ChaseBurst.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
+#include <blue_sky/ecs/component/chase/AimArcComponent.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
 #include <core/TimeManager.h>
@@ -127,6 +128,27 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 	place( 1, enemy.body.lamp_position[ 0 ], head_yaw, head_pitch );
 	place( 5, enemy.body.lamp_position[ 1 ], head_yaw, 0.f );
 	place( 6, enemy.body.lamp_position[ 2 ], yaw, 0.f );
+
+	// 背中のスイッチ : 押されると引っ込んで消える。石が当たる道で狙うと、明るく光る
+	{
+		const auto* arc = player.entity->get_component< AimArcComponent >();
+		const bool is_aimed = arc && arc->target == enemy.index;
+		enemy.body.button += std::clamp( ( is_down ? 1.f : 0.f ) - enemy.body.button, -4.f * dt, 14.f * dt );
+		const Vector back = feet - forward * ( body->scale.z() * 0.5f ) + Vector( 0.f, 0.92f * rise, 0.f );
+		place( 7, back - forward * 0.012f, yaw, 0.f );
+
+		auto& part = enemy.body.parts[ 8 ];
+		if ( auto* button = chase::find_transform( game, part.entity_id ) )
+		{
+			core::math::Quaternion q;
+			q.set_yaw_pitch_roll( yaw, 0.f, 0.f );
+			button->transform.set_rotation( q );
+			button->transform.set_position( back - forward * 0.03f );
+			button->scale = Vector( part.size.x(), part.size.y() * ( std::max )( 0.3f, rise ), part.size.z() * ( 1.f - 0.75f * enemy.body.button ) );
+		}
+		const float p = is_down ? 0.35f : is_aimed ? 2.6f + 0.8f * std::sin( enemy.body.clock * 16.f ) : 1.15f + 0.35f * std::sin( enemy.body.clock * 3.f );
+		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", core::Color( 1.25f * p, 0.13f * p + ( is_aimed ? 0.35f : 0.f ), 0.10f * p, 1.f ) ); }
+	}
 
 	const Vector lamp = robot::get_lamp_color( state );
 	constexpr std::size_t lamp_parts[] = { 1, 5, 6 };

@@ -1,6 +1,15 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\chase\AimArcSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ThrownItemSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\chase\Throwing.cpp">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\BalanceSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -10,10 +19,10 @@
     <ClCompile Include="blue_sky\ecs\system\chase\HideoutViewSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\chase\HeldCanSystem.cpp">
+    <ClCompile Include="blue_sky\ecs\system\chase\HeldItemSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\chase\CanThrowSystem.cpp">
+    <ClCompile Include="blue_sky\ecs\system\chase\ThrowSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\DebrisSystem.cpp">
@@ -656,6 +665,33 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scene\ChaseSparks.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\AimArcSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ThrownItemSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\HeldItemComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\AimArcComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\StoneComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ThrownItemComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\Throwing.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\Floor.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\BalanceSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
@@ -677,10 +713,10 @@
     <ClInclude Include="Scene\ChaseHideoutInterior.h">
       <Filter>Scene</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\chase\HeldCanSystem.h">
+    <ClInclude Include="blue_sky\ecs\system\chase\HeldItemSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\chase\CanThrowSystem.h">
+    <ClInclude Include="blue_sky\ecs\system\chase\ThrowSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\DebrisSystem.h">

@@ -43,8 +43,8 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< core::ecs::EntityId > trap_marks;		///< 仕掛けの見た目
 	std::vector< core::math::Vector > trap_mark_positions;	///< その底の中心（trap_marks と同順）
 	std::vector< core::ecs::EntityId > cans;			///< 拾って投げられる空き缶
-	core::ecs::EntityId firework_id = 0;				///< 花火の音源（使わないときは地下に置く）
-	core::ecs::EntityId smoke_id = 0;					///< 視線を遮る煙の球（同上）
+	std::vector< core::ecs::EntityId > stones;			///< 落ちている石（ひと山ずつ）
+	core::ecs::EntityId smoke_id = 0;					///< 視線を遮る煙の球（使わないときは地下に置く）
 	std::vector< core::ecs::EntityId > gate_doors;
 	std::vector< core::math::Vector > gate_door_positions;	///< 閉じたときの底の中心（gate_doors と同順）
 	std::vector< float > gate_door_heights;				///< 開くときに上がる高さ（同上）
@@ -58,6 +58,7 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< chase_stage::Plank > planks;
 	std::vector< chase_stage::Rect > noisy_floors;
 	std::vector< chase_stage::Rect > stairs;
+	std::vector< chase_stage::Beam > iron_floors;		///< 鉄の橋
 	std::vector< chase_stage::Hideout > hideouts;
 	std::vector< std::size_t > hideout_interiors;		///< 隠れ場所ごとの、中から見た形の番号（同じ形は使い回す）
 	std::vector< chase_stage::Beam > beams;				///< 高い所の、細い渡り道

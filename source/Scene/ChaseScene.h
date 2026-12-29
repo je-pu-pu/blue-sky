@@ -64,11 +64,11 @@ private:
 	void load_sounds();
 	void add_systems();
 	void create_player( const chase_stage::Layout& layout );
-	void create_tools();							///< 花火の音源・煙・品物・投げた道具
+	void create_tools();							///< 煙・品物・投げて飛ぶ物・手に持った物・飛ぶ道
 	void create_ground( const chase_stage::Layout& layout );
 	void create_hideout_interiors( const chase_stage::Layout& layout );	///< 隠れ場所の、中から見た形
 	void create_figure();							///< 気づかれた瞬間を見せ直すときの、自分の姿
-	void create_noise_props( const chase_stage::Layout& layout );	///< 触れると音が鳴る空き缶と植木鉢
+	void create_noise_props( const chase_stage::Layout& layout );	///< 触れると音が鳴る空き缶と植木鉢、拾える石
 	core::ecs::Entity* spawn_round_model( const char* model, const char* texture, const core::math::Vector& scale, core::graphics::ShaderHandle* shader = nullptr );	///< 丸い物（モデルの UV でテクスチャを貼る）
 	void create_blocks( const chase_stage::Layout& layout );
 	void create_gates( const chase_stage::Layout& layout );

@@ -158,6 +158,7 @@
 - [ ] シーンを替えるたびに、シェーダーの Handle が 32〜38 個ずつ残る（`enemy_ai_test` でも起きる。100m のステージより前からの問題の見込みで、原因は未調査）
 - [ ] 後でする（まだ始めない。メモだけ）: 動くこと自体の気持ちよさ（手本はミラーズエッジ）。2026-12-29、game セッションから届いた要望
 - [ ] 面白さが固まったら、画像と音を実写・録音の素材や手描きに替えるか決める
+- [ ] **ステージの情報を、C++ のコードからファイルに外部化する**（2026-12-29、利用者の依頼。いまの追いかけっこの作業がすべて終わった後でよい）: 建物・敵の配置と巡回・隠れ場所・缶や石・仕掛けを、`ChaseStageLayout.h`・`ChaseStageLayoutLarge.h` ではなくファイルに置き、ビルドせずに簡単に書き換えられるようにする。本編の `*.stage.toml` の仕組みに寄せるのが第一候補。配置のテストは、ファイルを読んで確かめる形にする
 - [ ] ほかの検証ステージの床の当たりは 1 辺 1000m の箱で、接地の判定が場所によって外れる（追いかけっこだけ 80m にして直した）
 - [x] 広いステージ `enemy_ai_test_large`・ビルの外壁テクスチャ・仮サウンド・PortAudio の自前 3D（方向＋距離）
 - [x] **今の develop へ取り込み**（2026-11-11、ブランチ `feature/enemy-ai-navmesh-port`）: 上の navmesh 以降（07-06〜08-02）は `feature/enemy-ai-navmesh` で作っていた。今の作りに合わせて変えた所 : 捕まった・やられたときの瞬間移動は PhysicsManager に窓口を足さず `RigidBody::set_world_transform`（シーンの `teleport_player`）、システムはコンストラクタで物理・時間を受け取る（ジェットの燃料は `FpsPlayerControlSystem` の 3 つ目の引数の TimeManager）、モデルはハンドル、位置のある音は `Scene::resolve`、スクショは GameMain の imgui の窓をやめて `dev/DevTools` の F11 だけ、Recast & Detour は git の管理外のまま `tools/x64-deps/README.md` の ④・ライセンスの表示を足した。ビルの拡大のため `TransformComponent` に `scale` を足した（RenderSystem が掛ける）

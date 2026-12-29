@@ -4,10 +4,12 @@
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
+#include <blue_sky/ecs/component/chase/StoneComponent.h>
 
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace blue_sky::ecs
@@ -31,10 +33,11 @@ void InteractSystem::update()
 	case FocusComponent::Kind::Item:        steal( game ); break;
 	case FocusComponent::Kind::Hideout:     chase::begin_hiding( game, player.focus.hideout ); break;
 	case FocusComponent::Kind::Can:         pick_can( game ); break;
+	case FocusComponent::Kind::Stone:       pick_stone( game ); break;
 	case FocusComponent::Kind::Leave:       leave_hideout( game ); break;
 	case FocusComponent::Kind::Drop:        player.tool.carried.reset(); break;
 	case FocusComponent::Kind::DownedEnemy: player.tool.carried = static_cast< core::ecs::EntityId >( enemies[ player.focus.enemy ].entity->get_id() ); break;
-	case FocusComponent::Kind::EnemyBack:   neutralize( enemies[ player.focus.enemy ] ); break;
+	case FocusComponent::Kind::EnemyBack:   press_switch( enemies[ player.focus.enemy ] ); break;
 	default: break;
 	}
 }
@@ -84,6 +87,30 @@ void InteractSystem::pick_can( chase::Game& game ) const
 	sound_request::play( game.player.entity, "can-pick" );
 }
 
+void InteractSystem::pick_stone( chase::Game& game ) const
+{
+	auto& tool = game.player.tool;
+	auto* entity = game.entity_manager.find( game.stage.stones[ game.player.focus.stone ] );
+	auto* stone = entity ? entity->get_component< StoneComponent >() : nullptr;
+	if ( ! stone || stone->is_taken || tool.stone_count >= ToolComponent::stone_max ) { return; }
+
+	const Vector underground( 0.f, -1000.f, 0.f );
+	stone->is_taken = true;
+	entity->get_component< core::ecs::TransformComponent >()->transform.set_position( underground );
+	for ( const auto id : stone->extras ) { if ( auto* t = chase::find_transform( game, id ) ) { t->transform.set_position( underground ); } }
+
+	tool.stone_count = ( std::min )( ToolComponent::stone_max, tool.stone_count + StoneComponent::count );
+	tool.selected = ChaseItem::Slingshot;    // すぐに撃てるよう、パチンコに持ち替える
+	tool.switch_timer = 0.15f;
+	sound_request::play( game.player.entity, "stone-pick" );
+}
+
+void InteractSystem::press_switch( chase::Enemy& enemy ) const
+{
+	sound_request::play_at( enemy.entity, "switch", enemy.transform.transform.get_position() + Vector( 0.f, 1.f, 0.f ) );
+	chase::neutralize( enemy );
+}
+
 void InteractSystem::leave_hideout( chase::Game& game ) const
 {
 	auto& stage = game.stage;
@@ -93,18 +120,6 @@ void InteractSystem::leave_hideout( chase::Game& game ) const
 	player.hiding.timer = 0.3f;
 	chase::begin_view_move( player, player.hiding.timer );
 	sound_request::play( player.entity, stage.hideouts[ player.hiding.hideout ].is_soft ? "hide-boxes" : "hide-locker" );
-}
-
-void InteractSystem::neutralize( chase::Enemy& enemy ) const
-{
-	// しゃべりかけた言葉が切れる（追っている間の声も）
-	sound_request::stop( enemy.entity, enemy.voice.get_sound_name( enemy.voice.line.empty() ? "chasing" : enemy.voice.line ).c_str() );
-	sound_request::play_at( enemy.entity, "neutralize", enemy.transform.transform.get_position() );
-
-	// もう 1 体が、倒れているのに気づくのは EnemySenseSystem
-	enemy.perception.downed = true;
-	enemy.alert.awareness = 0.f;
-	enemy.alert.state = ai::AlertState::Unaware;
 }
 
 } // namespace blue_sky::ecs

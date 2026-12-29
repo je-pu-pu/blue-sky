@@ -20,7 +20,7 @@ public:
 	void update() override;
 
 private:
-	void update_enemy( chase::Enemy& enemy ) const;
+	void update_enemy( const chase::Game& game, chase::Enemy& enemy ) const;
 
 	const core::TimeManager* time_manager_;
 

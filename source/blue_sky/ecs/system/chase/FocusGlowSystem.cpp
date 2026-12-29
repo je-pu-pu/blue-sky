@@ -46,6 +46,7 @@ std::size_t FocusGlowSystem::get_focused_object( const chase::Game& game ) const
 	case FocusComponent::Kind::DownedEnemy: return 1 + player.focus.enemy;
 	case FocusComponent::Kind::Hideout:     return 1 + enemies.size() + player.focus.hideout;
 	case FocusComponent::Kind::Can:         return 1 + enemies.size() + game.stage.hideouts.size() + player.focus.can;
+	case FocusComponent::Kind::Stone:       return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + player.focus.stone;
 	default:                      return player.focus.glow.size();
 	}
 }

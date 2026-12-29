@@ -120,6 +120,12 @@ void begin_hiding( Game& game, std::size_t hideout );
 /// 敵が言葉を言う（前の言葉は止める。tools/chase_assets/robot_voice.py の LINES）
 void say( Game& game, Enemy& enemy, const char_t* line );
 
+/// 背中のスイッチが押されて、しばらく動かなくなる
+void neutralize( Enemy& enemy );
+
+/// position を調べに行かせる（プレイヤーを見つけたわけではないので、赤にはしない）
+void investigate( Enemy& enemy, const core::math::Vector& position );
+
 /// 警報 : 門を閉じ、敵を position へ向かわせる。1 回の中で鳴るのは 1 度だけ
 void raise_alarm( Game& game, const string_t& cause, const core::math::Vector& position );
 

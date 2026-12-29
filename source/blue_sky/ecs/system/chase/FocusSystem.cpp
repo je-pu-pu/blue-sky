@@ -68,6 +68,15 @@ void FocusSystem::update()
 		if ( ( p - eye ).length() < 2.3f && consider( FocusComponent::Kind::Can, p ) ) { player.focus.can = i; }
 	}
 
+	// 石 : パチンコの玉になる
+	for ( std::size_t i = 0; i < stage.stones.size() && player.tool.stone_count < ToolComponent::stone_max; ++i )
+	{
+		const auto* stone = chase::find_transform( game, stage.stones[ i ] );
+		if ( ! stone ) { continue; }
+		const Vector p = stone->transform.get_position();
+		if ( ( p - eye ).length() < 2.3f && consider( FocusComponent::Kind::Stone, p ) ) { player.focus.stone = i; }
+	}
+
 	// 敵 : 倒れていれば運ぶ（屋根の見張りは運べない）。背後からなら倒す（条件は InteractSystem と同じ）
 	for ( auto& enemy : enemies )
 	{

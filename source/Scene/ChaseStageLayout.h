@@ -181,6 +181,8 @@ struct Layout
 
 	std::vector< Point > cans;          ///< 路地に落ちている空き缶（触れると転がる。拾って投げられる）。y は床の高さ
 	std::vector< Pot > pots;
+	std::vector< Point > stones;        ///< 落ちている石（パチンコの玉。ひと山ずつ拾う）。y は床の高さ
+	std::vector< Beam > iron_floors;    ///< 鉄の橋（足音が変わる）
 
 	Rect crawl_hole{};                  ///< しゃがまないと通れない穴（敵は通れない）
 	std::vector< Rect > low_walls;      ///< しゃがむと隠れられる低い壁
@@ -678,6 +680,9 @@ inline Layout make_layout()
 		{ 5.4f, 0.f, 9.3f },                                                     // 北東の建物の中
 		{ -2.9f, 0.f, -9.7f },                                                   // 南の路地
 	};
+	// 石 : 開始の塔の上（見下ろして、すぐ試せる）と、路地の隅
+	l.stones = { { -5.1f, lookout_height, 4.3f }, { 11.9f, 0.f, 3.9f }, { -11.9f, 0.f, 4.6f }, { 4.4f, 0.f, -11.9f }, { -5.f, 0.f, 12.f } };
+
 	// 窓辺の棚に置いた鉢 : 壁に寄って歩くと当たる。しゃがめば、棚の下を通れる
 	auto sill = [&] ( const Rect& r, float fall_x, float fall_z )
 	{

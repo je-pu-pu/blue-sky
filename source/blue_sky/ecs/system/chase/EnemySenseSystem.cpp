@@ -95,15 +95,8 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 
 		// 花火の音など。プレイヤーを追うのをやめて、そちらを見に行く
 		// プレイヤーを見つけたわけではないので、赤（見つけて追っている）にはしない
-		enemy.pursuit.since_detected = 0.6f;
-		enemy.pursuit.known_position = Vector( enemy.perception.last_seen_position.x(), 0.f, enemy.perception.last_seen_position.z() );
-		if ( const auto floor = chase::find_floor( * physics_manager_, player, enemy.perception.last_seen_position + Vector( 0.f, 0.3f, 0.f ), 8.f ) ) { enemy.pursuit.known_position.set_y( * floor ); }
-		enemy.alert.awareness = 0.69f;
-		enemy.alert.state = ai::AlertState::Searching;
-		enemy.pursuit.has_arrived = false;
-		enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f;
-		enemy.pursuit.searched.clear();
-		enemy.pursuit.peek = SIZE_MAX;
+		const Vector heard = enemy.perception.last_seen_position;
+		chase::investigate( enemy, Vector( heard.x(), chase::find_floor( * physics_manager_, player, heard + Vector( 0.f, 0.3f, 0.f ), 8.f ).value_or( 0.f ), heard.z() ) );
 	}
 	// 仲間が倒れているのに気づいたら、そこを調べに行く。プレイヤーを追っている間は、そちらが先
 	else if ( enemy.alert.state != ai::AlertState::Alarmed && enemy.pursuit.since_detected > 3.f )
@@ -135,15 +128,7 @@ void EnemySenseSystem::find_downed_enemy( chase::Game& game, chase::Enemy& enemy
 
 		other.pursuit.is_body_found = true;
 		debug_log( "[追いかけっこ] 倒れている仲間に気づいた" + string_t( enemy.sentry ? "（見張り）" : "" ) );
-		enemy.pursuit.since_detected = 0.6f;
-		enemy.pursuit.known_position = enemy.perception.last_seen_position = body;
-		enemy.perception.has_last_seen = true;
-		enemy.pursuit.has_arrived = false;
-		enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f;
-		enemy.pursuit.searched.clear();
-		enemy.pursuit.peek = SIZE_MAX;
-		enemy.alert.awareness = 0.69f;
-		enemy.alert.state = ai::AlertState::Searching;
+		chase::investigate( enemy, body );
 	}
 }
 

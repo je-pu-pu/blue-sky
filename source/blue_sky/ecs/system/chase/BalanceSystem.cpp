@@ -56,7 +56,9 @@ void BalanceSystem::update()
 		return;
 	}
 
-	const float steady = player.posture.is_crouched ? 0.25f : 1.f;    // しゃがむと、体の揺れも小さい
+	const bool is_crouched = player.posture.is_crouched, is_running = player.posture.stamina.is_running && player.posture.is_moving;
+	const float steady = is_crouched ? 0.25f : is_running ? 1.6f : 1.f;    // しゃがむと体の揺れも小さく、走ると大きい
+	const bool along_x = beam->rect.max_x - beam->rect.min_x > beam->rect.max_z - beam->rect.min_z;
 	float roll = ( 0.024f * std::sin( balance->time * 1.7f ) + 0.012f * std::sin( balance->time * 3.1f + 1.f ) ) * steady;
 
 	if ( balance->gust_time < 0.f )
@@ -64,7 +66,6 @@ void BalanceSystem::update()
 		balance->gust_timer -= dt;
 		if ( balance->gust_timer <= 0.f )
 		{
-			const bool along_x = beam->rect.max_x - beam->rect.min_x > beam->rect.max_z - beam->rect.min_z;
 			const float side = std::uniform_real_distribution< float >( -1.f, 1.f )( game.run.random ) < 0.f ? -1.f : 1.f;
 			balance->wind = along_x ? Vector( 0.f, 0.f, side ) : Vector( side, 0.f, 0.f );
 			balance->gust_time = 0.f;
@@ -81,14 +82,22 @@ void BalanceSystem::update()
 
 		if ( t > 0.f && t < 1.f )
 		{
-			// 立ったまま何もしないと、縁から落ちる。風上へ歩くか、しゃがめば耐えられる
-			player.fps.push = balance->wind * ( std::sin( t * 3.1415927f ) * ( player.posture.is_crouched ? 0.12f : 1.15f ) );
+			// 風 1 回で流される長さ : しゃがむと約 0.11m（縁の手前でぎりぎり残る）・歩くと約 0.7m・走ると約 1.2m（足が浮くので、踏ん張れない）
+			player.fps.push = balance->wind * ( std::sin( t * 3.1415927f ) * ( is_crouched ? BalanceComponent::crouch_push : is_running ? BalanceComponent::run_push : BalanceComponent::walk_push ) );
 		}
 		if ( t >= 1.f )
 		{
 			balance->gust_time = -1.f;
 			balance->gust_timer = std::uniform_real_distribution< float >( 2.2f, 4.f )( game.run.random );
 		}
+	}
+
+	// しゃがんでいれば、風の合間に、板をつかんで真ん中へ戻る。続けて同じ向きに吹かれても落ちない
+	if ( is_crouched && player.fps.push.length() <= 0.f )
+	{
+		const float off = along_x ? ( beam->rect.min_z + beam->rect.max_z ) * 0.5f - ppos.z() : ( beam->rect.min_x + beam->rect.max_x ) * 0.5f - ppos.x();
+		const float back = std::clamp( off * 4.f, -0.12f, 0.12f );
+		player.fps.push = along_x ? Vector( 0.f, 0.f, back ) : Vector( back, 0.f, 0.f );
 	}
 
 	player.fps.roll += roll * balance->amount;

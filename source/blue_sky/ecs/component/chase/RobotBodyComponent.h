@@ -19,13 +19,14 @@ struct RobotBodyComponent : public core::ecs::Component
 		core::math::Vector size;
 		core::graphics::ShaderHandle shader;
 	};
-	std::vector< Part > parts;					///< 頭・目・左腕・右腕・銃・頭の灯・胸の灯 の順
+	std::vector< Part > parts;					///< 頭・目・左腕・右腕・銃・頭の灯・胸の灯・背中のスイッチの台・押しボタン の順
 	core::graphics::ShaderHandle shader;		///< 胴
 
 	float clock = 0.f;
 	float arm = 0.f;							///< 銃を持つ腕の上がり具合 (0 : 下げている / 1 : こちらを向ききった)
 	float ready = 0.f;							///< 警戒して、銃を少し持ち上げている具合
 	float lean = 0.f;							///< 前のめりの具合 (m)
+	float button = 0.f;							///< 背中のボタンの押され具合 (0 : 出ている / 1 : 引っ込んでいる)
 	float head_yaw = 0.f;						///< 首の向き（体に対して）
 	float lamp_power[ 3 ] = {};					///< 灯の明るさ（目・頭・胸）
 	core::math::Vector lamp_position[ 3 ];

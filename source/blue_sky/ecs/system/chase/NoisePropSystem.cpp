@@ -38,7 +38,7 @@ void NoisePropSystem::update()
 		{
 			if ( game.is_playing() ) { touch( game, prop ); }
 			if ( prop.state.is_moving ) { move( game, prop ); }
-			if ( prop.state.kind == NoisePropComponent::Kind::Bottle && ! prop.state.is_broken && ! prop.state.is_moving && is_struck( prop ) ) { break_prop( game, prop ); }
+			if ( noise_prop::is_breakable( prop.state.kind ) && ! prop.state.is_broken && ! prop.state.is_moving && is_struck( prop ) ) { break_prop( game, prop ); }
 		}
 
 		// 鳴っている間だけ、敵が気づく。置いてあるだけの物は、見えても気にしない
@@ -163,7 +163,8 @@ void NoisePropSystem::move( chase::Game& game, Prop& prop ) const
 bool NoisePropSystem::is_struck( const Prop& prop ) const
 {
 	const Vector center = prop.transform.transform.get_position() + Vector( 0.f, noise_prop::get_height( prop.state.kind ) * 0.5f, 0.f );
-	auto is_near = [&] ( const Vector& from, const Vector& to ) { return throwing::get_distance( from, to, center ) < noise_prop::bottle_hit_radius; };
+	const float  radius = noise_prop::get_hit_radius( prop.state.kind );
+	auto is_near = [&] ( const Vector& from, const Vector& to ) { return throwing::get_distance( from, to, center ) < radius; };
 	bool result = false;
 
 	get_entity_manager()->for_each< ThrownItemComponent, core::ecs::TransformComponent >( [&] ( core::ecs::EntityId, ThrownItemComponent& item, core::ecs::TransformComponent& t )
@@ -171,11 +172,11 @@ bool NoisePropSystem::is_struck( const Prop& prop ) const
 		// 速い石は、同じフレームのうちに後ろの壁で跳ね返る。速度から逆算せず、動く前の位置を使う
 		const Vector to = t.transform.get_position();
 		if ( result || item.phase != ThrownItemComponent::Phase::Flying || ! is_near( item.last_position, to ) ) { return; }
-		// 当たった所から、来た方へ落とす。通り過ぎた先に置いたままだと、1 つの石で隣の瓶まで割ってしまう
+		// 当たった所から、来た方へ落とす。通り過ぎた先に置いたままだと、1 つの石で隣の物まで割ってしまう
 		const Vector way = to - item.last_position;
 		const float length = way.length();
 		const Vector direction = length > 0.001f ? way * ( 1.f / length ) : Vector( 0.f, 0.f, 0.f );
-		const Vector point = item.last_position + direction * std::clamp( ( center - item.last_position ).dot( direction ) - noise_prop::bottle_hit_radius, 0.f, length );
+		const Vector point = item.last_position + direction * std::clamp( ( center - item.last_position ).dot( direction ) - radius, 0.f, length );
 		item.velocity = direction * item.velocity.length();
 		throwing::drop_after_hit( item );
 		t.transform.set_position( point );
@@ -190,7 +191,7 @@ bool NoisePropSystem::is_struck( const Prop& prop ) const
 		result = true;
 	} );
 
-	if ( result ) { debug_log( "[追いかけっこ] 瓶に当てて割った" ); }
+	if ( result ) { debug_log( "[追いかけっこ] 植木鉢か瓶に当てて割った" ); }
 	return result;
 }
 

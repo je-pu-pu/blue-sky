@@ -1495,6 +1495,28 @@ TEST( ChaseSystemsTest, 瓶は_石が1つ当たるとその瓶だけ割れて_�
 	EXPECT_FALSE( back->get_component< NoisePropComponent >()->is_broken );
 }
 
+TEST( ChaseSystemsTest, 植木鉢も_石が当たると_その場で割れて遠くまで聞こえる )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	auto* hit = add_noise_prop( f, NoisePropComponent::Kind::Pot, Vector( 0.f, 2.f, 5.f ) );
+	auto* side = add_noise_prop( f, NoisePropComponent::Kind::Pot, Vector( 0.6f, 2.f, 5.f ) );
+
+	auto* stone = f.create( Vector( 0.05f, 2.1f, 5.1f ) );
+	auto* item = stone->add_component< ThrownItemComponent >();
+	item->item = ChaseItem::Slingshot;
+	item->phase = ThrownItemComponent::Phase::Flying;
+	item->last_position = Vector( 0.f, 2.1f, 4.5f );
+	item->velocity = Vector( 0.f, 0.f, 40.f );
+	f.run( 1 );
+
+	EXPECT_TRUE( hit->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_TRUE( ChaseFixture::has_sound( hit, "pot-break" ) );
+	EXPECT_GT( hit->get_component< PerceivableComponent >()->noise_loudness, 1.3f );
+	EXPECT_FALSE( side->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_LT( item->velocity.length(), 3.f );
+}
+
 TEST( ChaseSystemsTest, 空き缶は_長く押すほど遠くへ飛び_右クリックでやめられる )
 {
 	auto throw_can = [] ( int frames, bool cancels )

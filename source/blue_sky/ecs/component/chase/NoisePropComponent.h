@@ -19,8 +19,8 @@ struct NoisePropComponent : public core::ecs::Component
 	enum class Kind
 	{
 		Can,	///< 空き缶 : 触れると転がる。拾って投げられる
-		Pot,	///< 植木鉢 : 触れると落ちて割れる
-		Bottle,	///< 瓶 : 植木鉢と同じく落ちて割れるほか、飛んできた物が当たると、その場で割れる
+		Pot,	///< 植木鉢 : 触れると落ちて割れる。飛んできた物が当たると、その場で割れる
+		Bottle,	///< 瓶 : 割れ方は植木鉢と同じ。小さく、音が違う
 	};
 
 	Kind kind = Kind::Can;

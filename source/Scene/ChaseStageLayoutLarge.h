@@ -1242,7 +1242,6 @@ inline Layout make_large_layout()
 
 	// 塔の品物の部屋 : 黄色い品物から電線が延びて、壁の灯がともっている。盗むと消える
 	holder( -1.5f, 0.f, item_floor + 0.9f );
-	l.lights.push_back( { l.item, l.item, 1.f, 0.78f, 0.25f, 1.1f, true, 0.45f } );
 	wire_and_lamps( -1.5f, 0.f, 3.15f, item_floor, 2.3f, -3.0f, 1.6f, 5, true );
 
 	// 屋根の上の住まい（北の 1 階の屋根）: 2 人分の寝床と、明かりを取り上げられた空の台。台も灯も、塔にある物と同じ形。

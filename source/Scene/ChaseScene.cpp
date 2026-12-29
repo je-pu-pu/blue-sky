@@ -611,19 +611,42 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		stage_->trap_mark_positions.push_back( bottom );
 		auto* mark = spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.30f, 0.22f, 1.f ), false ).entity;
 
-		// 触れてはいけない光だと分かるように、にじませる。細い棒は光の線、床の板は広く
-		const bool along_x = half.x() > half.z();
-		const float length = ( std::max )( half.x(), half.z() ), thin = ( std::min )( half.x(), half.z() );
-		const Vector end = along_x ? Vector( length, 0.f, 0.f ) : Vector( 0.f, 0.f, length );
-		auto* halo = mark->add_component< ecs::HaloComponent >();
-		halo->from = Vector( 0.f, half.y(), 0.f ) - end;
-		halo->to   = Vector( 0.f, half.y(), 0.f ) + end;
-		halo->color = core::Color( 1.f, 0.10f, 0.05f, 1.f );
-		halo->radius = thin < 0.1f ? 0.32f : thin + 0.45f;
-		halo->core = thin < 0.1f ? 0.022f : 0.f;
-		halo->front = thin < 0.1f ? 0.f : 0.5f;
-		halo->pulse = 0.28f;
-		halo->pulse_speed = 5.f;
+		// 触れてはいけない光だと分かるように、白い芯の光の線を付ける。柵の棒も床の板も、同じ線
+		auto add_line = [&] ( core::ecs::Entity* entity, const Vector& from, const Vector& to )
+		{
+			auto* halo = entity->add_component< ecs::HaloComponent >();
+			halo->from = from;
+			halo->to = to;
+			halo->color = core::Color( 1.f, 0.10f, 0.05f, 1.f );
+			halo->radius = 0.32f;
+			halo->core = 0.022f;
+			halo->pulse = 0.28f;
+			halo->pulse_speed = 5.f;
+		};
+		if ( ( std::min )( half.x(), half.z() ) < 0.1f )
+		{
+			const Vector end = half.x() > half.z() ? Vector( half.x(), 0.f, 0.f ) : Vector( 0.f, 0.f, half.z() );
+			add_line( mark, Vector( 0.f, half.y(), 0.f ) - end, Vector( 0.f, half.y(), 0.f ) + end );
+		}
+		else
+		{
+			// 床の板 : 柵を寝かせたように、長い向きの線を並べ、両端も線で閉じる
+			const float top = half.y() * 2.f + 0.03f, x = half.x() - 0.03f, z = half.z() - 0.03f;
+			const bool along_x = half.x() > half.z();
+			const float across = along_x ? z : x, length = along_x ? x : z;
+			auto at = [&] ( float a, float b ) { return along_x ? Vector( a, top, b ) : Vector( b, top, a ); };
+			auto add = [&] ( const Vector& from, const Vector& to )
+			{
+				auto* line = get_entity_manager()->create_entity();
+				add_transform( line, bottom );
+				add_line( line, from, to );
+				stage_->trap_mark_positions.push_back( bottom );    // 警報が鳴ると、板と一緒に消える
+				stage_->trap_marks.push_back( get_id( line ) );
+			};
+			const int count = ( std::max )( 3, static_cast< int >( std::round( across * 2.f / 0.28f ) ) + 1 );
+			for ( int i = 0; i < count; ++i ) { const float b = across * ( 2.f * static_cast< float >( i ) / static_cast< float >( count - 1 ) - 1.f ); add( at( - length, b ), at( length, b ) ); }
+			for ( const float a : { - length, length } ) { add( at( a, - across ), at( a, across ) ); }
+		}
 		mark->add_component< ecs::StyleForegroundComponent >();
 		stage_->trap_marks.push_back( get_id( mark ) );
 	}
@@ -862,7 +885,6 @@ void ChaseScene::create_props( const chase_stage::Layout& layout )
 		halo->to = to_vector( light.to ) - to_vector( light.from );
 		halo->color = core::Color( light.r, light.g, light.b, 1.f );
 		halo->radius = light.radius;
-		halo->front = light.front;
 		halo->pulse = 0.35f;
 		halo->pulse_speed = 1.6f;
 		if ( light.is_fed_by_item ) { e->add_component< ecs::ItemPoweredComponent >(); }

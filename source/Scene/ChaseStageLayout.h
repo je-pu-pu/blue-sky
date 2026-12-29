@@ -148,7 +148,6 @@ struct Light
 	float r, g, b;
 	float radius;               ///< にじむ幅 (m)
 	bool  is_fed_by_item = false;    ///< 品物から電気をもらっているか（盗まれると消える）
-	float front = 0.f;               ///< 目の方へ出す量 (m)。厚みのある物の光が、物に埋もれないように
 };
 
 /// つり下げた鐘。大きいほど、遠くまで聞こえるようにする

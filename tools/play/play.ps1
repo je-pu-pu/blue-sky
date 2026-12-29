@@ -21,6 +21,7 @@ foreach ( $f in "blue-sky.config", "settings.config", "imgui.ini" ) { if ( ( Tes
 if ( -not ( Test-Path "$play\save" ) ) { New-Item -ItemType Junction -Path "$play\save" -Target "$source\save" | Out-Null }
 
 Get-ChildItem Env:BLUE_SKY_* | Remove-Item
+$env:BLUE_SKY_DEBUG_D3D = "off"    # 遊ぶときは、Direct3D の検査機能を切る（Debug 版が速くなる）
 if ( $Scene ) { $env:BLUE_SKY_START_SCENE = $Scene }
 if ( $Stage ) { $env:BLUE_SKY_START_STAGE = $Stage }
 if ( $Style ) { $env:BLUE_SKY_STYLE = $Style }

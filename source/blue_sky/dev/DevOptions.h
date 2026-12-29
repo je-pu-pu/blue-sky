@@ -38,6 +38,8 @@ struct DevOptions
 
 	bool						is_low_power_gpu = false;	///< BLUE_SKY_DEBUG_GPU="low" : 省電力の GPU（CPU 内蔵など）で描く（弱い GPU での速さを確かめるため）
 
+	bool						is_direct_3d_debug_enabled = true;	///< BLUE_SKY_DEBUG_D3D="off" : Debug 版で、Direct3D の検査機能を使わない（遊ぶための起動。描く命令の数だけ速くなる）
+
 	int							frame_time_first = 0;		///< BLUE_SKY_DEBUG_FRAME_TIME="最初,最後" : フレームの時間を測る範囲（0 なら測らない）
 	int							frame_time_last = 0;
 

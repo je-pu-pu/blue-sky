@@ -76,8 +76,9 @@ const Direct3D11::Color Direct3D11::DEFAULT_CLEAR_COLOR = Direct3D11::Color::Bla
  * @param multi_sample_count	マルチサンプリングのサンプル数
  * @param multi_sample_quality	マルチサンプリングのクオリティ
  * @param is_low_power_gpu		省電力の GPU（CPU 内蔵など）を使う（開発用。弱い GPU での速さを確かめるため）
+ * @param is_debug_layer_enabled	Direct3D の検査機能を使う（Debug 版だけ。描く命令の数だけ遅くなる）
  */
-Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int multi_sample_quality, bool is_low_power_gpu )
+Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int multi_sample_quality, bool is_low_power_gpu, bool is_debug_layer_enabled )
 {
 	com_ptr< IDXGIFactory1 > dxgi_factory;
 	DIRECT_X_FAIL_CHECK( CreateDXGIFactory1( __uuidof( IDXGIFactory1 ), reinterpret_cast< void** >( & dxgi_factory ) ) );
@@ -85,7 +86,7 @@ Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int mul
 	select_adapter( dxgi_factory.get(), is_low_power_gpu );
 	log_all_adapter_desc( dxgi_factory.get() );
 
-	create_device();
+	create_device( is_debug_layer_enabled );
 
 	log_feature_level();
 
@@ -147,7 +148,7 @@ Direct3D11::~Direct3D11()
  * Direct3D 11 デバイスを作成する
  *
  */
-void Direct3D11::create_device()
+void Direct3D11::create_device( [[maybe_unused]] bool is_debug_layer_enabled )
 {
 	D3D_FEATURE_LEVEL feature_levels[] = {
 		D3D_FEATURE_LEVEL_11_0,
@@ -157,10 +158,10 @@ void Direct3D11::create_device()
 
 	D3D_FEATURE_LEVEL feature_level = feature_levels[ 0 ];
 
-#ifdef _DEBUG
-    UINT d3d11_create_device_flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_DEBUG;
-#else
     UINT d3d11_create_device_flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
+
+#ifdef _DEBUG
+	if ( is_debug_layer_enabled ) { d3d11_create_device_flags |= D3D11_CREATE_DEVICE_DEBUG; }
 #endif
 
 	DIRECT_X_FAIL_CHECK( D3D11CreateDevice( dxgi_adapter_.get(), D3D_DRIVER_TYPE_UNKNOWN, 0, d3d11_create_device_flags, feature_levels, ARRAYSIZE( feature_levels ), D3D11_SDK_VERSION, & device_, & feature_level, & immediate_context_ ) );

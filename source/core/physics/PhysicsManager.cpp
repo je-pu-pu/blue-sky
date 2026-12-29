@@ -16,6 +16,14 @@ namespace core::physics
 namespace
 {
 
+/// レイを飛ばす。始点と終点が同じなら、何にも当たらない（Bullet は長さ 0 の向きを正規化しようとして、Debug 版では止まる）
+template< typename Callback >
+void cast_ray( const btCollisionWorld& world, const btVector3& from, const btVector3& to, Callback& callback )
+{
+	if ( ( to - from ).fuzzyZero() ) { return; }
+	world.rayTest( from, to, callback );
+}
+
 /// 重力の既定（地球。以前の BulletPhysics と PhysicsManager で同じ値）
 const math::Vector DefaultGravity( 0.f, -9.8f, 0.f );
 
@@ -441,7 +449,7 @@ bool PhysicsManager::ray_test( const Vector& from, const Vector& to ) const
 	btVector3 bt_to( to.x(), to.y(), to.z() );
 
 	btCollisionWorld::ClosestRayResultCallback ray_callback( bt_from, bt_to );
-	impl_->dynamics_world->rayTest( bt_from, bt_to, ray_callback );
+	cast_ray( * impl_->dynamics_world, bt_from, bt_to, ray_callback );
 
 	return ray_callback.hasHit();
 }
@@ -459,7 +467,7 @@ bool PhysicsManager::ray_test_excluding( const Vector& from, const Vector& to, c
 		ray_callback.m_collisionFilterMask &= ~exclude.get()->getBroadphaseProxy()->m_collisionFilterGroup;
 	}
 
-	impl_->dynamics_world->rayTest( bt_from, bt_to, ray_callback );
+	cast_ray( * impl_->dynamics_world, bt_from, bt_to, ray_callback );
 
 	// ヒットしたオブジェクトが除外対象でないか確認
 	if ( ray_callback.hasHit() && exclude.is_valid() )
@@ -665,7 +673,7 @@ RayHit PhysicsManager::ray_test_closest( const Vector& from, const Vector& to, c
 	FilteredClosestRayResultCallback callback( bt_from, bt_to, exclude_a ? exclude_a->get() : nullptr, exclude_b ? exclude_b->get() : nullptr, filter );
 	callback.m_closestHitFraction = 1.0;
 
-	impl_->dynamics_world->rayTest( bt_from, bt_to, callback );
+	cast_ray( * impl_->dynamics_world, bt_from, bt_to, callback );
 
 	RayHit hit;
 	hit.hit = callback.hasHit();

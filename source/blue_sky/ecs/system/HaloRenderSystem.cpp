@@ -93,7 +93,7 @@ void HaloRenderSystem::update()
 		vertices_.clear();
 	};
 
-	shader->set_texture_at( sample_count > 1 ? 2 : 1, depth );
+	shader->set_texture_at( sample_count > 1 ? 6 : 1, depth );
 	shader->set_float( "depth_sample_count", static_cast< float >( sample_count ) );
 
 	// 深度を読むので、描いている間だけ描画先から深度を外す

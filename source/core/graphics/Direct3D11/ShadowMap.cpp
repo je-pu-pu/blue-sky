@@ -136,8 +136,7 @@ void ShadowMap::ready_to_render_shadow_map()
 
 	direct_3d_->getImmediateContext()->ClearDepthStencilView( depth_stencil_view_.get(), D3D11_CLEAR_DEPTH, 1.f, 0 );
 
-	ID3D11RenderTargetView* render_target_view[] = { 0 };
-	direct_3d_->getImmediateContext()->OMSetRenderTargets( 1, render_target_view, depth_stencil_view_.get() );
+	direct_3d_->bind_render_targets( nullptr, depth_stencil_view_.get() );
 }
 
 /**

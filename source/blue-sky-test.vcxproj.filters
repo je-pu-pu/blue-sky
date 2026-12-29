@@ -99,6 +99,9 @@
     <ClCompile Include="test\sound\PlaybackRateTest.cpp">
       <Filter>test\sound</Filter>
     </ClCompile>
+    <ClCompile Include="test\sound\BeatTrackerTest.cpp">
+      <Filter>test\sound</Filter>
+    </ClCompile>
     <ClCompile Include="test\sound\SoundManagerTest.cpp">
       <Filter>test\sound</Filter>
     </ClCompile>

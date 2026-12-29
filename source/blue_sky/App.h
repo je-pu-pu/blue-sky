@@ -81,6 +81,13 @@ private:
 	LRESULT WinProcImpl(HWND, UINT, WPARAM, LPARAM);
 	void on_resize( HWND );
 
+	/// 窓を今のモニターに置き直す（ロックの解除・画面の構成の変化のあと。ロック中に起動すると、画面の大きさや構成が普段と違って報告され、
+	/// 窓が見えない所や違う大きさのまま残ることがある）。最小化を戻し、フルスクリーンならモニターいっぱいに、窓ならモニターから外れていれば中央へ
+	void refit_window( const char_t* reason );
+
+	/// 窓・描く所・モニターの場所と大きさをログに出す（表示されない不具合を、後でログから調べるため）
+	void log_window_placement( const char_t* reason ) const;
+
 	DWORD get_window_style() const;
 
 

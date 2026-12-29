@@ -62,6 +62,21 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 	, is_blackout_( false )
 	, blackout_timer_( 0.f )
 {
+	// 手描き風の表現の実験（BLUE_SKY_STYLE=pencil・ink・watercolor で最初から掛ける。F6 で切り替え）
+	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
+
+	if ( const auto& style = get_game_main()->get_dev_options().style )
+	{
+		if ( const auto mode = graphics::StyleLab::parse_mode( * style ) )
+		{
+			style_lab_->set_mode( * mode );
+		}
+		else
+		{
+			debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・none）: " + * style );
+		}
+	}
+
 	// ShadowMap（以前はステージの設定 graphics.shadow-map-enabled も見ていたが、ステージを読む前に見ていたので常に既定の true だった）
 	if ( get_config()->get( "graphics.shadow-map-enabled", 1 ) != 0 )
 	{
@@ -335,6 +350,14 @@ void GamePlayScene::update()
 
 	Scene::update();
 
+	// BGM の音の強さ × ステージの drawing_accent_scale から拍を見つける（倍率が 0 のステージでは拍が来ない）
+	{
+		const Sound* bgm = resolve( bgm_, "bgm" );
+		beat_tracker_.update( bgm ? bgm->get_current_peak_level() * look_.get_drawing_accent_scale() : 0.f, get_elapsed_time() );
+	}
+
+	style_lab_->render_gui();
+
 	if ( is_blackout_ )
 	{
 		update_blackout();
@@ -394,6 +417,7 @@ void GamePlayScene::update()
 		const ecs::EntityObject player = get_player_object();
 		camera_->update_with_player( player.get_location(), player.get_front(), get_player().eye_height, get_player().eye_depth, get_player_actor().is_dead() );
 	}
+	update_debug_camera_walk();
 	camera_->update();
 
 
@@ -1187,6 +1211,36 @@ void GamePlayScene::go_to_next_scene()
 	{
 		set_next_scene( "stage_outro" );
 	}
+}
+
+
+/**
+ * 開発用 : 本編のカメラだけを自動で動かす（BLUE_SKY_DEBUG_CAMERA_WALK="距離,秒"。設定しなければ何もしない）
+ *
+ * 前へ歩いて戻りながら左右を見回す。描画の表現を、動く絵で同じ動きのまま比べるため（プレイヤーと物理は動かさない）。
+ * どの動きも 1 周の整数倍の周期なので、1 周を撮ると繰り返しても継ぎ目の無い動画になる
+ */
+void GamePlayScene::update_debug_camera_walk()
+{
+	const auto& options = get_game_main()->get_dev_options();
+
+	if ( options.camera_walk_seconds <= 0.f )
+	{
+		return;
+	}
+
+	debug_camera_walk_time_ += get_elapsed_time();
+
+	const float_t phase = debug_camera_walk_time_ / options.camera_walk_seconds * 2.f * math::pi;
+	const float_t walk = ( 1.f - std::cos( phase ) ) * 0.5f * options.camera_walk_distance;
+	const Vector front = get_player_object().get_front();
+
+	camera_->position().set_x( camera_->position().x() + front.x() * walk );
+	camera_->position().set_y( camera_->position().y() + std::sin( phase * 8.f ) * 0.03f );	// 歩く揺れ
+	camera_->position().set_z( camera_->position().z() + front.z() * walk );
+
+	camera_->rotate_degree_target().set_x( std::sin( phase * 2.f ) * -5.f + options.camera_walk_pitch );
+	camera_->rotate_degree_target().set_y( get_player_object().get_direction_degree() + std::sin( phase ) * 35.f );
 }
 
 } // namespace blue_sky

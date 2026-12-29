@@ -224,6 +224,9 @@
     <ClCompile Include="Scene\CanvasTestScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\Canvas3DScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\EndingScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -403,6 +406,24 @@
     </ClCompile>
     <ClCompile Include="blue_sky\stage\StageBuilder.cpp">
       <Filter>blue_sky\stage</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeBuilder.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HumanTouch.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\BrushTile.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HandCamera.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeRenderer.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\StyleLab.cpp">
+      <Filter>blue_sky\graphics</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\stage\StageLook.cpp">
       <Filter>blue_sky\stage</Filter>
@@ -851,6 +872,9 @@
     <ClInclude Include="blue_sky\KeyLatch.h">
       <Filter>blue_sky</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\BeatTracker.h">
+      <Filter>blue_sky</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\InputRouting.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -973,6 +997,9 @@
     </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="Scene\CanvasTestScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\Canvas3DScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\EndingScene.h">
@@ -1494,6 +1521,33 @@
     <ClInclude Include="core\ecs\component\ModelComponent.h">
       <Filter>core\ecs\component</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeBuilder.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HumanTouch.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\BrushTile.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HandCamera.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeRenderer.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\ObjectLayer.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\StyleLab.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\post_effect\StyleShader.h">
+      <Filter>blue_sky\graphics\shader\post_effect</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\NormalDepthShader.h">
+      <Filter>blue_sky\graphics\shader</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\graphics\shader\post_effect\HandDrawingShader.h">
       <Filter>blue_sky\graphics\shader\post_effect</Filter>
     </ClInclude>
@@ -1518,6 +1572,7 @@
     <ClInclude Include="core\math\DirectXMath\Quaternion.h" />
     <ClInclude Include="blue_sky\graphics\shader\PointSpriteShader.h" />
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
+    <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\VertexBuffer.h" />
     <ClInclude Include="core\graphics\BufferType.h" />
     <ClInclude Include="core\sound\DirectSound\DirectSound.h">

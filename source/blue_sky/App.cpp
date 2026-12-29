@@ -16,6 +16,10 @@
 
 #pragma comment( lib, "imm32.lib" )
 
+#include <wtsapi32.h>
+
+#pragma comment( lib, "wtsapi32.lib" )
+
 #include <boost/filesystem.hpp>
 #include <iostream>
 
@@ -185,6 +189,14 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 	}
 
 	UpdateWindow( hWnd );				//描画
+
+	// ロックの解除を受け取る（WM_WTSSESSION_CHANGE）。ロック中に起動したときなどに、窓を置き直す
+	if ( ! WTSRegisterSessionNotification( hWnd, NOTIFY_FOR_THIS_SESSION ) )
+	{
+		blue_sky::debug_log( "[App] ロックの解除の知らせを登録できませんでした" );
+	}
+
+	log_window_placement( "起動" );
 
 	// WINNLSEnableIME(hWnd, FALSE);	//IME非表示
 
@@ -487,8 +499,27 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 
 		break;
 	}
+	case WM_WTSSESSION_CHANGE:
+	{
+		if ( wp == WTS_SESSION_LOCK )
+		{
+			blue_sky::debug_log( "[App] 画面がロックされました" );
+		}
+		else if ( wp == WTS_SESSION_UNLOCK )
+		{
+			refit_window( "ロックの解除" );
+		}
+
+		break;
+	}
+	case WM_DISPLAYCHANGE:
+	{
+		refit_window( "画面の構成の変化" );
+		break;
+	}
 	case WM_DESTROY:
 	{
+		WTSUnRegisterSessionNotification( hwnd );
 		PostQuitMessage( 0 );
 		break;
 	}
@@ -553,6 +584,73 @@ void App::on_resize( HWND /* hwnd */ )
 	{
 		this->game_->on_resize();
 	}
+}
+
+void App::refit_window( const char_t* reason )
+{
+	if ( ! hWnd )
+	{
+		return;
+	}
+
+	log_window_placement( reason );
+
+	if ( IsIconic( hWnd ) )
+	{
+		ShowWindow( hWnd, is_background_ ? SW_SHOWNOACTIVATE : SW_RESTORE );
+	}
+
+	if ( is_full_screen_ )
+	{
+		// 今いるモニター全体に広げ直す（モニターの大きさが変わっていても合う）
+		MONITORINFO monitor = { sizeof( MONITORINFO ) };
+		GetMonitorInfo( MonitorFromWindow( hWnd, MONITOR_DEFAULTTONEAREST ), & monitor );
+		const RECT& r = monitor.rcMonitor;
+
+		SetWindowPos( hWnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW );
+	}
+	else
+	{
+		// 窓の真ん中がどのモニターにも入っていなければ、いちばん近いモニターの作業領域の中央へ戻す
+		RECT window;
+		GetWindowRect( hWnd, & window );
+		const POINT center = { ( window.left + window.right ) / 2, ( window.top + window.bottom ) / 2 };
+
+		if ( ! MonitorFromPoint( center, MONITOR_DEFAULTTONULL ) )
+		{
+			set_size( width_, height_ );
+		}
+	}
+
+	// 描画の大きさを、窓の今の大きさに合わせ直す（スワップチェーン）
+	on_resize( hWnd );
+
+	log_window_placement( "置き直した後" );
+}
+
+void App::log_window_placement( const char_t* reason ) const
+{
+	if ( ! hWnd )
+	{
+		return;
+	}
+
+	RECT window = { }, client = { };
+	GetWindowRect( hWnd, & window );
+	GetClientRect( hWnd, & client );
+
+	MONITORINFO monitor = { sizeof( MONITORINFO ) };
+	GetMonitorInfo( MonitorFromWindow( hWnd, MONITOR_DEFAULTTONEAREST ), & monitor );
+
+	auto text = [] ( const RECT& r )
+	{
+		return "(" + std::to_string( r.left ) + ", " + std::to_string( r.top ) + ") " + std::to_string( r.right - r.left ) + "x" + std::to_string( r.bottom - r.top );
+	};
+
+	blue_sky::debug_log(
+		string_t( "[App] 窓の場所（" ) + reason + "）: 窓 " + text( window ) + "・描く所 " + text( client ) + "・モニター " + text( monitor.rcMonitor )
+		+ "・最小化 " + ( IsIconic( hWnd ) ? "はい" : "いいえ" ) + "・表示 " + ( IsWindowVisible( hWnd ) ? "はい" : "いいえ" )
+		+ "・フルスクリーン " + ( is_full_screen_ ? "はい" : "いいえ" ) + "・画面の数 " + std::to_string( GetSystemMetrics( SM_CMONITORS ) ) );
 }
 
 /**

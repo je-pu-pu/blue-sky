@@ -38,9 +38,18 @@ TEST( DevOptionsTest, NothingSet )
 	EXPECT_EQ( o.display_change_width, 0 );
 	EXPECT_EQ( o.display_change_height, 0 );
 	EXPECT_EQ( o.fixed_step_msec, 0u );
+	EXPECT_FALSE( o.is_low_power_gpu );
 	EXPECT_EQ( o.frame_time_first, 0 );
 	EXPECT_EQ( o.frame_time_last, 0 );
 	EXPECT_TRUE( o.scene_sequence.empty() );
+}
+
+/// 省電力の GPU は "low" のときだけ選ぶ
+TEST( DevOptionsTest, LowPowerGpu )
+{
+	EXPECT_TRUE( read( { { "BLUE_SKY_DEBUG_GPU", "low" } } ).is_low_power_gpu );
+	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_GPU", "" } } ).is_low_power_gpu );
+	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_GPU", "high" } } ).is_low_power_gpu );
 }
 
 /// 起動のシーン・ステージ・オーバーレイ（空の値は設定しなかったのと同じ。以前の GetEnvironmentVariableA と同じ）
@@ -88,6 +97,19 @@ TEST( DevOptionsTest, NumbersAndBadValues )
 }
 
 /// シーンを順に替える : "シーン[:ステージ]" を , で並べる（空の項目は飛ばす）
+TEST( DevOptionsTest, CameraWalk )
+{
+	const DevOptions o = read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,8" } } );
+	EXPECT_FLOAT_EQ( o.camera_walk_distance, 4.5f );
+	EXPECT_FLOAT_EQ( o.camera_walk_seconds, 8.f );
+
+	// 秒が 0・値が 1 つだけなら動かさない
+	EXPECT_FLOAT_EQ( o.camera_walk_pitch, 0.f );
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,8,60" } } ).camera_walk_pitch, 60.f );
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5,0" } } ).camera_walk_seconds, 0.f );
+	EXPECT_FLOAT_EQ( read( { { "BLUE_SKY_DEBUG_CAMERA_WALK", "4.5" } } ).camera_walk_seconds, 0.f );
+}
+
 TEST( DevOptionsTest, SceneSequence )
 {
 	const DevOptions o = read( { { "BLUE_SKY_DEBUG_SCENE_SEQUENCE", "stage_select,game_play:1-1,,title" } } );

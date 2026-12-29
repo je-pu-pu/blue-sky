@@ -98,9 +98,16 @@ protected:
 		return c;
 	}
 
+	/// 元の出力先の失敗は無視する。コンソールを開いていないと元の出力先は失敗を返し、それをそのまま返すと
+	/// 最初の std::endl で std::cout に失敗の印が付いて、以降の行がログにも残らなくなる
 	int sync() override
 	{
-		return original_ ? original_->pubsync() : 0;
+		if ( original_ )
+		{
+			original_->pubsync();
+		}
+
+		return 0;
 	}
 
 public:

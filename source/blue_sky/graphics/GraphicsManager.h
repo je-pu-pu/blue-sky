@@ -1,5 +1,6 @@
 #pragma once
 
+#include <blue_sky/graphics/ObjectLayer.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/graphics/Model.h>
 #include <blue_sky/graphics/Mesh.h>
@@ -420,6 +421,9 @@ public:
 	void render_object_meshes() const;	///< render_objects の前半 : 物体のメッシュ（段ごとの時間を測るため分けた）
 	void render_object_lines() const;	///< render_objects の後半 : 物体の線
 	virtual void render_objects_velocity() const;	///< モーションベクトルパス ( 案B / 段階0b )
+	void render_objects_normal_depth( ObjectLayer = ObjectLayer::ALL ) const;		///< 法線と深度のパス（手描き風の表現の実験）
+	void render_objects_with( const std::function< void ( const Model*, const core::Transform& ) >&, ObjectLayer = ObjectLayer::ALL ) const;	///< 見えている物体を、物体ごとの定数を結んで 1 個ずつ渡す
+	void render_objects_with_shader( const core::graphics::Shader* ) const;	///< 見えている物体を指定したシェーダーで 1 個ずつ描く
 
 	virtual void set_post_effect_shader( Shader* ) override;
 	virtual Shader* get_post_effect_shader() const override;

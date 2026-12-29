@@ -72,6 +72,14 @@ void DevTools::begin_frame()
 		QueryPerformanceCounter( & now );
 		frame_time_previous_start_ = frame_time_start_;
 		frame_time_start_ = now.QuadPart;
+
+		// 番号は描き終えたときに 1 つ進むので、これから描くフレームは frame_count_ + 1
+		is_measuring_gpu_ = hooks_.begin_gpu_time && frame_count_ + 1 >= frame_time_first_ && frame_count_ + 1 <= frame_time_last_;
+
+		if ( is_measuring_gpu_ )
+		{
+			hooks_.begin_gpu_time();
+		}
 	}
 }
 
@@ -93,6 +101,12 @@ void DevTools::update_scene_sequence( bool is_loading_frame )
 
 void DevTools::after_render()
 {
+	if ( is_measuring_gpu_ && hooks_.end_gpu_time )
+	{
+		hooks_.end_gpu_time();
+		is_measuring_gpu_ = false;
+	}
+
 	capture_frame_if_requested();
 	record_frame_time();
 }
@@ -229,6 +243,11 @@ void DevTools::record_frame_time()
 	debug_log( "[FrameTime] 仕事の時間（update の始まり〜present の前） : " + summary( frame_time_work_ms_ ) );
 	debug_log( "[FrameTime] フレームの間隔 : " + summary( frame_time_interval_ms_ ) );
 	debug_log( "[FrameTime] present の時間 : " + summary( frame_time_present_ms_ ) );
+
+	if ( hooks_.take_gpu_times )
+	{
+		debug_log( "[FrameTime] GPU の時間（update の始まり〜present の前に積んだ命令） : " + summary( hooks_.take_gpu_times() ) );
+	}
 }
 
 void DevTools::present( const std::function< void() >& present )

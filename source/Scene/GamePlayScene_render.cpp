@@ -91,6 +91,21 @@ void GamePlayScene::render()
 }
 
 /**
+ * F6 : 手描き風の表現を順に替える（なし → 鉛筆 → インク → 水彩）・F7 : その調整の窓を出す・消す
+ */
+void GamePlayScene::on_function_key_down( int key )
+{
+	if ( key == 6 )
+	{
+		style_lab_->set_mode( graphics::StyleLab::get_next_mode( style_lab_->get_mode() ) );
+	}
+	else if ( key == 7 )
+	{
+		style_lab_->toggle_gui();
+	}
+}
+
+/**
  * Oculus Rift に対して描画を行う
  *
  */
@@ -139,7 +154,7 @@ void GamePlayScene::render_to_display() const
 
 	get_graphics_manager()->set_default_render_target();
 	get_graphics_manager()->set_default_viewport();
-	render_for_eye();
+	render_for_eye( 0.f, true );
 }
 
 /**
@@ -147,8 +162,14 @@ void GamePlayScene::render_to_display() const
  *
  * @param ortho_offset UI の両目間オフセット
  */
-void GamePlayScene::render_for_eye( float_t ortho_offset ) const
+void GamePlayScene::render_for_eye( float_t ortho_offset, bool with_style ) const
 {
+	// 手描き風の表現を掛けるときは、物体・線・背景を中間のテクスチャに描く（切っているときは何もしない）
+	if ( with_style )
+	{
+		style_lab_->begin();
+	}
+
 	// メッシュと線を分けて呼ぶ（render_objects と同じ。段階ごとの時間を測るため）
 	get_graphics_manager()->render_object_meshes();
 
@@ -166,6 +187,12 @@ void GamePlayScene::render_for_eye( float_t ortho_offset ) const
 	render_far_billboards();
 
 	get_graphics_manager()->render_background();
+
+	// 法線と深度を描き、表現を掛けて画面に出す。UI（スプライト）とフェードは表現を掛けずに上に描く
+	if ( with_style )
+	{
+		style_lab_->end();
+	}
 
 	render_sprite( ortho_offset );
 
@@ -283,6 +310,7 @@ void GamePlayScene::update_frame_constant_buffer_data_sub( FrameConstantBufferDa
 	frame_constant_buffer_data.light.normalize();
 	frame_constant_buffer_data.time = get_total_elapsed_time();
 	frame_constant_buffer_data.time_beat = static_cast< uint_t >( get_total_elapsed_time() * ( get_bpm() / 60.f ) );
+	frame_constant_buffer_data.beat_progress = beat_tracker_.get_progress();	// 拍の頭で 1、次の拍へ向けて 0（BGM の音から見つけた拍）
 }
 /**
  * フレーム毎に更新する必要のある描画用の定数バッファのうち、手書き風描画に関する定数バッファ更新する

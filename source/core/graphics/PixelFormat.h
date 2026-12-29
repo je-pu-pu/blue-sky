@@ -14,6 +14,7 @@ enum class PixelFormat
 	R8G8B8A8_UNORM,
 	R8_UINT,
 	R32G32_FLOAT,		///< モーションベクトル (速度) G-buffer 用
+	R16G16B16A16_FLOAT,	///< 法線と深度の G-buffer 用（手描き風の表現の実験）
 };
 
 } // namespace core::graphics

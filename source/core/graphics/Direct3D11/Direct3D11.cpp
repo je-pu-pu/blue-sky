@@ -75,13 +75,14 @@ const Direct3D11::Color Direct3D11::DEFAULT_CLEAR_COLOR = Direct3D11::Color::Bla
  * @param h						バックバッファの高さ
  * @param multi_sample_count	マルチサンプリングのサンプル数
  * @param multi_sample_quality	マルチサンプリングのクオリティ
+ * @param is_low_power_gpu		省電力の GPU（CPU 内蔵など）を使う（開発用。弱い GPU での速さを確かめるため）
  */
-Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int multi_sample_quality )
+Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int multi_sample_quality, bool is_low_power_gpu )
 {
 	com_ptr< IDXGIFactory1 > dxgi_factory;
 	DIRECT_X_FAIL_CHECK( CreateDXGIFactory1( __uuidof( IDXGIFactory1 ), reinterpret_cast< void** >( & dxgi_factory ) ) );
 
-	select_adapter( dxgi_factory.get() );
+	select_adapter( dxgi_factory.get(), is_low_power_gpu );
 	log_all_adapter_desc( dxgi_factory.get() );
 
 	create_device();
@@ -438,6 +439,27 @@ void Direct3D11::create_default_input_layout()
 	};
 
 	create_input_layout( "drawing_point", "|drawing_point", layout_drawing_point, ARRAYSIZE( layout_drawing_point ) );
+
+	// 筆（blue_sky::graphics::stroke::Stroke と同じ並び）
+	D3D11_INPUT_ELEMENT_DESC layout_stroke[] =
+	{
+		{ "POSITION",  0, DXGI_FORMAT_R32G32B32_FLOAT,    0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "NORMAL",    0, DXGI_FORMAT_R8G8B8A8_SNORM,     0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "DIRECTION", 0, DXGI_FORMAT_R8G8B8A8_SNORM,     0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "PARAMS",    0, DXGI_FORMAT_R16G16B16A16_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	};
+
+	create_input_layout( "stroke", "|stroke", layout_stroke, ARRAYSIZE( layout_stroke ) );
+
+	// 2012 年の canvas-3d の筆の区間（blue_sky::graphics::stroke::HumanTouchSegment と同じ並び）
+	D3D11_INPUT_ELEMENT_DESC layout_human_touch[] =
+	{
+		{ "POSITION", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "PARAMS", 0, DXGI_FORMAT_R32G32_FLOAT, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+		{ "COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, D3D11_APPEND_ALIGNED_ELEMENT, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+	};
+
+	create_input_layout( "human_touch", "|human_touch", layout_human_touch, ARRAYSIZE( layout_human_touch ) );
 
 	// sprite 
 	D3D11_INPUT_ELEMENT_DESC layout_sprite[] =
@@ -848,6 +870,18 @@ Direct3D11::Texture* Direct3D11::create_texture_from_image( const DecodedImage& 
 }
 
 /**
+ * テクスチャを頂点シェーダーに関連付ける
+ *
+ * @param slot スロット
+ * @param texture テクスチャ
+ */
+void Direct3D11::bind_texture_to_vs( uint_t slot, const Texture* texture )
+{
+	ID3D11ShaderResourceView* view[] = { texture ? texture->get_shader_resource_view() : nullptr };
+	immediate_context_->VSSetShaderResources( slot, 1, view );
+}
+
+/**
  * テクスチャをドメインシェーダーに関連付ける
  *
  * @param slot スロット
@@ -885,7 +919,15 @@ void Direct3D11::present()
 	// デバイスロストは専用の例外で知らせる（WinMain が受け取り、ゲームを起動し直して復旧する）
 	throw_if_device_lost( hr, device_.get(), "Present", __FILE__, __LINE__ );
 
-	// DXGI_STATUS_OCCLUDED（最小化中など）は成功の扱い
+	// DXGI_STATUS_OCCLUDED（ロック中・最小化中など）は成功の扱い。隠れ始め・隠れ終わりはログに残す（表示されない不具合を調べるため）
+	const bool is_occluded = hr == DXGI_STATUS_OCCLUDED;
+
+	if ( is_occluded != is_occluded_ )
+	{
+		std::cout << ( is_occluded ? "[Display] 画面が隠れています（Present : DXGI_STATUS_OCCLUDED）" : "[Display] 画面が隠れなくなりました（Present）" ) << '\n';
+		is_occluded_ = is_occluded;
+	}
+
 	DIRECT_X_FAIL_CHECK( hr );
 }
 
@@ -907,12 +949,13 @@ void Direct3D11::resolve_depth_texture()
  * （以前は一覧の 0 番目を使っていた。多くの場合は画面をつないだ GPU だが、そうとは限らない）。
  * 高性能を優先する選び方（IDXGIFactory6・Windows 10 1803 以降）が無ければ、以前と同じ 0 番目を使う
  */
-void Direct3D11::select_adapter( IDXGIFactory1* dxgi_factory )
+void Direct3D11::select_adapter( IDXGIFactory1* dxgi_factory, bool is_low_power )
 {
+	const DXGI_GPU_PREFERENCE preference = is_low_power ? DXGI_GPU_PREFERENCE_MINIMUM_POWER : DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE;
 	Microsoft::WRL::ComPtr< IDXGIFactory6 > factory_6;
 
 	if ( SUCCEEDED( dxgi_factory->QueryInterface( IID_PPV_ARGS( & factory_6 ) ) ) &&
-		SUCCEEDED( factory_6->EnumAdapterByGpuPreference( 0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof( IDXGIAdapter1 ), reinterpret_cast< void** >( & dxgi_adapter_ ) ) ) )
+		SUCCEEDED( factory_6->EnumAdapterByGpuPreference( 0, preference, __uuidof( IDXGIAdapter1 ), reinterpret_cast< void** >( & dxgi_adapter_ ) ) ) )
 	{
 		return;
 	}

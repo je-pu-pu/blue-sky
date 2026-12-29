@@ -5,6 +5,8 @@
 #include <blue_sky/ecs/component/PlayerInputComponent.h>
 #include <blue_sky/stage/StageLook.h>
 #include <blue_sky/FrameStageTimer.h>
+#include <blue_sky/BeatTracker.h>
+#include <blue_sky/graphics/StyleLab.h>
 
 #include <common/chase_value.h>
 #include <core/setting/SettingStore.h>
@@ -115,12 +117,15 @@ private:
 	// 所有リソース
 	std::unique_ptr< Camera >			camera_;
 	core::setting::SettingStore::Subscription	fov_subscription_;	///< 設定の FOV が変わったらカメラに反映する
+	float_t								debug_camera_walk_time_ = 0.f;	///< 開発用のカメラの動き（BLUE_SKY_DEBUG_CAMERA_WALK）の経過時間
+	std::unique_ptr< graphics::StyleLab >	style_lab_;	///< 手描き風の表現の実験（BLUE_SKY_STYLE・F6 で切り替え。切っているときは何もしない）
 
 	bool								is_cleared_ = false;	///< ステージクリアフラグ
 	bool								bgm_loop_ = true;		///< BGM を繰り返すか（ステージの bgm.loop。以前はステージの設定 stage_config_ から読んでいた）
 	float_t								action_bgm_after_timer_;
 
 	float_t								bpm_;
+	BeatTracker							beat_tracker_;			///< BGM の音の強さから拍を見つける（描画の BeatProgress に渡す）
 
 	stage::StageLook					look_;					///< ステージの見た目（光の位置・色・線の揺れ。ステージの set・fade が変える）
 
@@ -190,6 +195,7 @@ protected:
 	void run_requested_stage_actions();
 	void update_action_bgm();
 	void update_shadow();
+	void update_debug_camera_walk();
 	
 	/// ステージの動きを 1 つ行う（時間を置く動きは delayed_command_list_ に預ける）
 	void run_action( const stage::Action& );
@@ -204,7 +210,7 @@ protected:
 	void render_to_oculus_vr() const;
 	void render_to_display() const;
 
-	void render_for_eye( float_t ortho_offset = 0.f ) const;
+	void render_for_eye( float_t ortho_offset = 0.f, bool with_style = false ) const;	///< with_style : 手描き風の表現を掛ける（画面に描くときだけ）
 
 	void render_text() const;
 
@@ -220,6 +226,8 @@ public:
 
 	void update() override;				///< メインループ
 	void render() override;				///< 描画
+
+	void on_function_key_down( int ) override;	///< F6 : 手描き風の表現を順に替える・F7 : その調整の窓
 
 	bool is_clip_cursor_required() override { return true; }
 	EscapeBehavior get_escape_behavior() const override { return EscapeBehavior::PAUSE_MENU; }

@@ -530,6 +530,7 @@ ObjectFactory::EntityId ObjectFactory::create_entity_object( const ObjectSpec& s
 	}
 
 	auto* render = entity->add_component< ecs::ObjectRenderComponent >();
+	render->is_background = spec.is_static_object;
 
 	if ( resources_ )
 	{
@@ -666,6 +667,13 @@ ObjectFactory::EntityId ObjectFactory::create_player()
 	entity->add_component< ecs::PlayerControlComponent >();
 	entity->add_component< ecs::SoundComponent >();
 	entity->add_component< ecs::FlickerComponent >();
+
+	// 自分の体は影を落とすためだけにある（カメラは体の中にあり、本体のパスでは面が裏を向いて描かれない）。
+	// 面の向きを見ない筆のパスなどでは、体の内側の面が描かれてしまうので、カメラから見るパスには入れない
+	if ( auto* render = entity->get_component< ecs::ObjectRenderComponent >() )
+	{
+		render->is_shadow_only = true;
+	}
 
 	return id;
 }

@@ -108,6 +108,7 @@ public:
 	std::unique_ptr< core::graphics::InstanceBuffer > create_instance_buffer() override;
 	std::unique_ptr< core::graphics::ObjectInstanceBuffer > create_object_instance_buffer() const override;
 	std::unique_ptr< core::graphics::VertexBuffer > create_dynamic_vertex_buffer( size_t vertex_size, size_t vertex_count ) override;
+	std::unique_ptr< core::graphics::VertexBuffer > create_static_vertex_buffer( size_t vertex_size, size_t vertex_count, const void* vertices ) override;
 
 	std::unique_ptr< Texture > create_texture( PixelFormat, uint_t width, uint_t height ) override;
 	bool update_texture( Texture*, const void* pixels ) const override;

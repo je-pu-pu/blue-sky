@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <filesystem>
 #include <Scene/ChaseStageLayoutLarge.h>
 
 #include <blue_sky/ecs/component/chase/RideComponent.h>
@@ -127,7 +128,12 @@ private:
 	std::vector< std::vector< std::pair< float, float > > > solids_;
 };
 
-const Layout& layout() { static const Layout l = make_large_layout(); return l; }
+/// 本物のファイル（media/chase/large.toml）から組み立てた配置
+const Layout& layout()
+{
+	static const Layout l = make_large_layout( load_stage_file( ( std::filesystem::path( __FILE__ ).parent_path() / "../.." / LARGE_STAGE_FILE ).string() ) );
+	return l;
+}
 
 constexpr float item_floor = large::item_level * large::storey;
 constexpr float item_x = -0.7f, item_z = 0.f;

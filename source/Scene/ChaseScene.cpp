@@ -202,6 +202,14 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	}
 }
 
+/// 100m のステージをファイルから組み立てる。書き間違いは、行の番号と理由をログに出して、その行だけ飛ばす
+chase_stage::Layout load_large_layout()
+{
+	const auto file = chase_stage::load_stage_file( chase_stage::LARGE_STAGE_FILE );
+	for ( const auto& w : file.warnings ) { debug_log( "[ChaseStage] " + w ); }
+	return chase_stage::make_large_layout( file );
+}
+
 } // namespace
 
 ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
@@ -215,7 +223,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
 	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
-	const auto layout = kind == StageKind::Large ? chase_stage::make_large_layout() : chase_stage::make_layout();
+	const auto layout = kind == StageKind::Large ? load_large_layout() : chase_stage::make_layout();
 	enemy_count_ = layout.enemies.size();
 
 	load_sounds();

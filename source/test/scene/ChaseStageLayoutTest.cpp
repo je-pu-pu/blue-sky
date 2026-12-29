@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <filesystem>
 #include <Scene/ChaseHideoutInterior.h>
 #include <Scene/ChaseStageLayout.h>
 #include <Scene/ChaseStageLayoutLarge.h>
@@ -652,7 +653,7 @@ TEST( ChaseStageLayout, 隠れ場所の中からは_すき間のほかは外が�
 
 TEST( ChaseStageLayout, トタン板の陰は_板で前がさえぎられ_板の間と脇から外が見える )
 {
-	for ( const auto& l : { make_layout(), make_large_layout() } )
+	for ( const auto& l : { make_layout(), make_large_layout( load_stage_file( ( std::filesystem::path( __FILE__ ).parent_path() / "../.." / LARGE_STAGE_FILE ).string() ) ) } )
 	{
 		int count = 0;
 		for ( const auto& h : l.hideouts )

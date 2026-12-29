@@ -1,6 +1,21 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\HealthTimerSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\HealthSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\GunSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\chase\ChaseGame.cpp">
       <Filter>blue_sky\ecs\chase</Filter>
     </ClCompile>
@@ -512,6 +527,21 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\HealthTimerSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\HealthSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\GunSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>

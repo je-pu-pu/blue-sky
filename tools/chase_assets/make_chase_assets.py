@@ -1590,6 +1590,10 @@ def make_bells():
         t = t_(tail)
         bright = ringing(t, [(base * r * d, k * slow, g * w) for r, k, g in partials for d, w in ((1.0, 0.6), (1.0 + 0.9 / (base * r), 0.4))])
         bright = np.tanh(bright * 0.8) + hiss(tail, seed, 1500, 8000) * np.exp(-t * 90) * 0.5 + hiss(tail, seed + 1, 250, 1200) * np.exp(-t * 28) * 0.5
+        # 上の響き : 低い響きだけでは小さいスピーカーで鳴らないので、400Hz より上の響きを長めに残す
+        shine = ringing(t, [(196.0 * r * d, k, g * w) for r, k, g in (((3.01, 0.9, 0.5), (4.1, 1.2, 0.5), (5.4, 1.8, 0.35), (6.8, 2.6, 0.22), (8.3, 3.6, 0.14)) if base > 150 else
+                            ((2.0, 0.6, 0.6), (2.41, 0.8, 0.45), (3.01, 0.9, 0.4), (4.05, 1.2, 0.4), (5.4, 1.8, 0.28), (6.8, 2.6, 0.2), (8.3, 3.6, 0.14))) for d, w in ((1.0, 0.6), (1.0 + 0.9 / (196.0 * r), 0.4))])
+        bright = np.tanh((bright * 0.4 + shine * np.minimum(1, t / 0.002) * 0.9) * 1.2)
         deep = ringing(t, ((base * 0.5, 0.42 * slow, 1.0), (base * 0.5 + 0.8, 0.45 * slow, 0.7), (base, 0.6 * slow, 0.8), (base * 1.2, 0.9 * slow, 0.35))) + thud(tail, base * 1.1, base * 0.35, 16, 5) * 1.3
         deep = band(np.tanh(deep * 1.1), 30, 420)
         fade = 1 - step(t, tail - 0.8, tail)

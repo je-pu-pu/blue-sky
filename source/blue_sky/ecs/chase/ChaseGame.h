@@ -74,7 +74,10 @@ struct Enemy
 	GunComponent&					gun;
 	VoiceComponent&					voice;
 	RobotBodyComponent&				body;
-	SentryComponent*				sentry;		///< 屋根の見張りでなければ nullptr
+	SentryComponent*				sentry;		///< 屋根の見張りでも門番でもなければ nullptr
+
+	/// 屋根から離れない見張りか（門番は、路地の敵と同じに動く）
+	bool is_lookout() const { return sentry && ! sentry->is_guard; }
 };
 
 struct Game

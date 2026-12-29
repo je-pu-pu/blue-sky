@@ -69,6 +69,7 @@ private:
 	void create_hideout_interiors( const chase_stage::Layout& layout );	///< 隠れ場所の、中から見た形
 	void create_figure();							///< 気づかれた瞬間を見せ直すときの、自分の姿
 	void create_noise_props( const chase_stage::Layout& layout );	///< 触れると音が鳴る空き缶と植木鉢、拾える石
+	void create_bells_and_ziplines( const chase_stage::Layout& layout );
 	core::ecs::Entity* spawn_round_model( const char* model, const char* texture, const core::math::Vector& scale, core::graphics::ShaderHandle* shader = nullptr );	///< 丸い物（モデルの UV でテクスチャを貼る）
 	void create_blocks( const chase_stage::Layout& layout );
 	void create_gates( const chase_stage::Layout& layout );

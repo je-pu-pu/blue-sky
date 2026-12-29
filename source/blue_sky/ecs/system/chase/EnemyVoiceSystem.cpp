@@ -38,7 +38,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	const int alarmed = static_cast< int >( ai::AlertState::Alarmed );
 	const int state   = static_cast< int >( enemy.alert.state );
 	const string_t chasing_name = enemy.voice.get_sound_name( "chasing" );
-	const bool has_chasing = ! enemy.sentry;    // 追っている間、体から鳴り続ける音
+	const bool has_chasing = ! enemy.is_lookout();    // 追っている間、体から鳴り続ける音
 
 	if ( enemy.pursuit.prev_state == 0 && state > 0 && state < alarmed )
 	{
@@ -79,12 +79,12 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	{
 		chase::say( game, enemy, enemy.pursuit.was_chasing ? "giveup" : "mistake" );    // 追った後なら「いない…戻ろう」、あやしんだだけなら「気のせいか」
 		enemy.pursuit.was_chasing = false;
-		debug_log( "[追いかけっこ] 敵があきらめて、巡回に戻った" + string_t( enemy.sentry ? "（見張り）" : "" ) );
+		debug_log( "[追いかけっこ] 敵があきらめて、巡回に戻った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 	}
 	if ( enemy.pursuit.prev_state == alarmed && state != alarmed )
 	{
 		if ( has_chasing ) { sound_request::stop( enemy.entity, chasing_name.c_str() ); }
-		debug_log( "[追いかけっこ] 敵が見失った" + string_t( enemy.sentry ? "（見張り）" : "" ) );
+		debug_log( "[追いかけっこ] 敵が見失った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 		if ( ! enemy.perception.downed ) { chase::say( game, enemy, "lost" ); }
 	}
 	enemy.pursuit.prev_state = state;

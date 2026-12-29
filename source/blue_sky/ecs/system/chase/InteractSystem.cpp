@@ -4,6 +4,7 @@
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
+#include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/component/chase/StoneComponent.h>
 
 #include <core/ecs/Entity.h>
@@ -34,6 +35,7 @@ void InteractSystem::update()
 	case FocusComponent::Kind::Hideout:     chase::begin_hiding( game, player.focus.hideout ); break;
 	case FocusComponent::Kind::Can:         pick_can( game ); break;
 	case FocusComponent::Kind::Stone:       pick_stone( game ); break;
+	case FocusComponent::Kind::Zipline:     grab_zipline( game ); break;
 	case FocusComponent::Kind::Leave:       leave_hideout( game ); break;
 	case FocusComponent::Kind::Drop:        player.tool.carried.reset(); break;
 	case FocusComponent::Kind::DownedEnemy: player.tool.carried = static_cast< core::ecs::EntityId >( enemies[ player.focus.enemy ].entity->get_id() ); break;
@@ -103,6 +105,19 @@ void InteractSystem::pick_stone( chase::Game& game ) const
 	tool.selected = ChaseItem::Slingshot;    // すぐに撃てるよう、パチンコに持ち替える
 	tool.switch_timer = 0.15f;
 	sound_request::play( game.player.entity, "stone-pick" );
+}
+
+void InteractSystem::grab_zipline( chase::Game& game ) const
+{
+	auto& player = game.player;
+	auto* ride = player.entity->get_component< RideComponent >();
+	if ( ! ride ) { return; }
+
+	ride->line = player.focus.zipline;
+	ride->along = 0.f;
+	ride->speed = 1.5f;
+	sound_request::play( player.entity, "zipline-grab" );
+	debug_log( "[追いかけっこ] 滑車につかまった" );
 }
 
 void InteractSystem::press_switch( chase::Enemy& enemy ) const

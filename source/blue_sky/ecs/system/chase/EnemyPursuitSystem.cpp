@@ -66,7 +66,7 @@ void EnemyPursuitSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) 
 			enemy.pursuit.is_stall_logged = true;
 			char text[ 400 ];
 			sprintf_s( text, "[追いかけっこ] 赤い敵が進んでいない : %s　敵 %.1f, %.1f, %.1f　自分 %.1f, %.1f, %.1f　向かう所 %.1f, %.1f, %.1f　行ける %d　見える %d　速さ %.1f　構え %.1f　撃った後 %.1f　道 %zu/%zu　持ち場 %d　落下 %d　隠れ %d",
-				enemy.sentry ? "見張り" : "路地", pos.x(), pos.y(), pos.z(), ppos.x(), ppos.y(), ppos.z(), enemy.perception.last_seen_position.x(), enemy.perception.last_seen_position.y(), enemy.perception.last_seen_position.z(),
+				enemy.is_lookout() ? "見張り" : "路地", pos.x(), pos.y(), pos.z(), ppos.x(), ppos.y(), ppos.z(), enemy.perception.last_seen_position.x(), enemy.perception.last_seen_position.y(), enemy.perception.last_seen_position.z(),
 				enemy.pursuit.is_reachable, enemy.perception.target_visible, enemy.patrol.move_speed, enemy.gun.aim_timer, enemy.gun.shot_hold_timer, enemy.patrol.current_path_point, enemy.patrol.path.size(), enemy.patrol.is_stationed, enemy.patrol.is_airborne(), static_cast< int >( player.hiding.phase ) );
 			debug_log( text );
 		}

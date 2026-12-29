@@ -162,7 +162,7 @@ void GunSystem::update_burst( chase::Game& game, chase::Enemy& enemy ) const
 	{
 		enemy.gun.aim_timer = enemy.gun.lost_aim_time = 0.f;
 		enemy.gun.shot_hold_timer = enemy.gun.burst_hits > 0 ? 1.4f : 0.6f;    // 撃ち終えた後の間。足が鈍っていても、近くの角の裏まで届く
-		debug_log( string_t( enemy.sentry ? "[追いかけっこ] 見張りの連射　当たり " : "[追いかけっこ] 連射　当たり " ) + std::to_string( enemy.gun.burst_hits ) + " 発・体力 " + std::to_string( static_cast< int >( player.health.hp ) ) + "・距離 " + std::to_string( static_cast< int >( ( enemy.gun.aim_point - enemy.gun.muzzle ).length() ) ) + "m" );
+		debug_log( string_t( enemy.is_lookout() ? "[追いかけっこ] 見張りの連射　当たり " : "[追いかけっこ] 連射　当たり " ) + std::to_string( enemy.gun.burst_hits ) + " 発・体力 " + std::to_string( static_cast< int >( player.health.hp ) ) + "・距離 " + std::to_string( static_cast< int >( ( enemy.gun.aim_point - enemy.gun.muzzle ).length() ) ) + "m" );
 	}
 }
 

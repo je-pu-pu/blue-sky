@@ -1,5 +1,8 @@
 #include "FocusSystem.h"
 
+#include <blue_sky/ecs/component/chase/RideComponent.h>
+
+#include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
 
 #include <algorithm>
@@ -22,6 +25,7 @@ void FocusSystem::update()
 
 	player.focus.kind = FocusComponent::Kind::None;
 	if ( run.end != ChaseRunComponent::End::None ) { return; }
+	if ( const auto* ride = player.entity->get_component< RideComponent >(); ride && ride->line ) { return; }
 	if ( player.hiding.phase == HidingComponent::Phase::Inside ) { player.focus.kind = FocusComponent::Kind::Leave; return; }
 	if ( player.hiding.phase != HidingComponent::Phase::None )   { return; }
 	if ( player.tool.carried )                         { player.focus.kind = FocusComponent::Kind::Drop; return; }
@@ -77,6 +81,14 @@ void FocusSystem::update()
 		if ( ( p - eye ).length() < 2.3f && consider( FocusComponent::Kind::Stone, p ) ) { player.focus.stone = i; }
 	}
 
+	// 滑車の取っ手
+	for ( std::size_t i = 0; i < stage.ziplines.size(); ++i )
+	{
+		const Vector p( stage.ziplines[ i ].from.x, stage.ziplines[ i ].from.y, stage.ziplines[ i ].from.z );
+		if ( std::hypot( p.x() - ppos.x(), p.z() - ppos.z() ) > RideComponent::reach || std::abs( p.y() - RideComponent::hang - RideComponent::hop - ppos.y() ) > 0.5f ) { continue; }
+		if ( consider( FocusComponent::Kind::Zipline, ( p + Vector( stage.ziplines[ i ].to.x, stage.ziplines[ i ].to.y, stage.ziplines[ i ].to.z ) ) * 0.5f ) || consider( FocusComponent::Kind::Zipline, p ) ) { player.focus.zipline = i; }    // 滑る先を見ていても、取っ手を見ていてもよい
+	}
+
 	// 敵 : 倒れていれば運ぶ（屋根の見張りは運べない）。背後からなら倒す（条件は InteractSystem と同じ）
 	for ( auto& enemy : enemies )
 	{
@@ -89,7 +101,7 @@ void FocusSystem::update()
 
 		if ( enemy.perception.downed )
 		{
-			if ( ! enemy.sentry && distance < 2.f && consider( FocusComponent::Kind::DownedEnemy, epos + Vector( 0.f, 0.8f, 0.f ) ) ) { player.focus.enemy = enemy.index; }
+			if ( ! enemy.is_lookout() && distance < 2.f && consider( FocusComponent::Kind::DownedEnemy, epos + Vector( 0.f, 0.8f, 0.f ) ) ) { player.focus.enemy = enemy.index; }
 		}
 		else if ( distance > 0.01f && distance <= 2.5f && transform.forward().dot( to_player ) / distance <= -0.2f )
 		{

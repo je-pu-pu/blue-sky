@@ -5,6 +5,7 @@
 #include <blue_sky/ecs/component/chase/DebrisComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>
 #include <blue_sky/ecs/component/chase/NoisePropSize.h>
+#include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/component/chase/StoneComponent.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 
@@ -359,6 +360,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.tool.is_charging = false;
 	player.tool.charge = 0.f;
 	if ( player.tool.selected == ChaseItem::Can ) { player.tool.selected = ChaseItem::None; }
+	if ( auto* ride = player.entity->get_component< RideComponent >() ) { ride->line.reset(); }
 	reset_noise_props( game );
 	reset_thrown_items( game );
 	player.health.hp = player.health.max;

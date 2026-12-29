@@ -19,10 +19,15 @@
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
 #include <blue_sky/ecs/chase/Throwing.h>
+#include <blue_sky/ecs/component/chase/BellComponent.h>
+#include <blue_sky/ecs/component/chase/RideComponent.h>
 #include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/ZiplineSystem.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 #include <blue_sky/ecs/system/chase/FocusSystem.h>
 #include <blue_sky/ecs/system/chase/ThrownItemSystem.h>
+#include <blue_sky/ecs/system/chase/SentrySystem.h>
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
@@ -896,4 +901,96 @@ TEST( ChaseSystemsTest, 捕まると_気づかれた瞬間を見せ直してか�
 	g.player.input.use = true;
 	f.run( 1 );
 	EXPECT_TRUE( g.is_playing() ) << "クリックで飛ばせる";
+}
+
+TEST( ChaseSystemsTest, 鐘は_石を当てると鳴って揺れ_遠くまで聞こえて_じきに静まる )
+{
+	ChaseFixture f;
+	f.manager.add_system< ThrowSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< ThrownItemSystem >( 2, & f.physics, & f.time );
+	f.manager.add_system< BellSystem >( 2, & f.time );
+	f.add_thrown( ChaseItem::Slingshot );
+	auto* bell = f.create( Vector( 0.f, 5.2f, 12.f ) );
+	auto* state = bell->add_component< BellComponent >();
+	auto* noise = bell->add_component< PerceivableComponent >();
+	bell->add_component< SoundComponent >();
+	auto g = f.game();
+	g.enemies[ 0 ].transform.transform.set_position( Vector( 30.f, 0.f, 30.f ) );
+	g.player.tool.selected = ChaseItem::Slingshot;
+	g.player.tool.stone_count = 1;
+	g.player.fps.pitch = - std::atan2( 4.85f - 1.5f, 12.f ) - 0.03f;
+	f.run( 2 );
+	EXPECT_FALSE( noise->emitting_noise );
+
+	f.hold( 60 );
+	float swing = 0.f;
+	bool rang = false;
+	for ( int i = 0; i < 60; ++i ) { f.run( 2 ); rang = rang || noise->emitting_noise; swing = std::max( swing, std::abs( state->swing ) ); }
+	EXPECT_TRUE( rang );
+	EXPECT_GT( noise->noise_loudness, 2.f );
+	EXPECT_GT( swing, 0.2f );
+	EXPECT_TRUE( ChaseFixture::has_sound( bell, "bell" ) );
+	f.run( 2, 120 );
+	EXPECT_FALSE( noise->emitting_noise );
+}
+
+TEST( ChaseSystemsTest, 滑車は_つかむと下の端まで滑り_けがをせず_途中で跳ぶと手を離す )
+{
+	for ( const bool lets_go : { false, true } )
+	{
+		ChaseFixture f;
+		auto* ride = f.player->add_component< RideComponent >();
+		f.manager.add_system< FocusSystem >( 1 );
+		f.manager.add_system< InteractSystem >( 2 );
+		f.manager.add_system< ZiplineSystem >( 3, & f.time );
+		auto g = f.game();
+		g.stage.item_position = Vector( 50.f, 0.f, 0.f );
+		g.stage.ziplines = { { { 0.f, 10.f + RideComponent::hang + RideComponent::hop, 0.5f }, { 0.f, 4.f + RideComponent::hang, 30.f } } };
+		chase::teleport( g.player, Vector( 0.f, 10.f, 0.f ) );
+
+		f.run( 1 );
+		ASSERT_EQ( g.player.focus.kind, FocusComponent::Kind::Zipline );
+		g.player.input.interact = true;
+		f.run( 2 );
+		g.player.input.interact = false;
+		ASSERT_TRUE( ride->line.has_value() );
+
+		int frames = 0;
+		for ( ; frames < 600 && ride->line; ++frames ) { g.player.input.jump = lets_go && frames == 90; g.player.fps.fall_speed = 3.f; f.run( 3 ); }
+		EXPECT_FALSE( ride->line.has_value() );
+		EXPECT_FLOAT_EQ( g.player.fps.fall_speed, 0.f );
+		EXPECT_GT( g.player.posture.roof_noise_radius, 5.f );
+		if ( lets_go ) { EXPECT_LT( g.player.get_position().z(), 25.f ); }
+		else
+		{
+			EXPECT_NEAR( g.player.get_position().z(), 30.f, 0.1f );
+			EXPECT_NEAR( g.player.get_position().y(), 4.f, 0.1f );
+			EXPECT_LT( frames, 60 * 6 ) << "30m を 6 秒かからずに滑る";
+		}
+	}
+}
+
+TEST( ChaseSystemsTest, 門番は_物音がすると持ち場を離れ_屋根の見張りは離れない )
+{
+	for ( const bool is_guard : { true, false } )
+	{
+		ChaseFixture f;
+		f.manager.add_system< SentrySystem >( 1, & f.physics, & f.time );
+		auto* sentry = f.enemy->add_component< SentryComponent >();
+		const Vector home = position_of( f.enemy );
+		sentry->area = { home.x() - 1.f, home.z() - 1.f, home.x() + 1.f, home.z() + 1.f };
+		sentry->posts = { { { home.x(), home.y(), home.z() }, 0.f, 5.f } };
+		sentry->is_guard = is_guard;
+		auto g = f.game();
+		auto& enemy = g.enemies[ 0 ];
+		f.run( 1 );
+		EXPECT_TRUE( enemy.patrol.is_stationed );
+		chase::investigate( enemy, home + Vector( 9.f, 0.f, 0.f ) );
+		enemy.pursuit.is_reachable = true;
+		f.run( 1 );
+		EXPECT_EQ( enemy.patrol.is_stationed, ! is_guard );
+		enemy.alert.state = AlertState::Unaware;
+		f.run( 1 );
+		EXPECT_TRUE( enemy.patrol.is_stationed ) << "調べ終えて持ち場にいれば、また見張る";
+	}
 }

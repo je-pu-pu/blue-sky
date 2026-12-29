@@ -17,6 +17,7 @@ enum Priority : int
 	PLAYER_NOISE,
 	THROWN_ITEM,			///< 投げた花火・煙玉・石が飛び、効く
 	NOISE_PROP,				///< 空き缶・植木鉢に触れたか、転がる・割れる（体の構えと動きが決まった後）
+	BELL,					///< 飛んでいる物が動いた後
 	DEBRIS,
 	HIDING,
 	ESCAPE,
@@ -24,6 +25,7 @@ enum Priority : int
 	BALANCE,				///< 覗き込みの傾き（POSTURE）に、揺れを足す
 	BINOCULARS,
 	PLAYER_VIEW,
+	ZIPLINE,				///< 足音の後に、滑る音で書き換える
 	GATE,					///< ここまでに頼まれた、門の開け閉めを行う（物理の前）
 
 	// 物理と、敵の基本の動き（ほかの敵のシーンと同じ System）

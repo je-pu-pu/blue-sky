@@ -2,6 +2,8 @@
 
 #include <Scene/ChaseStageLayoutLarge.h>
 
+#include <blue_sky/ecs/component/chase/RideComponent.h>
+
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -294,7 +296,7 @@ TEST( ChaseStageLayoutLarge, 屋根の見張りは_持ち場の間をまっす�
 	const LargeWalk walk( layout(), {}, 0.4f );
 	for ( const auto& e : layout().enemies )
 	{
-		for ( std::size_t i = 0; i + 1 < e.posts.size(); ++i )
+		for ( std::size_t i = 0; i + 1 < e.posts.size() && ! e.is_guard; ++i )
 		{
 			const auto &a = e.posts[ i ].position, &b = e.posts[ i + 1 ].position;
 			for ( float t = 0.f; t <= 1.f; t += 0.05f )
@@ -432,4 +434,69 @@ TEST( ChaseStageLayoutLarge, 橋の両端には_同じ高さの床がある )
 		}
 	}
 	EXPECT_GE( count, 15 );
+}
+
+TEST( ChaseStageLayoutLarge, 門番は近道に立ち_見えない所に投げる物があり_門番の前を通らない道が残る )
+{
+	const auto& l = layout();
+	std::vector< const EnemyPlan* > guards;
+	for ( const auto& e : l.enemies ) { if ( e.is_guard ) { guards.push_back( & e ); } }
+	ASSERT_EQ( guards.size(), 2u );
+	std::vector< Rect > closed;
+	for ( const auto* e : guards )
+	{
+		const auto& p = e->posts.front().position;
+		int cans = 0;
+		for ( const auto& c : l.cans ) { cans += std::hypot( c.x - p.x, c.z - p.z ) < 18.f ? 1 : 0; }
+		EXPECT_GE( cans, 2 ) << p.x << ", " << p.z;
+		EXPECT_TRUE( std::any_of( l.bells.begin(), l.bells.end(), [&] ( const Point& b ) { return std::hypot( b.x - p.x, b.z - p.z ) < 22.f; } ) ) << "音の届く鐘がある";
+		if ( p.y < 1.f ) { closed.push_back( e->area ); }
+	}
+	Layout way = without_beams();
+	std::erase_if( way.blocks, [] ( const Block& b ) { return b.paint == Paint::StairTread && b.rect.min_z > 5.4f && b.rect.max_z < 6.5f && std::abs( b.rect.min_x ) < 5.6f && b.top > storey_height; } );    // 塔の門番の守る階段
+	LargeWalk walk( way, closed );    // 鉄橋の手すりの間を通るので、体の幅は見ない（品物の部屋へのほかのテストと同じ）
+	walk.walk_from( l.spawn.x, l.spawn.y, l.spawn.z );
+	EXPECT_GT( walk.distance( item_x, item_floor, item_z ), 0.f );
+	walk.walk_from( item_x, item_floor, item_z );
+	EXPECT_GT( gate_distance( walk, l.gates[ 0 ] ), 0.f );
+	EXPECT_GT( gate_distance( walk, l.gates[ 2 ] ), 0.f );
+}
+
+TEST( ChaseStageLayoutLarge, 滑車は両端が立てる屋根で_滑る間に何にもぶつからない )
+{
+	const auto& l = layout();
+	const LargeWalk walk( l, {}, 0.3f );
+	ASSERT_EQ( l.ziplines.size(), 4u );
+	for ( const auto& line : l.ziplines )
+	{
+		using blue_sky::ecs::RideComponent;
+		for ( const bool is_start : { true, false } )
+		{
+			const auto& p = is_start ? line.from : line.to;
+			const float hang = RideComponent::get_hang( is_start ? 0.f : 10.f );
+			const auto& c = walk.columns()[ LargeWalk::index( p.x, p.z ) ];
+			EXPECT_TRUE( std::any_of( c.begin(), c.end(), [&] ( const LargeWalk::Face& f ) { return f.is_open && std::abs( f.y - ( p.y - hang ) ) < 0.05f; } ) ) << "立てない : " << p.x << ", " << p.y - hang << ", " << p.z;
+		}
+		EXPECT_GT( line.from.y, line.to.y + 3.f );
+		const float length = std::hypot( line.to.x - line.from.x, line.to.y - line.from.y, line.to.z - line.from.z );
+		for ( float d = 0.f; d < length; d += 0.1f )
+		{
+			const float t = d / length, x = line.from.x + ( line.to.x - line.from.x ) * t, y = line.from.y + ( line.to.y - line.from.y ) * t - RideComponent::get_hang( d ), z = line.from.z + ( line.to.z - line.from.z ) * t;
+			for ( const auto& b : l.blocks )
+			{
+				if ( b.is_solid && b.rect.contains( x, z, 0.3f ) && b.top > y + 0.02f && b.bottom < y + 1.7f ) { ADD_FAILURE() << "綱 " << line.from.x << ", " << line.from.z << " がぶつかる : " << x << ", " << y << ", " << z << " 物の上 " << b.top; d = length; break; }
+			}
+		}
+	}
+}
+
+TEST( ChaseStageLayoutLarge, 鐘は_壁の前の空中にあり_下から見上げて狙える )
+{
+	const auto& l = layout();
+	ASSERT_EQ( l.bells.size(), 4u );
+	for ( const auto& p : l.bells )
+	{
+		EXPECT_TRUE( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z, 0.4f ) && b.bottom < p.y - 0.02f && b.top > 2.5f; } ) ) << p.x << ", " << p.z;
+		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.8f ) && b.top > p.y && b.bottom < p.y; } ) ) << "支える壁 " << p.x << ", " << p.z;
+	}
 }

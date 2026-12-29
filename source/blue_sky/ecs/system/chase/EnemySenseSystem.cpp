@@ -78,7 +78,7 @@ void EnemySenseSystem::see_ground( chase::Game& game, chase::Enemy& enemy ) cons
 		if ( const auto floor = chase::find_floor( * physics_manager_, player, ppos + Vector( 0.f, 0.3f, 0.f ), 8.f ) ) { enemy.pursuit.known_position.set_y( * floor ); }    // 飛び降りる途中なら、着地する所
 		auto is_seen = [&] ( const Vector& point ) { return ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) && chase::is_open_to_player( * physics_manager_, player, eye, point + Vector( 0.f, 0.1f, 0.f ) ); };
 		const bool is_body_seen = is_seen( ppos ) || is_seen( ppos + player.perceivable.body_offset );
-		enemy.pursuit.cause = is_body_seen ? ( enemy.sentry ? "屋根の見張りに見られた" : "姿を見られた" ) : player.posture.noise_cause;
+		enemy.pursuit.cause = is_body_seen ? ( enemy.is_lookout() ? "屋根の見張りに見られた" : "姿を見られた" ) : player.posture.noise_cause;
 		enemy.pursuit.cause_sound = is_body_seen ? "" : player.posture.noise_sound;
 	}
 	else if ( enemy.perception.target_visible )
@@ -127,7 +127,7 @@ void EnemySenseSystem::find_downed_enemy( chase::Game& game, chase::Enemy& enemy
 		if ( ! ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, point ) || ! is_clear( point ) ) { continue; }
 
 		other.pursuit.is_body_found = true;
-		debug_log( "[追いかけっこ] 倒れている仲間に気づいた" + string_t( enemy.sentry ? "（見張り）" : "" ) );
+		debug_log( "[追いかけっこ] 倒れている仲間に気づいた" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 		chase::investigate( enemy, body );
 	}
 }
@@ -148,7 +148,7 @@ void EnemySenseSystem::see_roof( chase::Game& game, chase::Enemy& enemy ) const
 	{
 		const Vector chest = player.get_chest();
 		const Vector to = chest - eye;
-		enemy.pursuit.is_roof_seen = ! enemy.sentry && pos.y() < 2.f && is_searching && to.length() <= enemy.perception.cone.view_distance * player.perceivable.visibility && chase::is_open_to_player( * physics_manager_, player, eye, chest );
+		enemy.pursuit.is_roof_seen = ! enemy.is_lookout() && pos.y() < 2.f && is_searching && to.length() <= enemy.perception.cone.view_distance * player.perceivable.visibility && chase::is_open_to_player( * physics_manager_, player, eye, chest );
 		const bool is_heard = std::hypot( to.x(), to.z() ) < player.posture.roof_noise_radius && std::abs( to.y() ) < 7.f;    // 上下に 2 階より離れると、聞こえない
 
 		if ( enemy.pursuit.is_roof_seen || is_heard )

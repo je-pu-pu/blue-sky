@@ -64,7 +64,7 @@ void HidingSystem::update()
 	for ( auto& enemy : enemies )
 	{
 		auto* perception = & enemy.perception;
-		if ( enemy.sentry || perception->downed ) { continue; }
+		if ( enemy.is_lookout() || perception->downed ) { continue; }
 
 		perception->last_seen_position = exit;
 		perception->has_last_seen = true;

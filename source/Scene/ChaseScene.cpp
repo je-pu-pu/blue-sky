@@ -74,6 +74,10 @@
 #include <blue_sky/ecs/component/chase/AimArcComponent.h>
 #include <blue_sky/ecs/component/chase/HeldItemComponent.h>
 #include <blue_sky/ecs/component/chase/StoneComponent.h>
+#include <blue_sky/ecs/component/chase/BellComponent.h>
+#include <blue_sky/ecs/component/chase/RideComponent.h>
+#include <blue_sky/ecs/system/chase/BellSystem.h>
+#include <blue_sky/ecs/system/chase/ZiplineSystem.h>
 #include <blue_sky/ecs/component/chase/ThrownItemComponent.h>
 #include <blue_sky/ecs/system/chase/HideoutViewSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
@@ -220,6 +224,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	stage_->noisy_floors = layout.noisy_floors;
 	stage_->stairs = layout.stairs;
 	stage_->iron_floors = layout.iron_floors;
+	stage_->ziplines = layout.ziplines;
 	stage_->beams = layout.beams;
 	stage_->escape_half = layout.escape_half;
 	stage_->gate_time = layout.gate_time;
@@ -236,6 +241,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	create_beams( layout );
 	create_hideout_interiors( layout );
 	create_noise_props( layout );
+	create_bells_and_ziplines( layout );
 	create_figure();
 	build_navmesh( layout );
 
@@ -286,8 +292,8 @@ void ChaseScene::load_sounds()
 	sm->load( "can-pick",    "chase-can-pick" );
 	sm->load( "can-throw",   "chase-can-throw" );
 	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	for ( const char* sound : { "stone-hit", "robot-clang", "switch" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load_3d_sound( "firework", "chase-rat-firework" );
 	sm->load_3d_sound( "smoke",    "chase-smoke" );
 
@@ -343,6 +349,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::PlayerNoiseSystem >( phase::PLAYER_NOISE, physics, time );
 	manager->add_system< ecs::ThrownItemSystem >( phase::THROWN_ITEM, physics, time );
 	manager->add_system< ecs::NoisePropSystem >( phase::NOISE_PROP, physics, time );
+	manager->add_system< ecs::BellSystem >( phase::BELL, time );
 	manager->add_system< ecs::DebrisSystem >( phase::DEBRIS, physics, time );
 	manager->add_system< ecs::HidingSystem >( phase::HIDING, time );
 	manager->add_system< ecs::EscapeSystem >( phase::ESCAPE );
@@ -350,6 +357,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::BalanceSystem >( phase::BALANCE, time );
 	manager->add_system< ecs::BinocularsSystem >( phase::BINOCULARS, time );
 	manager->add_system< ecs::PlayerViewSystem >( phase::PLAYER_VIEW, time );
+	manager->add_system< ecs::ZiplineSystem >( phase::ZIPLINE, time );
 	manager->add_system< ecs::GateSystem >( phase::GATE, time );
 
 	manager->add_system< core::ecs::PhysicsSystem >( phase::PHYSICS, physics );
@@ -424,9 +432,10 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::PostureComponent >();
 	player_->add_component< ecs::HidingComponent >();
 	player_->add_component< ecs::BalanceComponent >();
+	player_->add_component< ecs::RideComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
-	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.stones.size(), 0.f );
+	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.stones.size() + layout.ziplines.size(), 0.f );
 
 	get_graphics_manager()->set_main_camera_info( transform, camera );
 }
@@ -733,6 +742,35 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 	}
 }
 
+void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
+{
+	for ( const auto& p : layout.bells )
+	{
+		auto* bell = spawn_round_model( "chase-bell", "brass", Vector( 0.75f, 0.75f, 0.75f ) );
+		bell->get_component< TransformComponent >()->transform.set_position( to_vector( p ) );
+		bell->add_component< ecs::BellComponent >();
+		auto* perceivable = bell->add_component< ecs::PerceivableComponent >();
+		perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
+		perceivable->is_minor = true;     // 見つかって追われている間は、気をそらせない
+		bell->add_component< ecs::SoundComponent >();
+	}
+
+	for ( std::size_t i = 0; i < layout.ziplines.size(); ++i )
+	{
+		const auto& line = layout.ziplines[ i ];
+		spawn_beam( line.from, line.to, 0.035f, 0.035f, 0.f, chase_stage::Paint::Iron );
+
+		// 取っ手 : 進む向きに直角な、短い棒
+		const auto handle = spawn_box( to_vector( line.from ), Vector( 0.24f, 0.03f, 0.03f ), core::Color( 0.95f, 0.55f, 0.12f, 1.f ), false );
+		core::math::Quaternion q;
+		q.set_yaw_pitch_roll( std::atan2( line.to.x - line.from.x, line.to.z - line.from.z ), 0.f, 0.f );
+		handle.entity->get_component< TransformComponent >()->transform.set_rotation( q );
+		handle.entity->add_component< ecs::StyleForegroundComponent >();
+		set_glow( * handle.entity, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.stones.size() + i, handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
+		stage_->zipline_handles.push_back( get_id( handle.entity ) );
+	}
+}
+
 void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 {
 	const bool is_sentry = ! plan.posts.empty();
@@ -774,6 +812,7 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 		auto* sentry = e->add_component< ecs::SentryComponent >();
 		sentry->area = plan.area;
 		sentry->posts = plan.posts;
+		sentry->is_guard = plan.is_guard;
 	}
 
 	// 体 : 胴は敵の Entity 自身。ほかの部分は飾りの Entity で、RobotBodySystem が動かす

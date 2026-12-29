@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\chase\ZiplineSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\BellSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\AimArcSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -665,6 +671,18 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\system\chase\ZiplineSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\BellSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\RideComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\BellComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\ChaseSparks.h">
       <Filter>Scene</Filter>
     </ClInclude>

@@ -142,7 +142,14 @@ struct EnemyPlan
 {
 	std::vector< Point > patrol;    ///< 歩いて回る所（見張りなら空）
 	Rect area{};                    ///< 見張りが歩ける屋根の範囲
-	std::vector< Post > posts;      ///< 見張りが順に立つ所。空でなければ、屋根の見張り
+	std::vector< Post > posts;      ///< 見張りが順に立つ所。空でなければ、屋根の見張りか門番
+	bool is_guard = false;          ///< 門番 : 物音がすると、持ち場を離れて調べに行く
+};
+
+/// 滑車の綱（ジップライン）。from から to へ滑り降りる。y は綱の高さ
+struct Zipline
+{
+	Point from, to;
 };
 
 /// 高い所に渡した、体の幅ほどの細い渡り道。風に押されて揺れ、落ちたら助からない
@@ -189,6 +196,8 @@ struct Layout
 
 	std::vector< EnemyPlan > enemies;
 	std::vector< Beam > beams;
+	std::vector< Point > bells;         ///< 鐘をつり下げる所
+	std::vector< Zipline > ziplines;
 
 	std::vector< Point > roof_lookouts;    ///< 敵が屋根に上がったときに、見て回る所
 	std::vector< Climb > climbs;           ///< 敵が屋根へ上がり下りする道（外階段と板）

@@ -59,6 +59,8 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< chase_stage::Rect > noisy_floors;
 	std::vector< chase_stage::Rect > stairs;
 	std::vector< chase_stage::Beam > iron_floors;		///< 鉄の橋
+	std::vector< chase_stage::Zipline > ziplines;
+	std::vector< core::ecs::EntityId > zipline_handles;	///< その取っ手（ziplines と同順）
 	std::vector< chase_stage::Hideout > hideouts;
 	std::vector< std::size_t > hideout_interiors;		///< 隠れ場所ごとの、中から見た形の番号（同じ形は使い回す）
 	std::vector< chase_stage::Beam > beams;				///< 高い所の、細い渡り道

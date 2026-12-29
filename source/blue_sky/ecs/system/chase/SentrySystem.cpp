@@ -44,7 +44,7 @@ void SentrySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 	{
 		const Vector p = enemy.transform.transform.get_position();
 		const bool is_home = std::abs( p.y() - enemy.sentry->posts.front().position.y ) < 1.f && enemy.sentry->area.contains( p.x(), p.z(), 0.3f );
-		const bool pursues = is_alert && enemy.pursuit.since_detected < 100.f && ( enemy.pursuit.known_position.y() > 2.f || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed ) && enemy.pursuit.is_reachable;
+		const bool pursues = is_alert && enemy.pursuit.since_detected < 100.f && ( enemy.pursuit.known_position.y() > 2.f || enemy.pursuit.was_chasing || state == ai::AlertState::Alarmed || enemy.sentry->is_guard ) && enemy.pursuit.is_reachable;    // 門番は、物音だけでも調べに行く
 		if ( enemy.patrol.is_airborne() ) { return; }
 		if ( pursues || ! is_home )
 		{

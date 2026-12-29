@@ -52,7 +52,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 
 	// 屋根にいると知ったら、上がってくる。上がれない屋根なら、そこが見える所へ回って撃つ
 	const bool is_on_roof = enemy.pursuit.known_position.y() > 2.f;
-	if ( ! enemy.sentry && is_searching && ! enemy.pursuit.is_roof_seen && is_on_roof && knows && pos.y() < 2.f && ! enemy.pursuit.is_reachable )
+	if ( ! enemy.is_lookout() && is_searching && ! enemy.pursuit.is_roof_seen && is_on_roof && knows && pos.y() < 2.f && ! enemy.pursuit.is_reachable )
 	{
 		enemy.perception.last_seen_position = find_lookout( game, enemy.pursuit.known_position, pos );
 	}
@@ -63,7 +63,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 		constexpr float give_up_time = 22.f, approach_limit = 40.f;
 		if ( enemy.pursuit.since_detected <= dt * 1.5f ) { enemy.pursuit.has_arrived = false; enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f; enemy.pursuit.searched.clear(); enemy.pursuit.peek = SIZE_MAX; }    // たったいま見失った
 
-		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.sentry || is_on_roof || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
+		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.is_lookout() || is_on_roof || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
 		if ( ! enemy.pursuit.has_arrived )
 		{
 			if ( can_walk_there && knows ) { enemy.perception.last_seen_position = enemy.pursuit.climb_goal.value_or( enemy.pursuit.known_position ); }
@@ -79,7 +79,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 		{
 			enemy.alert.awareness = ( std::max )( enemy.alert.awareness, 0.55f );
 			enemy.alert.search_timer = enemy.alert.search_duration;
-			if ( enemy.pursuit.has_arrived && ( can_walk_there || ( ! enemy.sentry && ! is_on_roof ) ) ) { search_around( game, enemy ); }
+			if ( enemy.pursuit.has_arrived && ( can_walk_there || ( ! enemy.is_lookout() && ! is_on_roof ) ) ) { search_around( game, enemy ); }
 		}
 		else
 		{
@@ -113,7 +113,7 @@ void EnemySearchSystem::watch_item( chase::Game& game, chase::Enemy& enemy ) con
 	};
 
 	// 入口の前から、台の方を向いて少し見ていると、品物が無いのに気づく（背を向けて通り過ぎるだけなら気づかない）
-	if ( ! enemy.sentry && run.has_item && ! run.is_alarm_raised && ( stage.item_position - pos ).length() < 5.2f
+	if ( ! enemy.is_lookout() && run.has_item && ! run.is_alarm_raised && ( stage.item_position - pos ).length() < 5.2f
 		&& ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, stage.item_position ) && is_clear( stage.item_position ) )
 	{
 		enemy.pursuit.empty_time += dt;

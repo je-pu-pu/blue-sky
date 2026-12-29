@@ -550,7 +550,7 @@ inline Layout make_large_layout()
 		}
 	}
 
-	// --- 敵。路地と広場の 6 体、塔を回る 1 体、屋根の見張り 3 体 ---
+	// --- 敵。路地と広場の 6 体、塔を回る 1 体、屋根の見張り 3 体、門番 2 体 ---
 	auto loop = [&] ( std::vector< Point > points )
 	{
 		for ( const auto& p : points ) { b.reserve( Builder::around( p.x, p.z, 1.f ), p.y ); }
@@ -582,6 +582,51 @@ inline Layout make_large_layout()
 		const Rect e = b.roof( 5, 4, 2 ).rect;    // 東の屋根 : 広場の東側と、北の路地
 		sentry( { e.min_x + 0.6f, e.min_z + 0.6f, e.max_x - 0.6f, e.max_z - 0.6f }, { { { e.min_x + 1.1f, 2.f * storey, e.min_z + 2.f }, -1.9f, 6.f }, { { e.min_x + 1.1f, 2.f * storey, e.max_z - 1.1f }, -0.4f, 5.f } } );
 	}
+
+	// 門番 : 近道に立ちふさがる。見ている間は通れないので、空き缶・石・花火・鐘の音で持ち場を離れさせるか、背中のスイッチを撃つ。別の道も残っている
+	auto guard = [&] ( const Rect& area, const Point& p, std::vector< std::pair< float, float > > looks )
+	{
+		std::vector< Post > posts;
+		for ( const auto& [ yaw, stay ] : looks ) { posts.push_back( { p, yaw, stay } ); }
+		b.reserve( Builder::around( p.x, p.z, 0.9f ), p.y );
+		l.enemies.push_back( { {}, area, std::move( posts ), true } );
+	};
+	guard( { -7.8f, 4.4f, -5.7f, 7.8f }, { -6.9f, storey, 6.2f }, { { 3.14f, 5.f }, { 1.57f, 5.f } } );       // 赤い塔の外階段の口。西と東の、両方の上がり口を交互に見る。背中は、北西の屋根から狙える
+	guard( { 45.f, -23.f, 49.7f, -19.f }, { 49.4f, 0.f, -21.f }, { { -1.57f, 5.f }, { -0.5f, 3.f }, { -1.57f, 5.f }, { -2.64f, 3.f } } );    // 東の門。背中は門なので、狙えない
+
+	// --- 鐘 : 空き缶か石を当てると、遠くの敵まで引き寄せる。高い壁から腕木でつる ---
+	auto bell = [&] ( float wall_x, float wall_z, float y, float dx, float dz )
+	{
+		const float px = wall_x + dx * 0.75f, pz = wall_z + dz * 0.75f, half_x = std::abs( dx ) > 0.f ? 0.45f : 0.04f, half_z = std::abs( dz ) > 0.f ? 0.45f : 0.04f;
+		l.blocks.push_back( { { wall_x + dx * 0.45f - half_x + 0.f, wall_z + dz * 0.45f - half_z, wall_x + dx * 0.45f + half_x, wall_z + dz * 0.45f + half_z }, y, y + 0.08f, Paint::Iron, false, false } );
+		l.bells.push_back( { px, y, pz } );
+		b.reserve( Builder::around( px, pz, 0.7f ), y - 1.2f, 1.5f );
+	};
+	bell( -28.f + building, 3.f, 5.2f, 1.f, 0.f );       // 西の塔の、広場側の壁（赤い塔の門番を引き離せる）
+	bell( 42.f - building, -10.5f, 5.2f, -1.f, 0.f );    // 東の門の手前の路地
+	bell( 3.f, 28.f - building, 5.6f, 0.f, -1.f );       // 北の塔の、広場側の壁
+	bell( -28.f - building, -28.f, 4.6f, -1.f, 0.f );    // 南西の路地
+
+	// --- 滑車 : 高い所から、遠くの屋根へ一気に滑り降りる。滑る音は聞こえる ---
+	auto zipline = [&] ( const Point& from, const Point& to )
+	{
+		constexpr float hang = 2.05f, hop = 0.45f;    // RideComponent と同じ
+		l.ziplines.push_back( { { from.x, from.y + hang + hop, from.z }, { to.x, to.y + hang, to.z } } );
+		for ( const bool is_start : { true, false } )
+		{
+			const Point& p = is_start ? from : to;
+			const float height = is_start ? hang + hop : hang;
+			// 柱は、通り道の脇に 2 本
+			const float dx = to.x - from.x, dz = to.z - from.z, length = std::hypot( dx, dz ), sx = -dz / length * 0.62f, sz = dx / length * 0.62f;
+			for ( const float side : { -1.f, 1.f } ) { l.blocks.push_back( { Builder::around( p.x + sx * side, p.z + sz * side, 0.04f ), p.y, p.y + height + 0.12f, Paint::Iron, false, false } ); }
+			l.rails.push_back( { { p.x - sx, p.y + height + 0.09f, p.z - sz }, { p.x + sx, p.y + height + 0.09f, p.z + sz }, 0.06f, 0.06f, 0.05f } );
+			b.reserve( Builder::around( p.x, p.z, 1.1f ), p.y );
+		}
+	};
+	zipline( { -42.7f, 6.f * storey, -45.3f }, { 16.5f, item_floor, -42.6f } );     // 開始の塔 → 南の列の 3 階。町へ入る、いちばん速い道
+	zipline( { 5.05f, item_floor, 5.05f }, { 25.2f, 2.f * storey, 24.6f } );        // 赤い塔の品物の階 → 北東の屋根。盗んだ後の、大胆な逃げ道
+	zipline( { -4.6f, top_floor, 24.f }, { -25.6f, item_floor, 25.f } );            // 北の塔 → 北西の屋上（西の門の側へ）
+	zipline( { 24.f, top_floor, -4.95f }, { 14.f, 2.f * storey, -30.6f } );          // 東の塔 → 南の屋根
 
 	// --- 音の響く鉄板。近道の路地に敷く ---
 	auto noisy = [&] ( const Rect& r )
@@ -871,6 +916,9 @@ inline Layout make_large_layout()
 	};
 	for ( const auto& [ cx, cz ] : { std::pair{ -35.f, -28.f }, { -21.f, -38.f }, { -21.f, -14.f }, { -7.f, -28.f }, { -7.f, -40.f }, { 7.f, -31.5f }, { 21.f, -28.f }, { 21.f, -16.f }, { 35.f, -14.f },
 		{ -12.f, -10.f }, { 11.f, -3.f }, { 3.f, 11.5f }, { -11.f, 4.f }, { 2.f, 0.f }, { -20.f, 6.f }, { 20.f, -5.f }, { 7.f, 28.f }, { 7.f, 43.f }, { -7.f, 27.f }, { -21.f, 28.f }, { -35.f, 27.f }, { -35.f, 6.f }, { 21.f, 28.f }, { 35.f, 14.f } } ) { can( cx, cz ); }
+
+	for ( const auto& [ px, pz ] : { std::pair{ -3.5f, -7.2f }, { 4.5f, -7.2f }, { 7.3f, -4.f } } ) { l.cans.push_back( { px, storey, pz } ); }    // 塔の台の、門番から見えない側
+	for ( const auto& [ cx, cz ] : { std::pair{ 48.5f, -31.f }, { 48.5f, -11.f }, { 35.f, -21.f } } ) { can( cx, cz ); }                    // 東の門番の近く
 
 	// 石 : 開始の塔の上（見下ろして、すぐ試せる）・屋根・路地の隅
 	auto stone = [&] ( float cx, float cz, float y )

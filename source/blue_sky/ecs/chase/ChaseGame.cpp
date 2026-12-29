@@ -269,7 +269,9 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 
 void record_notice( Game& game, const Enemy* enemy, const string_t& sound )
 {
-	auto& notice = game.run.notice;
+	auto& run = game.run;
+	if ( run.notices.size() < game.enemies.size() ) { run.notices.resize( game.enemies.size() ); }
+	auto& notice = enemy ? run.notices[ enemy->index ] : run.trap_notice;
 	notice.is_valid = true;
 	notice.place = game.player.get_position();
 	notice.enemy.reset();
@@ -278,6 +280,22 @@ void record_notice( Game& game, const Enemy* enemy, const string_t& sound )
 	notice.sound = sound;
 	notice.after = { replay::get_moment( game ) };
 }
+
+namespace
+{
+
+/// 負けたときに見せ直す瞬間を選ぶ。ほかのロボットに気づかれた瞬間は、負けた理由に見えないので出さない
+void choose_notice( Game& game )
+{
+	auto& run = game.run;
+	run.notice = {};
+	if ( game.player.health.hp <= 0.f && ! game.player.health.is_shot_down ) { return; }    // 落ちて倒れた : ロボットのせいではない
+
+	const bool has_own = run.attacker < run.notices.size() && run.notices[ run.attacker ].is_valid;
+	run.notice = has_own ? run.notices[ run.attacker ] : run.trap_notice;    // どちらも無ければ、見せ直さない
+}
+
+} // namespace
 
 void begin_run_end( Game& game, ChaseRunComponent::End kind )
 {
@@ -330,6 +348,7 @@ void fail_run( Game& game )
 	debug_log( string_t( "[追いかけっこ] " ) + ( run.has_item ? "盗んだ後 : " : "盗む前 : " ) + run.caught_text );
 	sound_request::play( player.entity, "down" );
 	if ( player.health.hp > 0.f ) { say( game, enemies[ run.attacker ], "caught" ); }
+	choose_notice( game );
 	begin_run_end( game, player.health.hp > 0.f ? ChaseRunComponent::End::Caught : ChaseRunComponent::End::Down );
 }
 
@@ -417,7 +436,8 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	run.is_alarm_raised = false;
 	run.alarm_hold_timer = 0.f;
 	run.alarm_cause.clear();
-	run.notice = {};
+	run.notice = run.trap_notice = {};
+	run.notices.clear();
 	run.recent.clear();
 	run.rewind.clear();
 	run.is_replaying = false;
@@ -488,7 +508,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 		enemy.pursuit.stashed.reset();
 		enemy.pursuit.reach_position = Vector( 0.f, -100.f, 0.f );
 		enemy.voice.talk_timer = 0.4f + 0.3f * static_cast< float >( enemy.index );
-		enemy.pursuit.since_detected = 100.f;
+		enemy.pursuit.since_detected = enemy.pursuit.unsensed_time = 100.f;
 		enemy.pursuit.cause.clear();
 		sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "chasing" ).c_str() );
 		sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str() );

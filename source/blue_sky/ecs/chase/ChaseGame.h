@@ -141,7 +141,7 @@ void investigate( Enemy& enemy, const core::math::Vector& position );
 /// 警報 : 門を閉じ、敵を position へ向かわせる。1 回の中で鳴るのは 1 度だけ
 void raise_alarm( Game& game, const string_t& cause, const core::math::Vector& position );
 
-/// 気づかれた瞬間を覚える（捕まった後に見せ直す）。enemy : 気づいた敵（仕掛けに触れたなら nullptr）、sound : 聞かれた音・仕掛けの警報（見られたなら空）
+/// 気づかれた瞬間を、ロボットごとに覚える（捕まった後に見せ直す）。enemy : 気づいた敵（仕掛けに触れたなら nullptr）、sound : 聞かれた音・仕掛けの警報（見られたなら空）
 void record_notice( Game& game, const Enemy* enemy, const string_t& sound );
 
 /// 1 回を終える演出を始める（続きは ChaseRunSystem）

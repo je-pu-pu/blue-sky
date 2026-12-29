@@ -52,7 +52,7 @@ struct ChaseRunComponent : public core::ecs::Component
 		std::vector< EnemyPose > enemies;			///< ChaseStageComponent::enemies と同順
 	};
 
-	/// 気づかれた瞬間。捕まった後に見せ直して、理由を文字なしで伝える
+	/// 気づかれた瞬間。捕まった後に見せ直して、理由を文字なしで伝える。ロボットごとに覚え、捕まえた・撃ち倒した当人の分だけを見せる
 	struct Notice
 	{
 		bool is_valid = false;
@@ -62,7 +62,9 @@ struct ChaseRunComponent : public core::ecs::Component
 		string_t sound;								///< 聞かれた音・仕掛けの警報（見られたなら空）
 		std::vector< Moment > after;				///< 気づかれた瞬間と、そのすぐ後（先頭が、気づかれた瞬間）
 	};
-	Notice notice;
+	std::vector< Notice > notices;					///< ロボットが、自分の目や耳で気づいた瞬間（ChaseStageComponent::enemies と同順。仲間に知らされただけなら残さない）
+	Notice trap_notice;								///< 仕掛けに触れた瞬間
+	Notice notice;									///< 見せ直す分（負けたときに、上から選ぶ）
 	std::deque< Moment > recent;					///< いまの少し前まで
 	float clock = 0.f;								///< 記録の時計 (s)
 	std::vector< Moment > rewind;					///< 見せ直すときに、終わりから順にさかのぼる記録（先頭が、気づかれた瞬間）

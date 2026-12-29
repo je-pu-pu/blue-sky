@@ -1617,6 +1617,64 @@ TEST( ChaseSystemsTest, 音で気づかれたなら_輪が届いてから_ロボ
 	EXPECT_TRUE( g.is_playing() ) << "クリックで飛ばせる";
 }
 
+TEST( ChaseSystemsTest, 見せ直すのは_捕まえた当人が自分で気づいた瞬間だけ )
+{
+	ChaseFixture f;
+	f.manager.add_system< EnemyVoiceSystem >( 1, & f.time );
+	auto* other = f.create( Vector( 5.f, 0.f, 10.f ) );
+	other->add_component< PerceptionComponent >();
+	other->add_component< AlertComponent >();
+	other->add_component< PatrolComponent >();
+	other->add_component< PursuitComponent >();
+	other->add_component< FootingComponent >();
+	other->add_component< GunComponent >();
+	other->add_component< VoiceComponent >()->index = 1;
+	other->add_component< RobotBodyComponent >();
+	other->add_component< SoundComponent >();
+	f.game().stage.enemies.push_back( ChaseFixture::get_id( other ) );
+	auto g = f.game();
+	auto see = [&] ( std::size_t i ) { auto& e = g.enemies[ i ]; e.alert.state = AlertState::Alarmed; e.pursuit.has_sensed = true; e.pursuit.since_detected = 0.f; };
+	auto lose = [&] ( std::size_t i ) { g.enemies[ i ].pursuit.since_detected = 1.f; };
+
+	// 0 が見つける。1 は知らされて駆けつける
+	see( 0 );
+	f.run( 1 );
+	g.enemies[ 1 ].alert.state = AlertState::Alarmed;
+	g.enemies[ 1 ].pursuit.has_sensed = false;
+	f.run( 1 );
+	ASSERT_EQ( g.run.notices.size(), 2u );
+	EXPECT_TRUE( g.run.notices[ 0 ].is_valid );
+	EXPECT_FALSE( g.run.notices[ 1 ].is_valid ) << "知らされただけ";
+
+	// 1 も、別の所で自分で見つける
+	g.player.transform.transform.set_position( Vector( 3.f, 0.f, 0.f ) );
+	see( 1 );
+	f.run( 1 );
+	EXPECT_TRUE( g.run.notices[ 1 ].is_valid );
+
+	// すぐに見つけ直しても、初めに見つけた瞬間のまま
+	lose( 0 );
+	f.run( 1, 60 );
+	see( 0 );
+	f.run( 1 );
+	EXPECT_NEAR( g.run.notices[ 0 ].place.x(), 0.f, 0.01f );
+
+	g.run.attacker = 0;
+	chase::fail_run( g );
+	EXPECT_EQ( g.run.notice.enemy, 0u ) << "後から 1 が気づいていても、捕まえた 0 の分を見せる";
+	EXPECT_NEAR( g.run.notice.place.x(), 0.f, 0.01f );
+}
+
+TEST( ChaseSystemsTest, 落ちて倒れたときは_ロボットに気づかれた瞬間を見せない )
+{
+	ChaseFixture f;
+	auto g = f.game();
+	chase::record_notice( g, & g.enemies[ 0 ], "" );
+	g.player.health.hp = 0.f;
+	chase::fail_run( g );
+	EXPECT_FALSE( g.run.notice.is_valid );
+}
+
 TEST( ChaseSystemsTest, 仕掛けに触れて捕まっても_見せ直せる )
 {
 	ChaseFixture f;
@@ -1774,6 +1832,36 @@ SentryComponent* set_sentry( ChaseFixture& f, bool is_gatekeeper )
 }
 
 } // namespace
+
+TEST( ChaseSystemsTest, 高い所の鐘が鳴ると_動かない見張りは_持ち場を離れずにそちらを向く )
+{
+	ChaseFixture f;
+	f.manager.add_system< BellSystem >( 1, & f.time );
+	f.manager.add_system< PerceptionSystem >( 1, & f.physics );
+	f.manager.add_system< EnemySenseSystem >( 1, & f.physics, & f.time );
+	f.manager.add_system< EnemySearchSystem >( 1, & f.physics, & f.time );
+	set_sentry( f, false );
+	auto* bell = f.create( Vector( 20.f, 12.f, 10.f ) );
+	bell->add_component< BellComponent >()->loudness = 3.6f;
+	bell->add_component< PerceivableComponent >()->is_minor = true;
+	bell->add_component< SoundComponent >();
+	auto g = f.game();
+	core::nav::NavMesh navmesh;
+	g.stage.navmesh = & navmesh;
+	auto& enemy = g.enemies[ 0 ];
+	enemy.pursuit.is_reachable = true;
+	g.player.transform.transform.set_position( Vector( 0.f, 0.f, -30.f ) );
+	const Vector home = position_of( f.enemy );
+	f.run( 1, 60 );
+	EXPECT_EQ( enemy.alert.state, AlertState::Unaware );
+
+	bell->get_component< BellComponent >()->noise_timer = 0.8f;    // 鳴った
+	f.run( 1, 60 * 2 );
+	EXPECT_EQ( enemy.alert.state, AlertState::Searching );
+	EXPECT_GT( enemy.transform.transform.forward().x(), 0.7f ) << "鐘の方を向く";
+	EXPECT_TRUE( enemy.patrol.is_stationed );
+	EXPECT_LT( ( position_of( f.enemy ) - home ).length(), 1.6f ) << "自分の屋根の端までしか動かない";
+}
 
 TEST( ChaseSystemsTest, 門番は_警報が鳴っても_相手を見つけても_持ち場を離れない )
 {

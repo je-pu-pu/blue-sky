@@ -34,8 +34,12 @@ void ReplaySystem::record( chase::Game& game ) const
 	run.recent.push_back( replay::get_moment( game ) );
 	while ( run.recent.front().time < run.clock - replay::keep_time ) { run.recent.pop_front(); }
 
-	auto& after = run.notice.after;
-	if ( ! after.empty() && run.clock - after.front().time < replay::keep_time ) { after.push_back( run.recent.back() ); }
+	auto follow = [&] ( ChaseRunComponent::Notice& notice )
+	{
+		if ( ! notice.after.empty() && run.clock - notice.after.front().time < replay::keep_time ) { notice.after.push_back( run.recent.back() ); }
+	};
+	for ( auto& notice : run.notices ) { follow( notice ); }
+	follow( run.trap_notice );
 }
 
 void ReplaySystem::play( chase::Game& game ) const

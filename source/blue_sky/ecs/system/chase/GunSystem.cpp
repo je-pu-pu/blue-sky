@@ -123,7 +123,6 @@ void GunSystem::update_burst( chase::Game& game, chase::Enemy& enemy ) const
 
 		// 最後の 1 発だけ、路地に返るこだまが長く残る
 		sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( enemy.gun.burst_left == 0 ? "shot" : enemy.gun.burst_left % 3 == 0 ? "rapid1" : enemy.gun.burst_left % 3 == 1 ? "rapid2" : "rapid3" ).c_str(), enemy.gun.muzzle );
-		run.attacker = enemy.index;
 		enemy.gun.recoil = 0.45f;
 		enemy.gun.bullet_timer = 0.06f;
 		enemy.gun.bullet_from = enemy.gun.muzzle;
@@ -133,6 +132,7 @@ void GunSystem::update_burst( chase::Game& game, chase::Enemy& enemy ) const
 		if ( is_hit )
 		{
 			++enemy.gun.burst_hits;
+			run.attacker = enemy.index;
 			enemy.gun.bullet_to = enemy.gun.aim_point;
 			enemy.gun.is_wall_hit = false;
 			player.health.hp  = ( std::max )( 0.f, player.health.hp - chase_burst::damage );

@@ -37,6 +37,15 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	// 状態が変わったとき
 	const int alarmed = static_cast< int >( ai::AlertState::Alarmed );
 	const int state   = static_cast< int >( enemy.alert.state );
+
+	// 自分の目や耳で気づいた瞬間を覚える。仲間の声や警報で駆けつけたロボットは、その後、自分で見つけたとき
+	{
+		constexpr float forget_time = 3.f;    // これより短く見失っただけなら、初めに見つけた瞬間のまま
+		const bool is_sensing = state == alarmed && enemy.pursuit.has_sensed && enemy.pursuit.since_detected < 0.1f;
+		if ( is_sensing && enemy.pursuit.unsensed_time > forget_time ) { chase::record_notice( game, & enemy, enemy.pursuit.cause_sound ); }
+		enemy.pursuit.unsensed_time = is_sensing ? 0.f : enemy.pursuit.unsensed_time + time_manager_->get_delta_time();
+	}
+
 	const string_t chasing_name = enemy.voice.get_sound_name( "chasing" );
 	const bool has_chasing = ! enemy.sentry;    // 追っている間、体から鳴り続ける音
 
@@ -72,11 +81,10 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 		else if ( enemy.pursuit.empty_time > 0.f )    { chase::say( game, enemy, "stolen" ); }
 		else if ( run.quiet_timer <= 0.f )   { chase::say( game, enemy, "what" ); }    // もう 1 体の声や警報で気づいた。同時にはしゃべらない
 
-		// 花火などに気づいただけなら、警報は鳴らさない
-		if ( enemy.pursuit.since_detected < 0.5f )
+		// 花火などに気づいただけ・仲間に知らされただけなら、警報は鳴らさない
+		if ( enemy.pursuit.has_sensed && enemy.pursuit.since_detected < 0.5f )
 		{
 			run.alarm_cause = enemy.pursuit.cause;
-			chase::record_notice( game, & enemy, enemy.pursuit.cause_sound );
 			if ( run.is_alarm_raised ) { debug_log( "[追いかけっこ] また見つかった : " + enemy.pursuit.cause ); }
 			chase::raise_alarm( game, enemy.pursuit.cause, enemy.pursuit.known_position );
 		}

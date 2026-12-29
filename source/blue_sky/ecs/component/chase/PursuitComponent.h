@@ -42,6 +42,7 @@ struct PursuitComponent : public core::ecs::Component
 	float empty_time = 0.f;							///< 品物の無い台を見ている時間 (s)
 	bool  has_sensed = false;						///< 最後に知ったのは、自分で見聞きしたからか（警報や仲間の声で知らされただけなら false）
 	bool  has_called_out = false;					///< 「見つけた！」と言ってから、まだ「見失った」と言っていない
+	float unsensed_time = 100.f;					///< 自分の目や耳でとらえていない時間 (s)
 	bool  was_chasing = false;						///< 気づいてから、追いかけたか（あきらめるときの言葉が変わる）
 
 	/// ついさっき（time 秒以内に）、相手の姿を見たか。音を聞いただけなら false

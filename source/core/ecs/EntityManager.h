@@ -213,6 +213,38 @@ public:
 	}
 
 	/**
+	 * 並べた部品をすべて持つ Entity を回す（f( EntityId, 部品&... )）
+	 *
+	 * ほかの System が持つ一覧を引かずに、部品を直接読むために使う。1 つ目の部品の置き場を回すので、持つ物が少ない部品を先に書く。
+	 * 毎フレーム同じ組を回す System は、自分の対象の一覧（System::for_each）を使う。
+	 * 回している間に、1 つ目の部品を付け外ししてはいけない
+	 */
+	template< typename Head, typename ... Tail, typename F >
+	void for_each( F&& f )
+	{
+		auto* storage = find_storage< Head >();
+
+		if ( ! storage )
+		{
+			return;
+		}
+
+		storage->pool.for_each( [ this, & f ] ( EntityId id, Head& head )
+		{
+			const Entity* entity = find( id );
+			const std::tuple< Tail* ... > tail( get_component< Tail >( entity ) ... );
+
+			std::apply( [ & ] ( Tail* ... components )
+			{
+				if ( ( components && ... ) )
+				{
+					f( id, head, *components ... );
+				}
+			}, tail );
+		} );
+	}
+
+	/**
 	 * Entity から Component を取り除く
 	 *
 	 * 先に System に知らせ（コンポーネントはまだ生きている。PhysicsSystem が剛体を解放する）、その後でコンポーネントを壊す。
@@ -328,6 +360,31 @@ public:
 				s->update();
 			}
 		}
+	}
+
+	/**
+	 * 描く System 以外のうち、優先度が first_priority 〜 last_priority のものだけを、優先度の順に動かす
+	 *
+	 * フレームの途中に System でない仕事（物理を進める・カメラを動かす など）を挟むシーンが、段階ごとに分けて動かすのに使う
+	 *
+	 * @param after 1 つ動かすたびに呼ぶ（ f( const BaseSystem& ) 。時間を測るのに使う）
+	 */
+	template< typename F >
+	void update( int first_priority, int last_priority, F&& after )
+	{
+		for ( auto& s : system_list_ )
+		{
+			if ( ! s->is_render_system() && s->get_priority() >= first_priority && s->get_priority() <= last_priority )
+			{
+				s->update();
+				after( * s );
+			}
+		}
+	}
+
+	void update( int first_priority, int last_priority )
+	{
+		update( first_priority, last_priority, [] ( const BaseSystem& ) { } );
 	}
 
 	/// 描く System（is_render_system）を、優先度の順に動かす（シーンの render() から呼ぶ。画面のクリアの後）

@@ -923,3 +923,65 @@ TEST( EcsTest, SystemListStaysCorrectAfterSwapRemove )
 	EXPECT_TRUE( system->visited.empty() );
 	EXPECT_EQ( 0u, system->debug_entity_count() );
 }
+
+TEST( EcsTest, 部品の組を持つ物だけを回す )
+{
+	core::ecs::EntityManager manager;
+	int count = 0;
+	auto count_up = [&] ( core::ecs::EntityId, core::ecs::TransformComponent&, core::ecs::RigidBodyComponent& ) { ++count; };
+	manager.for_each< core::ecs::TransformComponent, core::ecs::RigidBodyComponent >( count_up );    // まだ誰も持たない
+	EXPECT_EQ( count, 0 );
+
+	manager.create_entity()->add_component< core::ecs::TransformComponent >();
+	auto* both = manager.create_entity();
+	both->add_component< core::ecs::TransformComponent >()->scale = core::math::Vector( 2.f, 2.f, 2.f );
+	both->add_component< core::ecs::RigidBodyComponent >()->mass = 3.f;
+	manager.for_each< core::ecs::TransformComponent, core::ecs::RigidBodyComponent >( [&] ( core::ecs::EntityId id, core::ecs::TransformComponent& t, core::ecs::RigidBodyComponent& b )
+	{
+		count_up( id, t, b );
+		EXPECT_EQ( id, both->get_id() );
+		EXPECT_FLOAT_EQ( t.scale.x(), 2.f );
+		EXPECT_FLOAT_EQ( b.mass, 3.f );
+	} );
+	EXPECT_EQ( count, 1 );
+}
+
+// ---- 段階ごとの更新 ----
+
+namespace
+{
+
+/// 動いた順を記録する System（番号ごとに別の型）
+template< int Name >
+class OrderSystem : public core::ecs::System< core::ecs::TransformComponent >
+{
+private:
+	std::vector< int >& order_;
+
+public:
+	explicit OrderSystem( std::vector< int >& order ) : order_( order ) { }
+	void update() override { order_.push_back( Name ); }
+	bool is_render_system() const override { return Name < 0; }
+};
+
+} // namespace
+
+TEST( EntityManagerPhaseTest, 優先度の範囲の_System_だけを順に動かし_描く_System_は動かさない )
+{
+	std::vector< int > order;
+	core::ecs::EntityManager manager;
+
+	manager.add_system< OrderSystem< 30 > >( 30, order );
+	manager.add_system< OrderSystem< 10 > >( 10, order );
+	manager.add_system< OrderSystem< -20 > >( 20, order );
+	manager.add_system< OrderSystem< 21 > >( 21, order );
+
+	std::vector< int > after;
+	manager.update( 10, 21, [ & after ] ( const core::ecs::BaseSystem& system ) { after.push_back( system.get_priority() ); } );
+
+	EXPECT_EQ( order, ( std::vector< int >{ 10, 21 } ) );
+	EXPECT_EQ( after, ( std::vector< int >{ 10, 21 } ) );
+
+	manager.update( 22, 30 );
+	EXPECT_EQ( order, ( std::vector< int >{ 10, 21, 30 } ) );
+}

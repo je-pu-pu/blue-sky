@@ -18,6 +18,7 @@ public:
 	static inline int alive = 0;
 	static inline int created = 0;
 	static inline int play_count = 0;		///< 鳴らした回数（全部の音の合計）
+	static inline float last_muffle = 0.f;		///< 最後に決められたこもり
 	static inline core::Vector3 last_position;	///< 最後に決められた音の位置
 
 private:
@@ -36,6 +37,8 @@ public:
 
 	void set_3d_position( const core::Vector3& p ) override { last_position = p; }
 	void set_3d_velocity( const core::Vector3& ) override { }
+
+	void set_muffle( float muffle ) override { last_muffle = muffle; }
 
 	float get_volume() const override { return volume_; }
 	void set_volume( float v ) override { volume_ = v; }

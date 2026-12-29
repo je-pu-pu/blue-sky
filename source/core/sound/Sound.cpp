@@ -83,6 +83,12 @@ void Sound::set_3d_velocity( T x, T y, T z )
 	sound_buffer_->set_3d_velocity( Vector3( x, y, z ) );
 }
 
+void Sound::set_muffle( T muffle )
+{
+	std::lock_guard< std::recursive_mutex > lock( mutex_ );
+	sound_buffer_->set_muffle( muffle );
+}
+
 Sound::T Sound::get_volume() const
 {
 	std::lock_guard< std::recursive_mutex > lock( mutex_ );

@@ -175,6 +175,7 @@
     <ClCompile Include="test\sound\OggVorbisFileTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />
     <ClCompile Include="test\sound\BeatTrackerTest.cpp" />
+    <ClCompile Include="test\sound\MuffleFilterTest.cpp" />
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp" />
     <ClCompile Include="test\ecs\ContactEventListTest.cpp" />
     <ClCompile Include="test\physics\EntityTagTest.cpp" />

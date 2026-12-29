@@ -59,6 +59,7 @@
 #include <blue_sky/ecs/system/chase/SentrySystem.h>
 #include <blue_sky/ecs/system/chase/TrailRenderSystem.h>
 #include <blue_sky/ecs/system/chase/TrailSystem.h>
+#include <blue_sky/ecs/system/chase/SoundMuffleSystem.h>
 #include <blue_sky/ecs/system/chase/StageVisualSystem.h>
 #include <blue_sky/ecs/system/chase/SwaySystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
@@ -406,6 +407,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::HealthSystem >( phase::HEALTH, time );
 	manager->add_system< ecs::PlayerSpeedSystem >( phase::PLAYER_SPEED );
 	manager->add_system< ecs::CatchSystem >( phase::CATCH, physics, time );
+	manager->add_system< ecs::SoundMuffleSystem >( phase::SOUND_MUFFLE, physics, time );
 	manager->add_system< ecs::SoundSystem >( phase::SOUND, & sound_context_ );
 
 	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/sound/SoundBuffer.h>
+#include <core/sound/MuffleFilter.h>
 #include <core/sound/SampleRateStepper.h>
 #include <game/SoundFormat.h>
 #include <vector>
@@ -37,9 +38,11 @@ private:
 	std::atomic< float > pos_x_{ 0.f };
 	std::atomic< float > pos_y_{ 0.f };
 	std::atomic< float > pos_z_{ 0.f };
+	std::atomic< float > muffle_{ 0.f };
 	// audio コールバック内スクラッチ: 先頭で L/R ゲインを算出→フレームループで使う（同一スレッド・ロック不要）
 	float mix_gain_l_ = 1.f;
 	float mix_gain_r_ = 1.f;
+	MuffleFilter muffle_filter_;
 
 public:
 	SoundBuffer( SoundEngine&, const SoundFormat&, size_t );
@@ -52,6 +55,8 @@ public:
 
 	void set_3d_position( const Vector3& ) override;
 	void set_3d_velocity( const Vector3& ) override;
+
+	void set_muffle( float muffle ) override { muffle_.store( muffle, std::memory_order_relaxed ); }
 
 	float get_volume() const override;
 	void set_volume( float ) override;
@@ -80,6 +85,8 @@ public:
 			pos_z_.load( std::memory_order_relaxed ) );
 	}
 	void set_mix_gains( float l, float r ) { mix_gain_l_ = l; mix_gain_r_ = r; }
+	float get_muffle() const { return muffle_.load( std::memory_order_relaxed ); }
+	MuffleFilter& muffle_filter() { return muffle_filter_; }
 	float mix_gain_l() const { return mix_gain_l_; }
 	float mix_gain_r() const { return mix_gain_r_; }
 

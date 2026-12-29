@@ -118,6 +118,7 @@ int SoundEngine::callback( const void*, void* output, unsigned long frame_count,
 			float gl, gr;
 			compute_3d_gains( sb->get_3d_position(), sound_engine->listener_pos_, sound_engine->listener_forward_, sound_engine->listener_up_, sound_engine->ref_distance_, sound_engine->max_distance_, gl, gr );
 			sb->set_mix_gains( gl, gr );
+			sb->muffle_filter().set( sb->get_muffle(), sound_engine->format_.sampling_rate );
 		}
 		else
 		{
@@ -142,6 +143,7 @@ int SoundEngine::callback( const void*, void* output, unsigned long frame_count,
 			float l = 0.f;
 			float r = 0.f;
 			sb->read_frame( l, r );
+			if ( sb->is_3d() ) { sb->muffle_filter().process( l, r ); }
 
 			// 3D の音は、頭で求めた左右のゲイン（距離の減衰＋左右の振り分け）を掛ける。3D でない音はゲイン 1
 			l_value += l * sb->mix_gain_l();

@@ -45,6 +45,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="test\sound\MuffleFilterTest.cpp">
+      <Filter>test\sound</Filter>
+    </ClCompile>
     <ClCompile Include="test\scene\ChaseStageLayoutLargeTest.cpp">
       <Filter>test\scene</Filter>
     </ClCompile>

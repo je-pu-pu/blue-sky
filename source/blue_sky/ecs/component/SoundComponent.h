@@ -37,6 +37,17 @@ struct SoundComponent : public core::ecs::Component
 		std::optional< float >				volume;		///< 音の大きさ (0..1)。無ければ変えない
 	};
 
+	/// 鳴っている音の、障害物でのこもり。SoundMuffleSystem が決め、SoundSystem が音に当てて、鳴り終わったら消す
+	struct Muffle
+	{
+		string_t			name;
+		core::math::Vector	position;			///< 鳴っている位置
+		float				amount = 0.f;		///< こもり (0..1)
+		float				goal = 0.f;			///< 近づけていく値
+		float				check_timer = 0.f;	///< 次に障害物を調べるまでの時間 (s)
+	};
+
+	std::vector< Muffle >	muffles;	///< 障害物を調べるシーン（追いかけっこ）だけで使う
 	std::vector< Request >	requests;	///< まだ行っていない頼みごと（足した順に行う。やり直すと捨てる）
 };
 

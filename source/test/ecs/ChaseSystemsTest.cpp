@@ -52,6 +52,8 @@
 #include <blue_sky/ecs/system/chase/PlayerSpeedSystem.h>
 #include <blue_sky/ecs/system/chase/PostureSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
+#include <blue_sky/ecs/system/chase/SoundMuffleSystem.h>
+#include <blue_sky/ecs/SoundRequest.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
@@ -1078,6 +1080,27 @@ TEST( ChaseSystemsTest, 倒れた仲間を見つけると_調べ終えた後も�
 	EXPECT_FALSE( enemy.pursuit.is_wary() );
 	EXPECT_EQ( enemy.alert.state, AlertState::Unaware ) << "同じ仲間には、もう気づかない";
 	EXPECT_FLOAT_EQ( enemy.perception.cone.view_distance, 14.f );
+}
+
+TEST( ChaseSystemsTest, 壁の向こうの音はこもり_低い物の陰は少しだけ_見えていればそのまま )
+{
+	auto get_muffle = [] ( float wall_height )
+	{
+		ChaseFixture f;
+		f.manager.add_system< SoundMuffleSystem >( 1, & f.physics, & f.time );
+		if ( wall_height > 0.f ) { f.add_wall( Vector( 0.f, wall_height * 0.5f, 5.f ), Vector( 6.f, wall_height * 0.5f, 0.2f ) ); }
+		f.manager.update( 0, 0 );
+		sound_request::play_at( f.enemy, "hum", Vector( 0.f, 0.f, 10.f ), true );
+		sound_request::play( f.player, "jump" );
+		f.manager.update( 1, 1 );
+		EXPECT_FLOAT_EQ( f.player->get_component< SoundComponent >()->muffles.at( 0 ).amount, 0.f ) << "自分の音はこもらない";
+		return f.enemy->get_component< SoundComponent >()->muffles.at( 0 ).amount;
+	};
+	EXPECT_FLOAT_EQ( get_muffle( 0.f ), 0.f );
+	const float low = get_muffle( 1.35f ), high = get_muffle( 8.f );
+	EXPECT_GT( low, 0.1f );
+	EXPECT_LT( low, 0.5f );
+	EXPECT_FLOAT_EQ( high, 1.f );
 }
 
 TEST( ChaseSystemsTest, 速く落ちるほど_風の音がして視野が広がり_着地するとおさまる )

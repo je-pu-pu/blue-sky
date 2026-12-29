@@ -104,6 +104,9 @@ public:
 	/// 3D 速度
 	virtual void set_3d_velocity( T, T, T );
 
+	/// 障害物の向こうにある音の、こもり (0..1)。3D の音だけに効く
+	virtual void set_muffle( T );
+
 	/// ボリューム
 	virtual T get_volume() const;
 	virtual void set_volume( T );

@@ -68,6 +68,7 @@ enum Priority : int
 	PLAYER_SPEED,
 	CATCH,
 
+	SOUND_MUFFLE = 599,		///< これから鳴らす音が、障害物の向こうか調べる
 	SOUND = 600,			///< ここまでに頼まれた音を鳴らす
 
 	// 描く（重ねる順）

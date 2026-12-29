@@ -80,7 +80,7 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 	{
 		auto tone = [&] ( int red, int green, int blue )
 		{
-			const int gray = ( red * 3 + green * 6 + blue ) / 14;
+			const int gray = 85 + ( red * 3 + green * 6 + blue ) / 25;    // 暗い色の部分も、地に沈まない明るさにする
 			return is_gray ? IM_COL32( gray, gray, gray, alpha ) : IM_COL32( red, green, blue, alpha );
 		};
 		auto at = [&] ( float x, float y ) { return ImVec2( c.x + x * r, c.y + y * r ); };
@@ -147,8 +147,6 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 
 	// 選んでいる道具（大きい枠）と、その上に並ぶ全部の枠（番号の順）
 	const ImVec2 box_min( right - 190.f * unit, 800.f * unit ), box_max( right - 30.f * unit, 960.f * unit );
-	draw->AddRectFilled( box_min, box_max, IM_COL32( 0, 0, 0, 130 ), 10.f * unit );
-	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 230 ), 10.f * unit, 0, 3.f * unit );
 
 	// 限りのある道具は、残りの数を粒で見せる。使った分は、空の粒になる
 	struct Stock { int count, start; };
@@ -173,17 +171,15 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 			else { draw->AddCircle( p, radius, IM_COL32( 170, 170, 170, 200 ), 0, radius * 0.35f ); }
 		}
 	};
-	// 1 つも持っていない物は、色を抜いた絵に、赤い斜めの線を引く
-	auto draw_none = [&] ( const ImVec2& c, float r )
-	{
-		draw->AddLine( ImVec2( c.x - r, c.y + r ), ImVec2( c.x + r, c.y - r ), IM_COL32( 20, 0, 0, 220 ), r * 0.42f );
-		draw->AddLine( ImVec2( c.x - r, c.y + r ), ImVec2( c.x + r, c.y - r ), IM_COL32( 235, 45, 35, 255 ), r * 0.22f );
-	};
 	const Stock selected_stock = get_stock( player.tool.selected );
 	const bool is_empty = selected_stock.start > 0 && selected_stock.count <= 0;
+
+	// 使える物は、明るい地に色の付いた絵。1 つも持っていない物は、暗い地に色を抜いた絵（形は見えるので、何の道具かは分かる）
+	constexpr ImU32 usable_back = IM_COL32( 62, 112, 158, 235 ), empty_back = IM_COL32( 0, 0, 0, 175 );
+	draw->AddRectFilled( box_min, box_max, is_empty ? empty_back : usable_back, 10.f * unit );
+	draw->AddRect( box_min, box_max, IM_COL32( 255, 255, 255, 230 ), 10.f * unit, 0, 3.f * unit );
 	const ImVec2 selected_center( right - 110.f * unit, 872.f * unit );
-	icon( player.tool.selected, selected_center, ( 54.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 150 : 255, is_empty );
-	if ( is_empty ) { draw_none( selected_center, 52.f * unit ); }
+	icon( player.tool.selected, selected_center, ( 54.f - 200.f * ( std::max )( 0.f, player.tool.switch_timer ) ) * unit, is_empty ? 230 : 255, is_empty );
 	draw_stock( selected_stock, ImVec2( right - 110.f * unit, 945.f * unit ), selected_stock.start > 3 ? 16.f * unit : 24.f * unit, selected_stock.start > 3 ? 5.f * unit : 7.f * unit );
 
 	for ( int i = 0; i < static_cast< int >( ChaseItem::Max ); ++i )
@@ -191,13 +187,12 @@ void ChaseHudSystem::draw_tool_panel( chase::Game& game )
 		const bool is_selected = i == static_cast< int >( player.tool.selected );
 		const ImVec2 c( right + ( 40.f - 50.f * static_cast< float >( ChaseItem::Max ) + i * 50.f - 25.f ) * unit, 765.f * unit );
 		const float half = 22.f * unit;
-		draw->AddRectFilled( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 0, 0, 0, 130 ), 5.f * unit );
-		if ( is_selected ) { draw->AddRect( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 255, 255, 255, 255 ), 5.f * unit, 0, 2.f * unit ); }
 		const Stock stock = get_stock( static_cast< ChaseItem >( i ) );
 		const bool is_used_up = stock.start > 0 && stock.count <= 0;
-		icon( static_cast< ChaseItem >( i ), c, 15.f * unit, is_used_up ? 130 : is_selected ? 255 : 210, is_used_up );
-		if ( is_used_up ) { draw_none( c, 17.f * unit ); }
-		else if ( stock.start > 0 )
+		draw->AddRectFilled( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), is_used_up ? empty_back : usable_back, 5.f * unit );
+		if ( is_selected ) { draw->AddRect( ImVec2( c.x - half, c.y - half ), ImVec2( c.x + half, c.y + half ), IM_COL32( 255, 255, 255, 255 ), 5.f * unit, 0, 2.f * unit ); }
+		icon( static_cast< ChaseItem >( i ), c, 17.f * unit, is_used_up ? 230 : 255, is_used_up );
+		if ( stock.count > 0 )
 		{
 			// 残りの数
 			const string_t count = std::to_string( stock.count );

@@ -176,4 +176,25 @@ TEST( RenderSystemHandleTest, 空のハンドルの物体は描かない )
 	SUCCEED();
 }
 
+TEST( RenderSystemRangeTest, 大きな板は中心が後ろの遠くにあっても足元まで届くので描く )
+{
+	TransformComponent ground;
+	ground.transform.set_identity();
+	ground.scale = Vector( 160.f, 1.f, 160.f );
+
+	// 100m のステージの北の門で、外を向いて立つ（板の中心は、54m 後ろ）
+	EXPECT_TRUE( RenderSystem::is_in_range( ground, Vector( 7.f, 1.6f, 54.f ), Vector( 0.f, 0.f, 1.f ), 200.f ) );
+}
+
+TEST( RenderSystemRangeTest, 小さな物はずっと後ろか遠くにあれば描かない )
+{
+	TransformComponent box;
+	box.transform.set_identity();
+	box.scale = Vector( 1.f, 1.f, 1.f );
+
+	EXPECT_FALSE( RenderSystem::is_in_range( box, Vector( 0.f, 0.f, 54.f ), Vector( 0.f, 0.f, 1.f ), 200.f ) );
+	EXPECT_TRUE( RenderSystem::is_in_range( box, Vector( 0.f, 0.f, 54.f ), Vector( 0.f, 0.f, -1.f ), 200.f ) );
+	EXPECT_FALSE( RenderSystem::is_in_range( box, Vector( 0.f, 0.f, 210.f ), Vector( 0.f, 0.f, -1.f ), 200.f ) );
+}
+
 } // namespace

@@ -77,6 +77,14 @@ public:
 	/// 物の world 行列（スケール → 回転 → 平行移動）
 	static Matrix make_world_matrix( const TransformComponent& );
 
+	/**
+	 * 描くか（遠すぎる物と、カメラのずっと後ろの物は描かない）
+	 *
+	 * 物の中心ではなく、いちばん近い所で調べる。地面のような大きな 1 枚の板は、
+	 * 中心が遠く後ろにあっても、足元まで届いている
+	 */
+	static bool is_in_range( const TransformComponent&, const Vector& camera_position, const Vector& camera_forward, float max_distance );
+
 	void set_culling_distance( float distance ) { culling_distance_ = distance; }
 	float get_culling_distance() const { return culling_distance_; }
 

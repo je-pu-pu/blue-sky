@@ -78,6 +78,16 @@ Matrix RenderSystem::make_world_matrix( const TransformComponent& transform )
 	return world;
 }
 
+bool RenderSystem::is_in_range( const TransformComponent& transform, const Vector& camera_position, const Vector& camera_forward, float max_distance )
+{
+	constexpr float behind_margin = 50.f;	// これより後ろの物は描かない
+
+	const Vector to_entity = transform.transform.get_position() - camera_position;
+	const float reach = transform.scale.length();	// 中心（か底の中心）から、いちばん遠い角までの長さより短くならない
+
+	return to_entity.length() <= max_distance + reach && to_entity.dot( camera_forward ) >= -( behind_margin + reach );
+}
+
 void RenderSystem::update()
 {
 	auto* noise_shader = resolve_shader( noise_shader_ );
@@ -104,8 +114,6 @@ void RenderSystem::update()
 	Vector camera_position = get_graphics_manager()->get_camera_position();
 	Vector camera_forward = get_graphics_manager()->get_camera_forward();
 
-	const float culling_distance_sq = culling_distance_ * culling_distance_;
-
 	// モデルごとにインスタンスをグループ化
 	clear_model_instances();
 
@@ -114,19 +122,7 @@ void RenderSystem::update()
 		auto* transform = std::get< TransformComponent* >( i.second );
 		auto* model_component = std::get< ModelComponent* >( i.second );
 
-		// 距離カリング
-		const Vector& entity_pos = transform->transform.get_position();
-		const Vector to_entity = entity_pos - camera_position;
-		const float distance_sq = to_entity.x() * to_entity.x() + to_entity.y() * to_entity.y() + to_entity.z() * to_entity.z();
-
-		if ( distance_sq > culling_distance_sq )
-		{
-			continue; // カリング距離を超えているのでスキップ
-		}
-
-		// 背面カリング (カメラの後ろにあるオブジェクトをスキップ)
-		const float dot = to_entity.x() * camera_forward.x() + to_entity.y() * camera_forward.y() + to_entity.z() * camera_forward.z();
-		if ( dot < -50.f ) // 少し余裕を持たせる (50m 後ろまでは描画)
+		if ( ! is_in_range( * transform, camera_position, camera_forward, culling_distance_ ) )
 		{
 			continue;
 		}

@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="Scene\ChaseScene_props.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ChaseScene_build.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\ClonedResources.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -725,6 +731,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scene\ChaseSceneParts.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\chase\FocusObjects.h">
       <Filter>blue_sky\ecs\chase</Filter>
     </ClInclude>

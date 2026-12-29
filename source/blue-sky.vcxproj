@@ -19,6 +19,8 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Scene\ChaseScene_props.cpp" />
+    <ClCompile Include="Scene\ChaseScene_build.cpp" />
     <ClCompile Include="Scene\ClonedResources.cpp" />
     <ClCompile Include="blue_sky\ecs\ObjectRules.cpp" />
     <ClCompile Include="blue_sky\chase\ChaseStageLayout.cpp" />
@@ -272,6 +274,7 @@
     <ClCompile Include="blue_sky\ecs\system\chase\ZiplineSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scene\ChaseSceneParts.h" />
     <ClInclude Include="blue_sky\ecs\chase\FocusObjects.h" />
     <ClInclude Include="Scene\ClonedResources.h" />
     <ClInclude Include="blue_sky\ecs\ObjectRules.h" />

@@ -8,15 +8,13 @@
 #include <cstdint>
 #include <cstddef>
 
-namespace core::nav { class NavMesh; }
-
 namespace blue_sky::ecs
 {
 
 /**
  * 敵のパトロール コンポーネント。
  *
- * ウェイポイント列を巡回する。navmesh があれば経路をたどり、無ければ平面をまっすぐ進む。
+ * ウェイポイント列を巡回する。PatrolSystem に歩ける面（NavMesh）を渡せば経路をたどり、無ければ平面をまっすぐ進む。
  * 警戒 System が捜索/警報にした場合は、パトロール System が最終視認地点へ向かう
  * 挙動に切り替える（移動ロジックは PatrolSystem 側）。
  */
@@ -24,9 +22,6 @@ struct PatrolComponent : public core::ecs::Component
 {
 	/// 巡回するウェイポイント（ワールド座標。XZ 平面で扱う）
 	std::vector< core::math::Vector > waypoints;
-
-	/// 歩ける面。nullptr なら経路を使わない（持ち主はシーン。物より長く生きること）
-	const core::nav::NavMesh* navmesh = nullptr;
 
 	/// 現在の目標ウェイポイントの添字
 	std::size_t current = 0;

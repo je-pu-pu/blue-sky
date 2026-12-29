@@ -2,6 +2,7 @@
 
 #include <GameObject/GameObjectContext.h>
 
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/ecs/component/TargetLocationComponent.h>
 #include <blue_sky/ecs/component/TargetDirectionComponent.h>
 #include <blue_sky/ecs/EntityObject.h>
@@ -144,7 +145,7 @@ void MoveToTargetSystem::update_target_location( core::ecs::EntityId id, float_t
 
 	get_entity_manager()->remove_component< TargetLocationComponent >( get_entity_manager()->find( id ) );
 
-	object->arrive_at_target_location();
+	object_rules::arrive_at_target( * object->get_entity() );
 
 	debug_log( "[Object] 目標地点に着きました ( " + std::to_string( location.x() ) + ", " + std::to_string( location.y() ) + ", " + std::to_string( location.z() ) + " )" );
 }

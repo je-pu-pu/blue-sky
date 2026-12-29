@@ -133,7 +133,7 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 	Vector move_target = goal;   // 直線移動時はゴールへ直行
 	bool   on_link     = false;  // オフメッシュ接続（階段/ジャンプ）を横断中か
 
-	if ( patrol->navmesh && patrol->navmesh->is_built() )
+	if ( navmesh_ && navmesh_->is_built() )
 	{
 		// いまリンク横断中（直前の経路点がオフメッシュ入口）か。
 		// 橋/階段リンクの上は navmesh 外なので、そこで find_path すると最寄りポリゴンが
@@ -155,7 +155,7 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 		const bool is_ended = patrol->keeps_to_path && patrol->current_path_point >= patrol->path.size() && goal_delta.length() > 0.1f;
 		if ( ! mid_link && ( patrol->path.empty() || goal_delta.length() > 1.0f || is_ended ) )
 		{
-			patrol->navmesh->find_path( pos, goal, patrol->path, & patrol->path_flags );
+			navmesh_->find_path( pos, goal, patrol->path, & patrol->path_flags );
 			patrol->current_path_point = 0;
 			patrol->path_goal = goal;
 			patrol->passed_via = SIZE_MAX;
@@ -264,13 +264,13 @@ void PatrolSystem::update_entity( ComponentTuple& tuple ) const
 		const float  step = patrol->move_speed * dt;
 		Vector new_pos = pos + dir * std::min( step, dist );
 
-		if ( patrol->navmesh && patrol->navmesh->is_built() )
+		if ( navmesh_ && navmesh_->is_built() )
 		{
 			// 進む先に歩行面があるときだけ移動し、その高さへスナップする。
 			// 面が無い＝崖/縁（例: 追跡でプレイヤーが navmesh 外にいて経路が張れず直進する場合）。
 			// 踏み外して空中を滑空しないよう、縁では止まる（向きだけ合わせる）。
 			float ground_y = pos.y();
-			if ( patrol->navmesh->sample_height( new_pos, ground_y ) )
+			if ( navmesh_->sample_height( new_pos, ground_y ) )
 			{
 				new_pos.set_y( ground_y );
 				transform->transform.set_position( new_pos );

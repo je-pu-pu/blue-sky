@@ -1,5 +1,7 @@
 #pragma once
 
+#include <core/ecs/BaseSystem.h>
+
 namespace blue_sky::ecs::chase_phase
 {
 
@@ -74,7 +76,7 @@ enum Priority : int
 	SOUND = 600,			///< ここまでに頼まれた音を鳴らす
 
 	// 描く（重ねる順）
-	RENDER = 1000,
+	RENDER = core::ecs::RENDER_PRIORITY,
 	STYLE,					///< 手描き風の表現を掛ける。煙・灯・文字は、この後にそのまま重ねる
 	HALO_RENDER,			///< 光っている物のにじみ。画面の深度を読む。煙には隠れる
 	PARTICLE_EFFECT_RENDER,	///< 画面の深度を読むので、ほかの物をすべて描いた後

@@ -315,7 +315,7 @@ TEST( PlayerTest, 死ぬと描かず当たりも起こさず倒れるように�
 {
 	Fixture f;
 
-	// スクリプトの kill（GameObjectRef → EntityObject::kill）もプレイヤーの死に方になる（以前は仮想関数の Player::kill）
+	// スクリプトの kill（GameObjectRef → object_rules::kill）もプレイヤーの死に方になる（以前は仮想関数の Player::kill）
 	f.factory.get_ref( f.player ).kill();
 
 	EXPECT_TRUE( f.actor().is_dead() );

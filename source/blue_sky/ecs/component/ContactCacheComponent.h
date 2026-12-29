@@ -11,7 +11,7 @@ namespace blue_sky::ecs
  * 最近触れた物体を、しばらく覚えておく（触れ続けている間に何度も反応しないための間引き）
  *
  * 以前は Ladder・BaseSwitch がそれぞれ TimedCache< const GameObject* > を持ち、自分の update で減らしていた。
- * 今は触れた物体を Entity の番号で覚え、ContactCacheSystem が毎フレーム減らす。やり直すと忘れる（EntityObject::restart）
+ * 今は触れた物体を Entity の番号で覚え、ContactCacheSystem が毎フレーム減らす。やり直すと忘れる（object_rules::restart）
  */
 struct ContactCacheComponent : public core::ecs::Component
 {

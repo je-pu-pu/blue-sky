@@ -120,13 +120,14 @@ EnemyAiTestScene::EnemyAiTestScene( GameMain& game_main, StageKind kind )
 	}
 
 	// System を追加（実行順が重要: 知覚 → 警戒 → 移動 → 物理 → 描画）
+	navmesh_ = std::make_unique< core::nav::NavMesh >();	// 敵が歩ける面。System に渡すので先に作る（中身は後で作る）
 	get_entity_manager()->add_system< core::ecs::PhysicsSystem >( 5, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::FpsPlayerControlSystem >( 10, get_input(), get_physics_manager(), get_time_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::PerceptionSystem >( 30, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlertSystem >( 40, get_time_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlarmPropagationSystem >( 45 );
-	get_entity_manager()->add_system< blue_sky::ecs::PatrolSystem >( 50, get_time_manager() );
-	get_entity_manager()->add_system< core::ecs::RenderSystem >( 1000, get_graphics_manager(), get_time_manager() );
+	get_entity_manager()->add_system< blue_sky::ecs::PatrolSystem >( 50, get_time_manager(), navmesh_.get() );
+	get_entity_manager()->add_system< core::ecs::RenderSystem >( core::ecs::RENDER_PRIORITY, get_graphics_manager(), get_time_manager() );
 
 	// --- プレイヤー（侵入者） ---
 	player_ = get_entity_manager()->create_entity();
@@ -461,31 +462,12 @@ void EnemyAiTestScene::build_stage_large()
 	};
 }
 
-EnemyAiTestScene::~EnemyAiTestScene()
-{
-	// 複製したモデルとシェーダーを解放する（解放はシーンの切り替えの flush_releases。
-	// 以前（元のブランチ）は解放せず、このシーンに入るたびにモデル・シェーダーが約 100 ずつ溜まった）
-	for ( auto h : cloned_shaders_ )
-	{
-		if ( auto* s = get_graphics_manager()->resolve_shader( h ) )
-		{
-			get_graphics_manager()->destroy_shader( s );
-		}
-	}
-
-	for ( auto h : cloned_models_ )
-	{
-		if ( auto* m = get_graphics_manager()->resolve_model( h ) )
-		{
-			get_graphics_manager()->release_model( m );
-		}
-	}
-}
+EnemyAiTestScene::~EnemyAiTestScene() = default;
 
 void EnemyAiTestScene::remember_clone( core::graphics::Model* model, core::graphics::Shader* shader )
 {
-	cloned_models_.push_back( get_graphics_manager()->get_model_handle( model ) );
-	cloned_shaders_.push_back( get_graphics_manager()->get_shader_handle_of( shader ) );
+	cloned_resources_.add( model );
+	cloned_resources_.add( shader );
 }
 
 void EnemyAiTestScene::place_target()
@@ -729,8 +711,6 @@ void EnemyAiTestScene::build_navmesh()
 	boxes.add_ground( nav_ground_half_ );
 	for ( const auto& o : obstacles_ ) { boxes.add_box( o.center, o.half, 0.05f, o.center.y() + o.half.y() ); }
 
-	navmesh_ = std::make_unique< core::nav::NavMesh >();
-
 	// コネクタ（階段/橋）のオフメッシュ接続で島（地上・各屋上）を橋渡しする。nav_links_ は
 	// add_stairs / add_bridge が ctor で格納済み。傾斜面を navmesh に焼くとエロージョン/二重床で
 	// 分断されるため、Detour のオフメッシュ接続（島を繋ぐ標準機能）で確実に連結する。
@@ -743,9 +723,6 @@ void EnemyAiTestScene::build_navmesh()
 
 	// 描画用にポリゴン辺をキャッシュ
 	navmesh_->debug_get_poly_edges( nav_edges_ );
-
-	// 敵に歩ける面を持たせる（以降は経路をたどる）
-	for ( auto* e : enemies_ ) { e->get_component< blue_sky::ecs::PatrolComponent >()->navmesh = navmesh_.get(); }
 }
 
 void EnemyAiTestScene::update()
@@ -758,13 +735,7 @@ void EnemyAiTestScene::update()
 	// 3D サウンドのリスナー＝プレイヤーの目。位置・向きを毎フレーム更新して commit。
 	if ( player_transform_ && player_camera_ )
 	{
-		const Vector eye = player_transform_->transform.get_position() + player_camera_->eye_offset;
-		const Vector fwd = player_transform_->transform.forward();
-		const Vector up  = player_transform_->transform.up();
-		auto* sm = get_sound_manager();
-		sm->set_listener_position( core::Vector3( eye.x(), eye.y(), eye.z() ) );
-		sm->set_listener_orientation( core::Vector3( fwd.x(), fwd.y(), fwd.z() ), core::Vector3( up.x(), up.y(), up.z() ) );
-		sm->commit();
+		set_sound_listener( player_transform_->transform, player_camera_->eye_offset );
 	}
 
 	// プレイヤーの発音（R2/ダッシュ＝走行音）。敵は聴覚で拾う。

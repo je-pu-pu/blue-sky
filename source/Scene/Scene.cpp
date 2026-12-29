@@ -71,6 +71,15 @@ Scene::Model* Scene::resolve( ModelHandle h, const char_t* what ) const
 	return m;
 }
 
+void Scene::set_sound_listener( const Transform& transform, const Vector& eye_offset ) const
+{
+	const Vector eye = transform.get_position() + eye_offset, forward = transform.forward(), up = transform.up();
+	auto* sound_manager = get_sound_manager();
+	sound_manager->set_listener_position( core::Vector3( eye.x(), eye.y(), eye.z() ) );
+	sound_manager->set_listener_orientation( core::Vector3( forward.x(), forward.y(), forward.z() ), core::Vector3( up.x(), up.y(), up.z() ) );
+	sound_manager->commit();
+}
+
 Scene::Sound* Scene::resolve( SoundHandle h, const char_t* what ) const
 {
 	Sound* s = h.get();
@@ -293,39 +302,6 @@ void Scene::bind_all_render_data() const
 	get_graphics_manager()->get_frame_render_data()->bind_to_all();
 	get_graphics_manager()->get_frame_drawing_render_data()->bind_to_all();
 	get_graphics_manager()->get_shared_object_render_data()->bind_to_all();
-}
-
-/**
- * ゲーム毎の定数バッファをバインドする
- *
- */
-void Scene::bind_game_render_data() const
-{
-	get_graphics_manager()->get_game_render_data()->bind_to_vs();
-	get_graphics_manager()->get_game_render_data()->bind_to_gs();
-	get_graphics_manager()->get_game_render_data()->bind_to_ps();
-}
-
-/**
- * フレーム毎の定数バッファをバインドする
- *
- */
-void Scene::bind_frame_render_data() const
-{
-	get_graphics_manager()->get_frame_render_data()->bind_to_vs();
-	get_graphics_manager()->get_frame_render_data()->bind_to_gs();
-	get_graphics_manager()->get_frame_render_data()->bind_to_ps();
-}
-
-/**
- * オブジェクト毎の定数バッファをバインドする
- *
- */
-void Scene::bind_shared_object_render_data() const
-{
-	get_graphics_manager()->get_shared_object_render_data()->bind_to_vs();
-	get_graphics_manager()->get_shared_object_render_data()->bind_to_ds();
-	get_graphics_manager()->get_shared_object_render_data()->bind_to_ps();
 }
 
 /**

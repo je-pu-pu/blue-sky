@@ -32,7 +32,6 @@ class StyleRenderSystem : public core::ecs::System< core::ecs::TransformComponen
 public:
 	StyleRenderSystem( graphics::GraphicsManager* graphics_manager, graphics::StyleLab* style_lab );
 
-	bool is_render_system() const override { return true; }
 	void update() override;
 
 private:

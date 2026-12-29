@@ -50,7 +50,6 @@ struct ChaseStageComponent : public core::ecs::Component
 	std::vector< float > gate_door_heights;				///< 開くときに上がる高さ（同上）
 
 	// 地形
-	const core::nav::NavMesh* navmesh = nullptr;		///< 歩ける面（持ち主はシーン）
 	std::vector< chase_stage::Plank > planks;
 	std::vector< chase_stage::Rect > noisy_floors;
 	std::vector< chase_stage::Rect > stairs;

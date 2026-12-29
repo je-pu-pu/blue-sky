@@ -19,6 +19,8 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Scene\ClonedResources.cpp" />
+    <ClCompile Include="blue_sky\ecs\ObjectRules.cpp" />
     <ClCompile Include="blue_sky\chase\ChaseStageLayout.cpp" />
     <ClCompile Include="blue_sky\chase\ChaseStageLayoutLarge.cpp" />
     <ClCompile Include="blue_sky\dev\DebugConsole.cpp" />
@@ -270,6 +272,9 @@
     <ClCompile Include="blue_sky\ecs\system\chase\ZiplineSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\chase\FocusObjects.h" />
+    <ClInclude Include="Scene\ClonedResources.h" />
+    <ClInclude Include="blue_sky\ecs\ObjectRules.h" />
     <ClInclude Include="blue_sky\graphics\CoherentNoise.h" />
     <ClInclude Include="blue_sky\graphics\shader\LitInstancedShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\VelocityShader.h" />
@@ -398,7 +403,6 @@
     <ClInclude Include="blue_sky\graphics\shader\BypassShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\DebugShadowMapTextureShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\FaderShader.h" />
-    <ClInclude Include="blue_sky\graphics\shader\Flat2DShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\FlatShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\GroundShader.h" />
     <ClInclude Include="blue_sky\graphics\shader\LitShader.h" />
@@ -490,7 +494,6 @@
     <ClInclude Include="core\ecs\type.h" />
     <ClInclude Include="core\graphics\BackBufferTexture.h" />
     <ClInclude Include="core\graphics\BgSpriteLayer.h" />
-    <ClInclude Include="core\graphics\BufferType.h" />
     <ClInclude Include="core\graphics\Direct3D11\Axis.h" />
     <ClInclude Include="core\graphics\Direct3D11\BackBufferTexture.h" />
     <ClInclude Include="core\graphics\Direct3D11\BulletDebugDraw.h" />

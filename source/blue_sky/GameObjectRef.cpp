@@ -1,5 +1,6 @@
 #include "GameObjectRef.h"
 
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/graphics/ResourceLoader.h>
@@ -327,7 +328,7 @@ void GameObjectRef::kill()
 {
 	if ( core::ecs::Entity* entity = find_entity() )
 	{
-		ecs::EntityObject( entity ).kill();
+		ecs::object_rules::kill( * entity );
 	}
 }
 
@@ -337,7 +338,7 @@ void GameObjectRef::restart()
 
 	if ( object.is_valid() )
 	{
-		object.restart();
+		ecs::object_rules::restart( * object.get_entity() );
 	}
 }
 

@@ -38,7 +38,7 @@ PhysicsTestScene::PhysicsTestScene( GameMain& game_main )
 	// System を追加する
 	get_entity_manager()->add_system< blue_sky::ecs::TransformControlSystem >( 0, get_input() );
 	get_entity_manager()->add_system< core::ecs::PhysicsSystem >( 0, get_physics_manager() );
-	get_entity_manager()->add_system< core::ecs::RenderSystem >( 1000, get_graphics_manager(), get_time_manager() );
+	get_entity_manager()->add_system< core::ecs::RenderSystem >( core::ecs::RENDER_PRIORITY, get_graphics_manager(), get_time_manager() );
 
 	// 地面を作成 (静的な Box、質量 0)
 	{
@@ -97,7 +97,8 @@ PhysicsTestScene::PhysicsTestScene( GameMain& game_main )
 	{
 		auto* model = get_graphics_manager()->clone_model( get_graphics_manager()->load_model( "sphere" ) );
 		model->set_shader_at( 0, shaders[ n ] );
-		sphere_models_[ n ] = get_graphics_manager()->get_model_handle( model );
+		sphere_models_[ n ] = cloned_resources_.add( model );
+		cloned_resources_.add( shaders[ n ] );
 	}
 }
 

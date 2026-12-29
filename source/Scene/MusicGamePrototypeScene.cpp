@@ -52,7 +52,7 @@ MusicGamePrototypeScene::MusicGamePrototypeScene( GameMain& game_main )
 	get_entity_manager()->add_system< core::ecs::PhysicsSystem >( 0, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::FpsPlayerControlSystem >( 10, get_input(), get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::BalloonSystem >( 20, get_physics_manager() );
-	get_entity_manager()->add_system< core::ecs::RenderSystem >( 1000, get_graphics_manager(), get_time_manager() );
+	get_entity_manager()->add_system< core::ecs::RenderSystem >( core::ecs::RENDER_PRIORITY, get_graphics_manager(), get_time_manager() );
 
 	// プレイヤーを設定 (ビルの屋上に配置)
 	player_transform_ = player_->add_component< core::ecs::TransformComponent >();
@@ -167,6 +167,34 @@ MusicGamePrototypeScene::MusicGamePrototypeScene( GameMain& game_main )
 	// 風船モデルを読み込み
 	const auto balloon_model = get_graphics_manager()->get_model_handle( get_graphics_manager()->load_model( "balloon" ) );
 
+	// 2 つのビルの屋上の間に、風船を 3 つ並べる
+	auto connect = [&] ( const auto& b1, const auto& b2 )
+	{
+		const float y = ( b1.rooftop_y + b2.rooftop_y ) / 2.f + 5.f; // 屋上より少し上
+
+		for ( int i = 1; i <= 3; i++ )
+		{
+			const float t = static_cast< float >( i ) / 4.f;
+
+			auto* balloon = get_entity_manager()->create_entity();
+			auto* transform = balloon->add_component< core::ecs::TransformComponent >();
+			transform->transform.set_identity();
+			transform->transform.set_position( Vector( b1.x + ( b2.x - b1.x ) * t, y, b1.z + ( b2.z - b1.z ) * t ) );
+
+			balloon->add_component< core::ecs::RenderComponent >();
+			balloon->add_component< core::ecs::ModelComponent >()->model = balloon_model;
+			balloon->add_component< blue_sky::ecs::BalloonComponent >()->lift_force = 400.f;
+
+			// 風船の RigidBody (静的な球)
+			auto* body = balloon->add_component< core::ecs::RigidBodyComponent >();
+			body->shape_type = RigidBodyShapeType::Sphere;
+			body->shape_size = Vector( 1.5f, 0.f, 0.f ); // 半径 1.5m
+			body->mass = 0.f; // 静的オブジェクト
+			body->collision_group = core::physics::CollisionGroup::Balloon;
+			body->collision_mask = core::physics::CollisionGroup::Player; // プレイヤーとのみ衝突
+		}
+	};
+
 	// 隣接するビル間に風船の連なりを配置
 	for ( int z = 0; z < 30; z++ )
 	{
@@ -176,77 +204,9 @@ MusicGamePrototypeScene::MusicGamePrototypeScene( GameMain& game_main )
 
 			const auto& b1 = buildings[ z ][ x ];
 
-			// X方向の隣のビルと接続
-			if ( x + 1 < 10 && buildings[ z ][ x + 1 ].exists )
-			{
-				const auto& b2 = buildings[ z ][ x + 1 ];
-
-				// 2つのビルの屋上の中間点を計算
-				float avg_y = ( b1.rooftop_y + b2.rooftop_y ) / 2.f + 5.f; // 少し上に
-
-				// 風船を3つ配置
-				for ( int i = 1; i <= 3; i++ )
-				{
-					float t = static_cast< float >( i ) / 4.f;
-					float bx = b1.x + ( b2.x - b1.x ) * t;
-					float bz = b1.z + ( b2.z - b1.z ) * t;
-
-					auto* balloon_entity = get_entity_manager()->create_entity();
-					auto* bt = balloon_entity->add_component< core::ecs::TransformComponent >();
-					bt->transform.set_identity();
-					bt->transform.set_position( Vector( bx, avg_y, bz ) );
-
-					balloon_entity->add_component< core::ecs::RenderComponent >();
-					auto* bm = balloon_entity->add_component< core::ecs::ModelComponent >();
-					bm->model = balloon_model;
-
-					auto* bc = balloon_entity->add_component< blue_sky::ecs::BalloonComponent >();
-					bc->lift_force = 400.f;
-
-					// 風船の RigidBody (静的な球)
-					auto* balloon_rb = balloon_entity->add_component< core::ecs::RigidBodyComponent >();
-					balloon_rb->shape_type = RigidBodyShapeType::Sphere;
-					balloon_rb->shape_size = Vector( 1.5f, 0.f, 0.f ); // 半径 1.5m
-					balloon_rb->mass = 0.f; // 静的オブジェクト
-					balloon_rb->collision_group = core::physics::CollisionGroup::Balloon;
-					balloon_rb->collision_mask = core::physics::CollisionGroup::Player; // プレイヤーとのみ衝突
-				}
-			}
-
-			// Z方向の隣のビルと接続
-			if ( z + 1 < 30 && buildings[ z + 1 ][ x ].exists )
-			{
-				const auto& b2 = buildings[ z + 1 ][ x ];
-
-				float avg_y = ( b1.rooftop_y + b2.rooftop_y ) / 2.f + 5.f;
-
-				for ( int i = 1; i <= 3; i++ )
-				{
-					float t = static_cast< float >( i ) / 4.f;
-					float bx = b1.x + ( b2.x - b1.x ) * t;
-					float bz = b1.z + ( b2.z - b1.z ) * t;
-
-					auto* balloon_entity = get_entity_manager()->create_entity();
-					auto* bt = balloon_entity->add_component< core::ecs::TransformComponent >();
-					bt->transform.set_identity();
-					bt->transform.set_position( Vector( bx, avg_y, bz ) );
-
-					balloon_entity->add_component< core::ecs::RenderComponent >();
-					auto* bm = balloon_entity->add_component< core::ecs::ModelComponent >();
-					bm->model = balloon_model;
-
-					auto* bc = balloon_entity->add_component< blue_sky::ecs::BalloonComponent >();
-					bc->lift_force = 400.f;
-
-					// 風船の RigidBody (静的な球)
-					auto* balloon_rb = balloon_entity->add_component< core::ecs::RigidBodyComponent >();
-					balloon_rb->shape_type = RigidBodyShapeType::Sphere;
-					balloon_rb->shape_size = Vector( 1.5f, 0.f, 0.f ); // 半径 1.5m
-					balloon_rb->mass = 0.f; // 静的オブジェクト
-					balloon_rb->collision_group = core::physics::CollisionGroup::Balloon;
-					balloon_rb->collision_mask = core::physics::CollisionGroup::Player; // プレイヤーとのみ衝突
-				}
-			}
+			// 隣（X方向・Z方向）のビルと風船でつなぐ
+			if ( x + 1 < 10 && buildings[ z ][ x + 1 ].exists ) { connect( b1, buildings[ z ][ x + 1 ] ); }
+			if ( z + 1 < 30 && buildings[ z + 1 ][ x ].exists ) { connect( b1, buildings[ z + 1 ][ x ] ); }
 		}
 	}
 

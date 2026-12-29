@@ -7,6 +7,7 @@
 #include <core/ecs/System.h>
 
 namespace core { class TimeManager; }
+namespace core::nav { class NavMesh; }
 
 namespace blue_sky::ecs
 {
@@ -22,14 +23,14 @@ using core::ecs::TransformComponent;
  *  - 不審  : その場で最終視認方向を向く（移動しない）
  *  - 捜索/警報: 最終視認地点へ向かって移動する
  *
- * PatrolComponent::navmesh があれば経路（Detour）をたどり、無ければ XZ 平面の直線移動。高さは維持する。
+ * 歩ける面（NavMesh）を渡せば経路（Detour）をたどり、無ければ XZ 平面の直線移動。高さは維持する。
  * AlertSystem より後に走らせる。
  */
 class PatrolSystem : public System< TransformComponent, PatrolComponent, AlertComponent, PerceptionComponent >
 {
 public:
-	/// time_manager : 経過時間（作り手が渡す。以前は core::Service から取っていた）
-	explicit PatrolSystem( const core::TimeManager* time_manager ) : time_manager_( time_manager ) { }
+	/// time_manager : 経過時間　navmesh : 歩ける面（作り手が持つ。無ければ平面をまっすぐ進む）
+	explicit PatrolSystem( const core::TimeManager* time_manager, const core::nav::NavMesh* navmesh = nullptr ) : time_manager_( time_manager ), navmesh_( navmesh ) { }
 
 	void update() override;
 
@@ -39,6 +40,7 @@ private:
 
 private:
 	const core::TimeManager* time_manager_;
+	const core::nav::NavMesh* navmesh_;
 
 }; // class PatrolSystem
 

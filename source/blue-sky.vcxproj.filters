@@ -1,6 +1,12 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="Scene\ClonedResources.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\ObjectRules.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\chase\ChaseStageLayout.cpp">
       <Filter>blue_sky\chase</Filter>
     </ClCompile>
@@ -719,6 +725,15 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\chase\FocusObjects.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ClonedResources.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\ObjectRules.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\chase\BinocularView.h">
       <Filter>blue_sky\chase</Filter>
     </ClInclude>
@@ -1476,9 +1491,6 @@
     <ClInclude Include="blue_sky\graphics\Ground.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\Flat2DShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="blue_sky\graphics\shader\FaderShader.h">
       <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
@@ -1871,7 +1883,6 @@
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
     <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\VertexBuffer.h" />
-    <ClInclude Include="core\graphics\BufferType.h" />
     <ClInclude Include="core\sound\DirectSound\DirectSound.h">
       <Filter>core\sound\DirectSound</Filter>
     </ClInclude>

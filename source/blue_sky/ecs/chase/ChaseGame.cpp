@@ -412,6 +412,8 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.tool.firework_count = ToolComponent::firework_start;
 	player.tool.smoke_count = ToolComponent::smoke_start;
 	player.tool.stone_count = 0;
+	player.tool.smoke_timer = 0.f;
+	if ( auto* smoke = find_transform( game, stage.smoke_id ) ) { smoke->transform.set_position( Vector( 0.f, -1000.f, 0.f ) ); }    // 前の回の煙が、視線を遮り続けないように
 	player.tool.held_can.reset();
 	player.tool.is_charging = false;
 	player.tool.charge = 0.f;

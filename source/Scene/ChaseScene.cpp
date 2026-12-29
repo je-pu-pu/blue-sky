@@ -222,7 +222,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
 	const auto layout = kind == StageKind::Large ? load_large_layout() : chase_stage::make_layout();
-	enemy_count_ = layout.enemies.size();
+	focus_objects_ = { layout.enemies.size(), layout.hideouts.size(), layout.cans.size(), layout.pickups.size(), layout.ziplines.size() };
 
 	load_sounds();
 	add_systems();
@@ -273,12 +273,8 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 
 ChaseScene::~ChaseScene()
 {
-	for ( std::size_t i = 0; i < enemy_count_; ++i ) { stop_sound( ( "chasing-" + std::to_string( i ) ).c_str() ); }
+	for ( std::size_t i = 0; i < focus_objects_.enemies; ++i ) { stop_sound( ( "chasing-" + std::to_string( i ) ).c_str() ); }
 	get_graphics_manager()->unset_sky_box();
-
-	// 複製したモデルとシェーダーを解放する（解放はシーンの切り替えの flush_releases）
-	for ( auto h : cloned_shaders_ ) { if ( auto* s = get_graphics_manager()->resolve_shader( h ) ) { get_graphics_manager()->destroy_shader( s ); } }
-	for ( auto h : cloned_models_ )  { if ( auto* m = get_graphics_manager()->resolve_model( h ) )  { get_graphics_manager()->release_model( m ); } }
 }
 
 void ChaseScene::load_sounds()
@@ -329,7 +325,7 @@ void ChaseScene::load_sounds()
 
 	// ロボット。敵ごとに別の音として読む（同じ名前だと、2 体目が鳴らしたときに 1 体目の音が切れる）
 	sm->load_3d_sound( "neutralize", "chase-robot-down" );
-	for ( std::size_t i = 0; i < enemy_count_; ++i )
+	for ( std::size_t i = 0; i < focus_objects_.enemies; ++i )
 	{
 		auto load = [&] ( const char* sound, const string_t& file ) { sm->load_3d_sound( ( string_t( sound ) + "-" + std::to_string( i ) ).c_str(), file.c_str() ); };
 		for ( const auto kind : ecs::floor_kind::all )    // 床の素材で変わるので、見えなくても居場所の見当がつく
@@ -395,7 +391,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::PerceptionSystem >( phase::PERCEPTION, physics );
 	manager->add_system< ecs::AlertSystem >( phase::ALERT, time );
 	manager->add_system< ecs::AlarmPropagationSystem >( phase::ALARM_PROPAGATION );
-	manager->add_system< ecs::PatrolSystem >( phase::PATROL, time );
+	manager->add_system< ecs::PatrolSystem >( phase::PATROL, time, & navmesh_ );
 	manager->add_system< ecs::ParticleEffectSystem >( phase::PARTICLE_EFFECT, time, physics, graphics );
 
 	manager->add_system< ecs::FocusGlowSystem >( phase::FOCUS_GLOW, graphics, time );
@@ -409,7 +405,7 @@ void ChaseScene::add_systems()
 
 	manager->add_system< ecs::EnemyFootingSystem >( phase::ENEMY_FOOTING, physics, time );
 	manager->add_system< ecs::EnemySenseSystem >( phase::ENEMY_SENSE, physics, time );
-	manager->add_system< ecs::EnemySearchSystem >( phase::ENEMY_SEARCH, physics, time );
+	manager->add_system< ecs::EnemySearchSystem >( phase::ENEMY_SEARCH, physics, time, & navmesh_ );
 	manager->add_system< ecs::EnemyPursuitSystem >( phase::ENEMY_PURSUIT, physics, time );
 	manager->add_system< ecs::SentrySystem >( phase::SENTRY, physics, time );
 	manager->add_system< ecs::EnemyFootstepSystem >( phase::ENEMY_FOOTSTEP, time );
@@ -472,7 +468,7 @@ void ChaseScene::create_player( const chase_stage::Layout& layout )
 	player_->add_component< ecs::ClimbComponent >();
 	player_->add_component< ecs::ViewMoveComponent >();
 	player_->add_component< ecs::ToolComponent >()->default_fov = camera->fov;
-	player_->add_component< ecs::FocusComponent >()->glow.assign( 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size() + layout.ziplines.size(), 0.f );
+	player_->add_component< ecs::FocusComponent >()->glow.assign( focus_objects_.get_count(), 0.f );
 
 	get_graphics_manager()->set_main_camera_info( transform, camera );
 }
@@ -601,7 +597,7 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		{
 			if ( layout.hideouts[ i ].rect.contains( center.x(), center.z(), 0.05f ) && std::abs( b.bottom - layout.hideouts[ i ].floor ) < 2.5f )
 			{
-				set_glow( * box.entity, 1 + enemy_count_ + i, box.shader, box.color );
+				set_glow( * box.entity, focus_objects_.hideout( i ), box.shader, box.color );
 				auto* part = box.entity->add_component< ecs::HideoutPartComponent >();
 				part->hideout = i;
 				part->scale = half * 2.f;
@@ -808,7 +804,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 		core::graphics::ShaderHandle shader;
 		auto* can = spawn_round_model( "chase-can", "can", Vector( 1.f, 1.f, 1.f ), & shader );
 		add_prop( can, ecs::NoisePropComponent::Kind::Can, to_vector( p ) + Vector( 0.f, size::can_radius + 0.002f, 0.f ), 0.7f + 1.9f * static_cast< float >( index ) );
-		set_glow( * can, 1 + enemy_count_ + layout.hideouts.size() + index, shader, core::Color::White );
+		set_glow( * can, focus_objects_.can( index ), shader, core::Color::White );
 		can->get_component< ecs::GlowComponent >()->bottom = -0.5f;
 		stage_->cans.push_back( get_id( can ) );
 	}
@@ -817,7 +813,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 	for ( const auto& pickup_plan : layout.pickups )
 	{
 		using Kind = chase_stage::Pickup::Kind;
-		const std::size_t index = stage_->pickups.size(), object = 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + index;
+		const std::size_t index = stage_->pickups.size(), object = focus_objects_.pickup( index );
 		const Vector floor = to_vector( pickup_plan.position );
 		core::ecs::Entity* first = nullptr;
 		ecs::ToolPickupComponent* pickup = nullptr;
@@ -882,7 +878,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 		if ( kind == ecs::NoisePropComponent::Kind::Bottle )
 		{
 			// 狙える物だと遠くから気づくよう、落ちている道具と同じく、ゆっくり明滅する。右クリックの相手にはならない
-			set_glow( * e, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size(), shader, core::Color::White );
+			set_glow( * e, focus_objects_.none(), shader, core::Color::White );
 			e->get_component< ecs::GlowComponent >()->bottom = -0.5f;
 			e->get_component< ecs::GlowComponent >()->idle = 0.7f;
 		}
@@ -980,7 +976,7 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 		q.set_yaw_pitch_roll( std::atan2( line.to.x - line.from.x, line.to.z - line.from.z ), 0.f, 0.f );
 		handle.entity->get_component< TransformComponent >()->transform.set_rotation( q );
 		handle.entity->add_component< ecs::StyleForegroundComponent >();
-		set_glow( * handle.entity, 1 + enemy_count_ + layout.hideouts.size() + layout.cans.size() + layout.pickups.size() + i, handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
+		set_glow( * handle.entity, focus_objects_.zipline( i ), handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
 		stage_->zipline_handles.push_back( get_id( handle.entity ) );
 	}
 }
@@ -1018,7 +1014,6 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 	patrol->is_stationed  = is_sentry;
 	patrol->keeps_to_path = true;
 	patrol->crossings     = stage_->crossings;
-	patrol->navmesh       = navmesh_.get();
 
 	e->add_component< ecs::SoundComponent >();
 	auto* pursuit = e->add_component< ecs::PursuitComponent >();
@@ -1139,10 +1134,8 @@ void ChaseScene::build_navmesh( const chase_stage::Layout& layout )
 	config.cell_size = 0.15f;    // 幅 1.5m ほどのすき間も通れるようにする
 	config.agent_radius = 0.5f;
 
-	navmesh_ = std::make_unique< core::nav::NavMesh >();
-	navmesh_->set_off_mesh_links( links );
-	navmesh_->build( boxes.get_vertices().data(), boxes.get_vertex_count(), boxes.get_triangles().data(), boxes.get_triangle_count(), config );
-	stage_->navmesh = navmesh_.get();
+	navmesh_.set_off_mesh_links( links );
+	navmesh_.build( boxes.get_vertices().data(), boxes.get_vertex_count(), boxes.get_triangles().data(), boxes.get_triangle_count(), config );
 }
 
 ChaseScene::Box ChaseScene::spawn_box( const Vector& center, const Vector& half, const core::Color& color, bool is_solid )
@@ -1222,11 +1215,8 @@ core::graphics::ShaderHandle ChaseScene::set_shader( core::ecs::Entity& entity, 
 	auto* graphics = get_graphics_manager();
 	auto* model = graphics->clone_model( graphics->load_model( model_name ) );
 	model->set_shader_at( 0, shader );
-	entity.get_component< ModelComponent >()->model = graphics->get_model_handle( model );
-
-	cloned_models_.push_back( graphics->get_model_handle( model ) );
-	cloned_shaders_.push_back( graphics->get_shader_handle_of( shader ) );
-	return cloned_shaders_.back();
+	entity.get_component< ModelComponent >()->model = cloned_resources_.add( model );
+	return cloned_resources_.add( shader );
 }
 
 void ChaseScene::set_glow( core::ecs::Entity& entity, std::size_t object, core::graphics::ShaderHandle shader, const core::Color& color )
@@ -1245,15 +1235,7 @@ void ChaseScene::update()
 	get_graphics_manager()->clear_debug_bullet();
 
 	// 音を聞く所は、プレイヤーの目
-	{
-		const auto& transform = player_->get_component< TransformComponent >()->transform;
-		const Vector eye = transform.get_position() + player_->get_component< CameraComponent >()->eye_offset;
-		const Vector forward = transform.forward(), up = transform.up();
-		auto* sm = get_sound_manager();
-		sm->set_listener_position( core::Vector3( eye.x(), eye.y(), eye.z() ) );
-		sm->set_listener_orientation( core::Vector3( forward.x(), forward.y(), forward.z() ), core::Vector3( up.x(), up.y(), up.z() ) );
-		sm->commit();
-	}
+	set_sound_listener( player_->get_component< TransformComponent >()->transform, player_->get_component< CameraComponent >()->eye_offset );
 
 	get_entity_manager()->update();
 }

@@ -24,12 +24,11 @@ public:
 	void update() override { for_each( [ this ] ( ComponentTuple& ) { update_count++; } ); }
 };
 
-/// 描く System の代わり（is_render_system が true）
+/// 描く System の代わり（描く段階の優先度で足す）
 class RenderCountSystem : public core::ecs::System< core::ecs::TransformComponent >
 {
 public:
 	mutable int update_count = 0;
-	bool is_render_system() const override { return true; }
 	void update() override { for_each( [ this ] ( ComponentTuple& ) { update_count++; } ); }
 };
 
@@ -704,7 +703,7 @@ TEST( EcsTest, RenderSystemRunsOnlyInRender )
 	em->clear();
 
 	em->add_system< CountSystem >();
-	em->add_system< RenderCountSystem >();
+	em->add_system< RenderCountSystem >( core::ecs::RENDER_PRIORITY );
 
 	auto* e = em->create_entity();
 	e->add_component< core::ecs::TransformComponent >();
@@ -774,7 +773,7 @@ TEST( EcsTest, RemoveSystem )
 	EXPECT_EQ( nullptr, entity_manager.get_system< CountSystem >() );
 
 	entity_manager.add_system< CountSystem >( 0 );
-	entity_manager.add_system< RenderCountSystem >( 1 );
+	entity_manager.add_system< RenderCountSystem >( core::ecs::RENDER_PRIORITY + 1 );
 
 	// 足していない System を外しても、足した System はそのまま
 	entity_manager.remove_system< DualCountSystem >();
@@ -961,7 +960,6 @@ private:
 public:
 	explicit OrderSystem( std::vector< int >& order ) : order_( order ) { }
 	void update() override { order_.push_back( Name ); }
-	bool is_render_system() const override { return Name < 0; }
 };
 
 } // namespace
@@ -973,7 +971,7 @@ TEST( EntityManagerPhaseTest, 優先度の範囲の_System_だけを順に動か
 
 	manager.add_system< OrderSystem< 30 > >( 30, order );
 	manager.add_system< OrderSystem< 10 > >( 10, order );
-	manager.add_system< OrderSystem< -20 > >( 20, order );
+	manager.add_system< OrderSystem< -20 > >( core::ecs::RENDER_PRIORITY, order );
 	manager.add_system< OrderSystem< 21 > >( 21, order );
 
 	std::vector< int > after;
@@ -984,4 +982,10 @@ TEST( EntityManagerPhaseTest, 優先度の範囲の_System_だけを順に動か
 
 	manager.update( 22, 30 );
 	EXPECT_EQ( order, ( std::vector< int >{ 10, 21, 30 } ) );
+
+	manager.update();
+	EXPECT_EQ( order, ( std::vector< int >{ 10, 21, 30, 10, 21, 30 } ) );
+
+	manager.render();
+	EXPECT_EQ( order.back(), -20 );
 }

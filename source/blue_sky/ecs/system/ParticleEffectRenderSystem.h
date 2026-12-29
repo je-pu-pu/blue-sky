@@ -23,7 +23,6 @@ class ParticleEffectRenderSystem : public core::ecs::System< core::ecs::Transfor
 public:
 	explicit ParticleEffectRenderSystem( graphics::GraphicsManager* graphics_manager ) : graphics_manager_( graphics_manager ) { }
 
-	bool is_render_system() const override { return true; }
 	void update() override;
 
 private:

@@ -1,6 +1,7 @@
 #include "ObjectFactory.h"
 
 #include <core/physics/PhysicsManager.h>
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/graphics/ResourceLoader.h>
@@ -835,7 +836,7 @@ void ObjectFactory::restart()
 
 		if ( object.is_valid() )
 		{
-			object.restart();
+			ecs::object_rules::restart( * object.get_entity() );
 		}
 	}
 }

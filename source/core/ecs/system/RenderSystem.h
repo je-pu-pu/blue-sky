@@ -38,17 +38,15 @@ class RenderSystem : public System< TransformComponent, ModelComponent, RenderCo
 {
 private:
 	core::graphics::GraphicsManager* graphics_manager_;	///< 描画先（作り手が渡す。以前は core::Service から取っていた）
-	const core::TimeManager* time_manager_;			///< ノイズの経過時間（同上）
+	const core::TimeManager* time_manager_;			///< 時間の管理（同上）
 	core::graphics::ScreenFilter* screen_filter_;	///< 描き終えた絵を渡す先（無ければ画面へ直に描く）
 
-	std::unique_ptr< core::graphics::RenderTargetTexture > render_result_texture_1_;
-	std::unique_ptr< core::graphics::RenderTargetTexture > render_result_texture_2_;
+	std::unique_ptr< core::graphics::RenderTargetTexture > render_result_texture_;
 	std::unique_ptr< core::graphics::InstanceBuffer > instance_buffer_;	///< graphics_manager_ が作る（以前は Direct3D11 の get_instance() で自分で作っていた）
 	std::unique_ptr< core::graphics::ConstantBuffer > object_constant_buffer_;	///< 1 つずつ描くときの world（以前は描くたびにローカル変数で作っていた）
 
-	/// 使うシェーダー（コンストラクタで名前から一度だけハンドルを引き、描くたびに resolve する。以前は毎フレーム名前で 3 回引いていた）。
+	/// 使うシェーダー（コンストラクタで名前から一度だけハンドルを引き、描くたびに resolve する。以前は毎フレーム名前で引いていた）。
 	/// 以前は生ポインタで持ち、シェーダーが解放（destroy_shader）されると壊れ得た。解放されていれば使わずに描く
-	core::graphics::ShaderHandle noise_shader_;
 	core::graphics::ShaderHandle instanced_shader_;
 	core::graphics::ShaderHandle beat_pulse_shader_;
 
@@ -62,7 +60,7 @@ private:
 	/// シェーダーを引く（空・解放済みなら nullptr。解放されていたら 1 回だけログに出す）
 	core::graphics::Shader* resolve_shader( core::graphics::ShaderHandle );
 
-	float culling_distance_ = 200.f;  ///< カリング距離 (この距離以上のオブジェクトは描画しない)
+	static constexpr float CULLING_DISTANCE = 200.f;  ///< カリング距離 (この距離以上のオブジェクトは描画しない)
 	bool instancing_enabled_ = true;  ///< インスタンシングを有効にするかどうか
 
 	void clear_model_instances();
@@ -71,7 +69,6 @@ public:
 	RenderSystem( core::graphics::GraphicsManager* graphics_manager, const core::TimeManager* time_manager, core::graphics::ScreenFilter* screen_filter = nullptr );
 	~RenderSystem() = default;
 
-	bool is_render_system() const override { return true; }	///< 描画の段階（EntityManager::render）で動かす
 	void update() override;
 
 	/// 物の world 行列（スケール → 回転 → 平行移動）
@@ -84,9 +81,6 @@ public:
 	 * 中心が遠く後ろにあっても、足元まで届いている
 	 */
 	static bool is_in_range( const TransformComponent&, const Vector& camera_position, const Vector& camera_forward, float max_distance );
-
-	void set_culling_distance( float distance ) { culling_distance_ = distance; }
-	float get_culling_distance() const { return culling_distance_; }
 
 private:
 	core::graphics::GraphicsManager* get_graphics_manager() const { return graphics_manager_; }

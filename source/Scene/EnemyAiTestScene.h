@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ClonedResources.h"
 #include "Scene.h"
 #include <core/math/Vector.h>
 #include <core/nav/NavMesh.h>
@@ -110,8 +111,7 @@ private:
 	core::ecs::Entity* carried_ = nullptr;  ///< 運搬中の死体（ダウン敵）。null なら運搬なし
 
 	// 色・外壁違いの箱のために複製したモデルとシェーダー（シーンを壊すときに解放する）
-	std::vector< core::graphics::ModelHandle >  cloned_models_;
-	std::vector< core::graphics::ShaderHandle > cloned_shaders_;
+	ClonedResources cloned_resources_{ get_graphics_manager() };
 	void remember_clone( core::graphics::Model* model, core::graphics::Shader* shader );
 
 	void check_caught();                ///< 警戒中の敵に接近されたらスポーンへ戻す

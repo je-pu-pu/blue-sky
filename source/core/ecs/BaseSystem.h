@@ -13,6 +13,14 @@ class Entity;
 class Component;
 
 /**
+ * 描く段階の始まり。優先度がこれ以上の System は EntityManager::render()（シーンの render()。画面のクリアの後）で、
+ * これより小さい System は EntityManager::update() で動く。描く System（RenderSystem など）は、必ずこれ以上の優先度で足す
+ *
+ * （以前は System の仮想関数 is_render_system で分けていて、段階の番号と 2 つの仕組みがあった）
+ */
+constexpr int RENDER_PRIORITY = 1000000;
+
+/**
  * システムの基底クラス
  *
  */
@@ -55,14 +63,6 @@ public:
 
 	void set_entity_manager( EntityManager* m ) { entity_manager_ = m; }
 	EntityManager* get_entity_manager() const { return entity_manager_; }
-
-	/**
-	 * 描く System か（RenderSystem など）
-	 *
-	 * 描く System は EntityManager::update() では動かさず、EntityManager::render()（シーンの render() から呼ぶ）で動かす。
-	 * 以前は更新の中で描いていて、フレームの頭の画面のクリアに消され、ECS のシーンが真っ黒になっていた
-	 */
-	virtual bool is_render_system() const { return false; }
 
 	/**
 	 * このシステムの実行優先度を取得する

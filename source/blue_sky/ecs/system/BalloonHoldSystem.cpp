@@ -2,6 +2,7 @@
 
 #include <GameObject/GameObjectContext.h>
 
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/ecs/EntityObject.h>
 #include <blue_sky/ecs/Flicker.h>
 #include <blue_sky/ecs/PlayerObject.h>
@@ -51,12 +52,12 @@ void update_balloon( core::ecs::EntityManager& entity_manager, core::ecs::Entity
 			// 風船の動作が終わると割れる
 			if ( holder->action_mode != PlayerBehaviorComponent::ActionMode::BALLOON )
 			{
-				object.kill();
+				object_rules::kill( * object.get_entity() );
 			}
 		}
 		else
 		{
-			object.kill();
+			object_rules::kill( * object.get_entity() );
 		}
 	}
 	else

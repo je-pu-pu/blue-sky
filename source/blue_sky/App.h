@@ -79,6 +79,11 @@ private:
 	/// ウィンドウプロシージャ。ウィンドウに結び付けた App（GWLP_USERDATA）に渡す。例外を外（user32）へ出さず、pending_exception_ に預ける
 	static LRESULT CALLBACK WinProc(HWND, UINT, WPARAM, LPARAM);
 	LRESULT WinProcImpl(HWND, UINT, WPARAM, LPARAM);
+
+	void on_raw_input( LPARAM );						///< WM_INPUT : 入力の出来事を順に渡す
+	void on_key_down( WPARAM, LPARAM );					///< WM_KEYDOWN
+	bool on_system_key_down( WPARAM, LPARAM );			///< WM_SYSKEYDOWN（Alt と一緒に押したキー）。true なら、Windows に渡さない
+	void on_ime_composition( HWND, LPARAM );			///< WM_IME_COMPOSITION : 変換中の文字を UI に渡す
 	void on_resize( HWND );
 
 	/// 窓を今のモニターに置き直す（ロックの解除・画面の構成の変化のあと。ロック中に起動すると、画面の大きさや構成が普段と違って報告され、

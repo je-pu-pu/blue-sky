@@ -331,3 +331,110 @@ TEST( NavMeshTest, SampleHeightOnRooftop )
 	EXPECT_TRUE( nav.sample_height( core::math::Vector( -8.f, 0.f, 3.f ), yg ) );
 	EXPECT_NEAR( yg, 0.f, 0.5f );
 }
+
+// ---- PatrolSystem : 歩ける面をたどる巡回（階段を上る・屋上から跳び下りる・追う）----
+
+#include <blue_sky/ecs/system/PatrolSystem.h>
+#include <core/ecs/EntityManager.h>
+#include <core/TimeManager.h>
+
+namespace
+{
+	class FixedTime : public core::TimeManager
+	{
+	public:
+		float get_delta_time() const override { return 1.f / 60.f; }
+		float get_total_elapsed_time() const override { return 0.f; }
+	};
+
+	struct PatrolRun
+	{
+		bool keeps_to_path = false;     ///< 経路から外れて歩かないか
+		bool jumps_down = false;        ///< 屋上から、跳んで下りるか（false なら同じ道を戻る）
+		blue_sky::ai::AlertState state = blue_sky::ai::AlertState::Unaware;
+		int frames = 3000;
+	};
+
+	/// 地上 → 屋上 → 地上 と回る敵の、毎フレームの位置
+	std::vector< core::math::Vector > run_patrol( const PatrolRun& run )
+	{
+		using namespace blue_sky::ecs;
+		using core::math::Vector;
+
+		std::vector< float > verts;
+		std::vector< int >   tris;
+		build_ground_and_building( verts, tris );
+
+		const Vector foot( -8.f, 0.f, 18.f ), top( -8.f, 4.f, 13.f ), edge( -6.8f, 4.f, 12.f ), landing( -4.f, 0.f, 12.f );
+
+		core::nav::NavMesh nav;
+		std::vector< core::nav::OffMeshLink > links = { { foot, top, 0.8f, true } };
+		if ( run.jumps_down ) { links.push_back( { edge, landing, 0.8f, false } ); }
+		nav.set_off_mesh_links( links );
+
+		core::nav::NavMeshBuildConfig cfg;
+		cfg.agent_radius = 0.5f;
+		EXPECT_TRUE( nav.build( verts.data(), (int)( verts.size() / 3 ), tris.data(), (int)( tris.size() / 3 ), cfg ) );
+
+		FixedTime time;
+		core::ecs::EntityManager manager;
+		manager.add_system< PatrolSystem >( 0, & time, & nav );
+
+		auto* entity = manager.create_entity();
+		auto* transform = entity->add_component< TransformComponent >();
+		auto* patrol = entity->add_component< PatrolComponent >();
+		auto* alert = entity->add_component< AlertComponent >();
+		auto* perception = entity->add_component< PerceptionComponent >();
+
+		transform->transform.set_position( Vector( -8.f, 0.f, 21.f ) );
+		patrol->waypoints = { Vector( -8.f, 4.f, 12.f ), Vector( 3.f, 0.f, 12.f ) };
+		patrol->keeps_to_path = run.keeps_to_path;
+		patrol->wait_time = 0.2f;
+		patrol->crossings.push_back( { foot, top, false, Vector( -8.f, 4.f, 14.5f ) } );
+		if ( run.jumps_down ) { patrol->crossings.push_back( { edge, landing, true, std::nullopt } ); }
+		alert->state = run.state;
+		perception->has_last_seen = run.state != blue_sky::ai::AlertState::Unaware;
+		perception->last_seen_position = Vector( -8.f, 4.f, 12.f );
+
+		std::vector< Vector > trace;
+
+		for ( int n = 0; n < run.frames; ++n )
+		{
+			manager.update();
+			trace.push_back( transform->transform.get_position() );
+		}
+
+		return trace;
+	}
+
+	bool has_visited( const std::vector< core::math::Vector >& trace, float x, float y, float z )
+	{
+		return std::any_of( trace.begin(), trace.end(), [&] ( const auto& p ) { return ( p - core::math::Vector( x, y, z ) ).length() < 0.9f; } );
+	}
+}
+
+TEST( PatrolNavTest, 階段を上って屋上に着き同じ道で地上へ戻る )
+{
+	const auto trace = run_patrol( { true, false } );
+
+	EXPECT_TRUE( has_visited( trace, -8.f, 4.f, 12.f ) );
+	EXPECT_TRUE( has_visited( trace, 3.f, 0.f, 12.f ) );
+	EXPECT_FALSE( has_visited( trace, -4.f, 2.5f, 12.f ) ) << "階段を使わずに、屋上から宙を下りている";
+}
+
+TEST( PatrolNavTest, 屋上から跳んで近道を下りる )
+{
+	const auto trace = run_patrol( { true, true } );
+
+	EXPECT_TRUE( has_visited( trace, -8.f, 4.f, 12.f ) );
+	EXPECT_TRUE( has_visited( trace, -4.f, 0.f, 12.f ) );
+	EXPECT_TRUE( has_visited( trace, 3.f, 0.f, 12.f ) );
+}
+
+TEST( PatrolNavTest, 警報なら最後に見た屋上まで行き不審なら動かない )
+{
+	EXPECT_TRUE( has_visited( run_patrol( { true, false, blue_sky::ai::AlertState::Alarmed } ), -8.f, 4.f, 12.f ) );
+
+	const auto still = run_patrol( { true, false, blue_sky::ai::AlertState::Suspicious, 120 } );
+	EXPECT_LT( ( still.front() - still.back() ).length(), 1e-4f );
+}

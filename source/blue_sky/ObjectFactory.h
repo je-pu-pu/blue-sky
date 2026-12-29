@@ -93,6 +93,19 @@ private:
 	/// 物体を扱う System を用意する（シーンの切り替えで EntityManager が片付けるので、無ければ足す。あれば何もしない）
 	void setup_systems();
 
+	// 種類ごとの作り方（create_object が名前で選ぶ。大きさ・重さ・付けるコンポーネントを決める）
+	EntityId create_static_box( const core::Vector& location );
+	EntityId create_medal( const core::Vector& location );
+	EntityId create_goal( const core::Vector& location );
+	EntityId create_rocket( const core::Vector& location );
+	EntityId create_umbrella( const core::Vector& location );
+	EntityId create_stone( const core::Vector& location );
+	EntityId create_switch( const core::Vector& location );
+	EntityId create_balloon( const core::Vector& location );
+	EntityId create_girl( const core::Vector& location );
+	EntityId create_robot( const core::Vector& location );
+	EntityId create_ladder( const core::Vector& location );
+
 public:
 	ObjectFactory( core::ecs::EntityManager* entity_manager, core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, const GameObjectContext* context = nullptr );
 

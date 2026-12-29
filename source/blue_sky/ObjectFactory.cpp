@@ -124,249 +124,270 @@ void ObjectFactory::setup_systems()
 	entity_manager_->add_system< ecs::HeldBalloonSystem >( phase::HELD_BALLOON, context_ );
 }
 
+ObjectFactory::EntityId ObjectFactory::create_static_box( const core::Vector& location )
+{
+	// 以前の StaticObject()（大きさ 0・質量 0 の箱）。モデルは種類の名前で読む（以前と同じ。スクリプトが後で差し替える）
+	StaticObjectSpec spec;
+	spec.kind = "static";
+	spec.location = location;
+
+	return create_static_object( spec );
+}
+
+ObjectFactory::EntityId ObjectFactory::create_medal( const core::Vector& location )
+{
+	// 以前の Medal : 2 x 2 x 2・硬くない（当たりの応答なし・重力 0）・足元と剛体の中心が同じ・1 秒に 90 度回る。プレイヤーが拾う
+	ObjectSpec spec;
+	spec.kind = "medal";
+	spec.location = location;
+	spec.size = Vector( 2.f, 2.f, 2.f );
+	spec.mass = 1.f;
+	spec.is_hard = false;
+	spec.is_block = false;
+	spec.height_offset = 0.f;
+	spec.is_kinematic = true;	// 物理では動かない（重力 0・当たりの応答なし）。向きは SpinSystem が毎フレーム書く
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	entity->add_component< ecs::PickupComponent >()->kind = ecs::PickupKind::MEDAL;
+	entity->add_component< ecs::SpinComponent >()->degree_per_second = 90.f;
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_goal( const core::Vector& location )
+{
+	// 以前の Goal : 4 x 2 x 4・硬い・着地しても死なない足場・重力 0・やり直すと質量 100（作ったときは 1）。
+	// 当たりでは何も起こさない（ゴールしたかはシーンがプレイヤーとの接触で調べる）。目標地点に着いたら止まる
+	ObjectSpec spec;
+	spec.kind = "goal";
+	spec.location = location;
+	spec.size = Vector( 4.f, 2.f, 4.f );
+	spec.mass = 1.f;
+	spec.is_safe_footing = true;
+	spec.has_default_gravity = true;
+	spec.gravity = Vector::Zero;
+	spec.restart_mass = 100.f;
+
+	return create_entity_object( spec );
+}
+
+ObjectFactory::EntityId ObjectFactory::create_rocket( const core::Vector& location )
+{
+	// 以前の Rocket : 0.2 x 1 x 0.2・硬い（ぶつかる）が壁にはならない・地球の重力。
+	// プレイヤーが触れると持ち物が増え、ロケットは消えて当たりの応答も消える（やり直すと戻る）
+	ObjectSpec spec;
+	spec.kind = "rocket";
+	spec.location = location;
+	spec.size = Vector( 0.2f, 1.f, 0.2f );
+	spec.mass = 1.f;
+	spec.is_hard = true;
+	spec.is_block = false;
+
+	const EntityId id = create_entity_object( spec );
+	auto* pickup = entity_manager_->find( id )->add_component< ecs::PickupComponent >();
+	pickup->kind = ecs::PickupKind::ROCKET;
+	pickup->disable_contact_on_pickup = true;
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_umbrella( const core::Vector& location )
+{
+	// 以前の Umbrella : 2 x 2 x 2・硬くない（当たりの応答なし・重力 0）。プレイヤーが触れると消える（持ち物は増えない）
+	ObjectSpec spec;
+	spec.kind = "umbrella";
+	spec.location = location;
+	spec.size = Vector( 2.f, 2.f, 2.f );
+	spec.mass = 1.f;
+	spec.is_hard = false;
+	spec.is_block = false;
+
+	const EntityId id = create_entity_object( spec );
+	entity_manager_->find( id )->add_component< ecs::PickupComponent >()->kind = ecs::PickupKind::UMBRELLA;
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_stone( const core::Vector& location )
+{
+	// 以前の Stone : 0.2 x 0.2 x 0.2・硬い（ぶつかる）が壁にはならない・重力 ( 0, -8, 0 )・質量 1・1 フレームに 1 度回る。
+	// プレイヤーが触れると拾われて消え、投げられると生き返る。敵・風船・スイッチに当たると相手が反応する
+	ObjectSpec spec;
+	spec.kind = "stone";
+	spec.location = location;
+	spec.size = Vector( 0.2f, 0.2f, 0.2f );
+	spec.mass = 1.f;
+	spec.is_hard = true;
+	spec.is_block = false;
+	spec.has_default_gravity = true;
+	spec.gravity = Vector( 0.f, -8.f, 0.f );
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	entity->add_component< ecs::ThrowableComponent >();
+	entity->add_component< ecs::SpinComponent >()->degree_per_frame = 1.f;
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_switch( const core::Vector& location )
+{
+	// 以前の Switch : 0.6 x 0.9 x 0.6・硬い・壁になる・地球の重力・作ったときの質量 1。やり直すと 切 に戻り、
+	// "Off" のアニメーション・回らない（回転のしやすさ 0）・摩擦 1.5・質量 100。プレイヤーと速く飛ぶ石で入・切が変わる
+	ObjectSpec spec;
+	spec.kind = "switch";
+	spec.location = location;
+	spec.size = Vector( 0.6f, 0.9f, 0.6f );
+	spec.mass = 1.f;
+	spec.restart_mass = 100.f;
+	spec.restart_friction = 1.5f;
+	spec.restart_angular_factor = 0.f;
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	entity->add_component< ecs::SwitchComponent >();
+	entity->add_component< ecs::StageActionComponent >();
+	entity->add_component< ecs::SoundComponent >();
+	entity->add_component< ecs::ContactCacheComponent >();
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_balloon( const core::Vector& location )
+{
+	// 以前の Balloon : 1.5 x 1.5 x 1.5・硬くない（当たりの応答なし・重力 0・壁にならない）・着地しても死なない足場・足元と剛体の中心が同じ・質量 1。
+	// 始めの位置でふわふわと上下しながら回り、プレイヤーが触れるとつかまれて手元に付いて行く（BalloonHoldSystem）。石が当たると割れる
+	ObjectSpec spec;
+	spec.kind = "balloon";
+	spec.location = location;
+	spec.size = Vector( 1.5f, 1.5f, 1.5f );
+	spec.mass = 1.f;
+	spec.is_hard = false;
+	spec.is_block = false;
+	spec.is_safe_footing = true;
+	spec.height_offset = 0.f;
+	spec.is_kinematic = true;	// 物理では動かない（重力 0・当たりの応答なし）。位置と向きは BalloonHoldSystem が毎フレーム書く
+
+	const EntityId id = create_entity_object( spec );
+	entity_manager_->find( id )->add_component< ecs::BalloonHoldComponent >();
+	entity_manager_->find( id )->add_component< ecs::SoundComponent >();
+
+	// 線に影を落とさせる（以前の Balloon::set_model。モデルは風船どうしで共有している）
+	if ( Model* model = get_ref( id ).get_model(); model && model->get_line() )
+	{
+		model->get_line()->set_cast_shadow( true );
+	}
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_girl( const core::Vector& location )
+{
+	// 以前の Girl : 0.5 x 1.5 x 0.5・硬い・重力 0・質量 1。やり直すと回らない（回転のしやすさ 0）・摩擦 0 で立つ。
+	// アクション "float" で浮き、浮く中心でふわふわと上下する（GirlSystem）。当たりでは何も起こさない
+	ObjectSpec spec;
+	spec.kind = "girl";
+	spec.location = location;
+	spec.size = Vector( 0.5f, 1.5f, 0.5f );
+	spec.mass = 1.f;
+	spec.has_default_gravity = true;
+	spec.gravity = Vector::Zero;
+	spec.restart_angular_factor = 0.f;
+	spec.restart_friction = 0.f;
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	entity->add_component< ecs::GirlComponent >();
+	entity->add_component< ecs::FlickerComponent >();
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_robot( const core::Vector& location )
+{
+	// 以前の Robot : 1 x 2 x 0.5・硬い・地球の重力・作ったときの質量 1。やり直すと質量 50・回らない・摩擦 0 で立つ。
+	// 行動（立つ・回る・注目・追う・止まる・浮く）は RobotBehaviorComponent にまとめて持ち、RobotBehaviorSystem が動かす。追う相手は set_robot_target で渡す
+	ObjectSpec spec;
+	spec.kind = "robot";
+	spec.location = location;
+	spec.size = Vector( 1.f, 2.f, 0.5f );
+	spec.mass = 1.f;
+	spec.restart_mass = 50.f;
+	spec.restart_angular_factor = 0.f;
+	spec.restart_friction = 0.f;
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	auto* robot = entity->add_component< ecs::RobotBehaviorComponent >();
+	entity->add_component< ecs::SoundComponent >();
+	entity->add_component< ecs::PatrolComponent >()->move_speed = ecs::RobotBehaviorComponent::PatrolSpeed;
+	entity->add_component< ecs::FlickerComponent >();
+
+	// 見た目ごとのテクスチャ（Look の順）。名前のテクスチャが無ければ media/model/<名前>.png を読んで登録する。無ければ空のハンドル
+	if ( resources_ )
+	{
+		static constexpr const char_t* texture_names[] = { "robot", "robot-warn", "robot-error", "robot-tender" };
+
+		for ( int i = 0; i < static_cast< int >( ecs::RobotBehaviorComponent::Look::MAX ); i++ )
+		{
+			resources_->get_texture( texture_names[ i ] );
+			robot->textures[ i ] = resources_->get_texture_handle( texture_names[ i ] );
+		}
+	}
+
+	return id;
+}
+
+ObjectFactory::EntityId ObjectFactory::create_ladder( const core::Vector& location )
+{
+	// 以前の Ladder : 0.4 x 5 x 0.2・硬くない（当たりの応答なし・重力 0・壁にならない）・作ったときの質量 1、やり直すと 0（動かない）。
+	// プレイヤーが触れると梯子につかまり、梯子は（最近触れていなければ）触れた音を鳴らす
+	ObjectSpec spec;
+	spec.kind = "ladder";
+	spec.location = location;
+	spec.size = Vector( 0.4f, 5.f, 0.2f );
+	spec.mass = 1.f;
+	spec.is_hard = false;
+	spec.is_block = false;
+	spec.restart_mass = 0.f;
+
+	const EntityId id = create_entity_object( spec );
+	core::ecs::Entity* entity = entity_manager_->find( id );
+
+	entity->add_component< ecs::LadderComponent >();
+	entity->add_component< ecs::SoundComponent >();
+	entity->add_component< ecs::ContactCacheComponent >();
+
+	return id;
+}
+
 std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const string_t& kind, const core::Vector& location )
 {
-	if ( kind == "static" )
+	// 種類の名前 → 作り方
+	static const std::unordered_map< string_t, EntityId ( ObjectFactory::* )( const core::Vector& ) > creators =
 	{
-		// 以前の StaticObject()（大きさ 0・質量 0 の箱）。モデルは種類の名前で読む（以前と同じ。スクリプトが後で差し替える）
-		StaticObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
+		{ "static", & ObjectFactory::create_static_box },
+		{ "medal", & ObjectFactory::create_medal },
+		{ "goal", & ObjectFactory::create_goal },
+		{ "rocket", & ObjectFactory::create_rocket },
+		{ "umbrella", & ObjectFactory::create_umbrella },
+		{ "stone", & ObjectFactory::create_stone },
+		{ "switch", & ObjectFactory::create_switch },
+		{ "balloon", & ObjectFactory::create_balloon },
+		{ "girl", & ObjectFactory::create_girl },
+		{ "robot", & ObjectFactory::create_robot },
+		{ "ladder", & ObjectFactory::create_ladder },
+	};
 
-		return create_static_object( spec );
-	}
-
-	if ( kind == "medal" )
+	if ( const auto i = creators.find( kind ); i != creators.end() )
 	{
-		// 以前の Medal : 2 x 2 x 2・硬くない（当たりの応答なし・重力 0）・足元と剛体の中心が同じ・1 秒に 90 度回る。プレイヤーが拾う
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 2.f, 2.f, 2.f );
-		spec.mass = 1.f;
-		spec.is_hard = false;
-		spec.is_block = false;
-		spec.height_offset = 0.f;
-		spec.is_kinematic = true;	// 物理では動かない（重力 0・当たりの応答なし）。向きは SpinSystem が毎フレーム書く
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		entity->add_component< ecs::PickupComponent >()->kind = ecs::PickupKind::MEDAL;
-		entity->add_component< ecs::SpinComponent >()->degree_per_second = 90.f;
-
-		return id;
-	}
-
-	if ( kind == "goal" )
-	{
-		// 以前の Goal : 4 x 2 x 4・硬い・着地しても死なない足場・重力 0・やり直すと質量 100（作ったときは 1）。
-		// 当たりでは何も起こさない（ゴールしたかはシーンがプレイヤーとの接触で調べる）。目標地点に着いたら止まる
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 4.f, 2.f, 4.f );
-		spec.mass = 1.f;
-		spec.is_safe_footing = true;
-		spec.has_default_gravity = true;
-		spec.gravity = Vector::Zero;
-		spec.restart_mass = 100.f;
-
-		return create_entity_object( spec );
-	}
-
-	if ( kind == "rocket" )
-	{
-		// 以前の Rocket : 0.2 x 1 x 0.2・硬い（ぶつかる）が壁にはならない・地球の重力。
-		// プレイヤーが触れると持ち物が増え、ロケットは消えて当たりの応答も消える（やり直すと戻る）
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 0.2f, 1.f, 0.2f );
-		spec.mass = 1.f;
-		spec.is_hard = true;
-		spec.is_block = false;
-
-		const EntityId id = create_entity_object( spec );
-		auto* pickup = entity_manager_->find( id )->add_component< ecs::PickupComponent >();
-		pickup->kind = ecs::PickupKind::ROCKET;
-		pickup->disable_contact_on_pickup = true;
-
-		return id;
-	}
-
-	if ( kind == "umbrella" )
-	{
-		// 以前の Umbrella : 2 x 2 x 2・硬くない（当たりの応答なし・重力 0）。プレイヤーが触れると消える（持ち物は増えない）
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 2.f, 2.f, 2.f );
-		spec.mass = 1.f;
-		spec.is_hard = false;
-		spec.is_block = false;
-
-		const EntityId id = create_entity_object( spec );
-		entity_manager_->find( id )->add_component< ecs::PickupComponent >()->kind = ecs::PickupKind::UMBRELLA;
-
-		return id;
-	}
-
-	if ( kind == "stone" )
-	{
-		// 以前の Stone : 0.2 x 0.2 x 0.2・硬い（ぶつかる）が壁にはならない・重力 ( 0, -8, 0 )・質量 1・1 フレームに 1 度回る。
-		// プレイヤーが触れると拾われて消え、投げられると生き返る。敵・風船・スイッチに当たると相手が反応する
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 0.2f, 0.2f, 0.2f );
-		spec.mass = 1.f;
-		spec.is_hard = true;
-		spec.is_block = false;
-		spec.has_default_gravity = true;
-		spec.gravity = Vector( 0.f, -8.f, 0.f );
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		entity->add_component< ecs::ThrowableComponent >();
-		entity->add_component< ecs::SpinComponent >()->degree_per_frame = 1.f;
-
-		return id;
-	}
-
-	if ( kind == "switch" )
-	{
-		// 以前の Switch : 0.6 x 0.9 x 0.6・硬い・壁になる・地球の重力・作ったときの質量 1。やり直すと 切 に戻り、
-		// "Off" のアニメーション・回らない（回転のしやすさ 0）・摩擦 1.5・質量 100。プレイヤーと速く飛ぶ石で入・切が変わる
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 0.6f, 0.9f, 0.6f );
-		spec.mass = 1.f;
-		spec.restart_mass = 100.f;
-		spec.restart_friction = 1.5f;
-		spec.restart_angular_factor = 0.f;
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		entity->add_component< ecs::SwitchComponent >();
-		entity->add_component< ecs::StageActionComponent >();
-		entity->add_component< ecs::SoundComponent >();
-		entity->add_component< ecs::ContactCacheComponent >();
-
-		return id;
-	}
-
-	if ( kind == "balloon" )
-	{
-		// 以前の Balloon : 1.5 x 1.5 x 1.5・硬くない（当たりの応答なし・重力 0・壁にならない）・着地しても死なない足場・足元と剛体の中心が同じ・質量 1。
-		// 始めの位置でふわふわと上下しながら回り、プレイヤーが触れるとつかまれて手元に付いて行く（BalloonHoldSystem）。石が当たると割れる
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 1.5f, 1.5f, 1.5f );
-		spec.mass = 1.f;
-		spec.is_hard = false;
-		spec.is_block = false;
-		spec.is_safe_footing = true;
-		spec.height_offset = 0.f;
-		spec.is_kinematic = true;	// 物理では動かない（重力 0・当たりの応答なし）。位置と向きは BalloonHoldSystem が毎フレーム書く
-
-		const EntityId id = create_entity_object( spec );
-		entity_manager_->find( id )->add_component< ecs::BalloonHoldComponent >();
-		entity_manager_->find( id )->add_component< ecs::SoundComponent >();
-
-		// 線に影を落とさせる（以前の Balloon::set_model。モデルは風船どうしで共有している）
-		if ( Model* model = get_ref( id ).get_model(); model && model->get_line() )
-		{
-			model->get_line()->set_cast_shadow( true );
-		}
-
-		return id;
-	}
-
-	if ( kind == "girl" )
-	{
-		// 以前の Girl : 0.5 x 1.5 x 0.5・硬い・重力 0・質量 1。やり直すと回らない（回転のしやすさ 0）・摩擦 0 で立つ。
-		// アクション "float" で浮き、浮く中心でふわふわと上下する（GirlSystem）。当たりでは何も起こさない
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 0.5f, 1.5f, 0.5f );
-		spec.mass = 1.f;
-		spec.has_default_gravity = true;
-		spec.gravity = Vector::Zero;
-		spec.restart_angular_factor = 0.f;
-		spec.restart_friction = 0.f;
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		entity->add_component< ecs::GirlComponent >();
-		entity->add_component< ecs::FlickerComponent >();
-
-		return id;
-	}
-
-	if ( kind == "robot" )
-	{
-		// 以前の Robot : 1 x 2 x 0.5・硬い・地球の重力・作ったときの質量 1。やり直すと質量 50・回らない・摩擦 0 で立つ。
-		// 行動（立つ・回る・注目・追う・止まる・浮く）は RobotBehaviorComponent にまとめて持ち、RobotBehaviorSystem が動かす。追う相手は set_robot_target で渡す
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 1.f, 2.f, 0.5f );
-		spec.mass = 1.f;
-		spec.restart_mass = 50.f;
-		spec.restart_angular_factor = 0.f;
-		spec.restart_friction = 0.f;
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		auto* robot = entity->add_component< ecs::RobotBehaviorComponent >();
-		entity->add_component< ecs::SoundComponent >();
-		entity->add_component< ecs::PatrolComponent >()->move_speed = ecs::RobotBehaviorComponent::PatrolSpeed;
-		entity->add_component< ecs::FlickerComponent >();
-
-		// 見た目ごとのテクスチャ（Look の順）。名前のテクスチャが無ければ media/model/<名前>.png を読んで登録する。無ければ空のハンドル
-		if ( resources_ )
-		{
-			static constexpr const char_t* texture_names[] = { "robot", "robot-warn", "robot-error", "robot-tender" };
-
-			for ( int i = 0; i < static_cast< int >( ecs::RobotBehaviorComponent::Look::MAX ); i++ )
-			{
-				resources_->get_texture( texture_names[ i ] );
-				robot->textures[ i ] = resources_->get_texture_handle( texture_names[ i ] );
-			}
-		}
-
-		return id;
-	}
-
-	if ( kind == "ladder" )
-	{
-		// 以前の Ladder : 0.4 x 5 x 0.2・硬くない（当たりの応答なし・重力 0・壁にならない）・作ったときの質量 1、やり直すと 0（動かない）。
-		// プレイヤーが触れると梯子につかまり、梯子は（最近触れていなければ）触れた音を鳴らす
-		ObjectSpec spec;
-		spec.kind = kind;
-		spec.location = location;
-		spec.size = Vector( 0.4f, 5.f, 0.2f );
-		spec.mass = 1.f;
-		spec.is_hard = false;
-		spec.is_block = false;
-		spec.restart_mass = 0.f;
-
-		const EntityId id = create_entity_object( spec );
-		core::ecs::Entity* entity = entity_manager_->find( id );
-
-		entity->add_component< ecs::LadderComponent >();
-		entity->add_component< ecs::SoundComponent >();
-		entity->add_component< ecs::ContactCacheComponent >();
-
-		return id;
+		return ( this->*i->second )( location );
 	}
 
 	// 失敗を黙って無視しない（CLAUDE.md の「失敗の扱い」）。プレイヤーは create_player で作る（名前からは作らない。以前もシーンが作っていた）

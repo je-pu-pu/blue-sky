@@ -98,6 +98,61 @@ GameMain::GameMain( App& app )
 	save_data_->set_log_handler( & debug_log );
 	save_data_->load_file( "save/blue-sky.save" );
 
+	create_direct_3d();
+	create_imgui();
+	create_input();
+	create_debug_draw();
+
+	fader_ = std::make_unique< Fader >();
+
+	scene_manager_->register_all_scene();
+
+	// 物理の世界は本編と ECS のテストシーンで 1 つ（決定 1。以前は本編だけの ActiveObjectPhysics があり、デバッグ描画はそちらに設定していた）
+	physics_manager_ = std::make_unique< core::physics::PhysicsManager >();
+	physics_manager_->set_debug_drawer( bullet_debug_draw_.get() );
+
+	create_graphics_manager();
+	create_sound();
+
+	// 描画のフレームの定数に入れる経過時間（以前は core::Service に登録し、各所がそこから取っていた。設計上の問題 B28）
+	graphics_manager_->set_time_manager( & time_manager_ );
+
+	script_manager_.reset( new ScriptManager() );
+	script_manager_->load_command_history( "log/script.log" );
+
+	// ゲームのオブジェクトに渡すもの（物理の世界・音・シーンの経過時間）。オブジェクトは GameMain のシングルトンを呼ばない
+	game_object_context_.physics = physics_manager_.get();
+	game_object_context_.sound_manager = sound_manager_.get();
+	game_object_context_.scene_elapsed_time = [this] { const Scene* s = scene_stack_ ? scene_stack_->get_base_scene() : nullptr; return s ? s->get_total_elapsed_time() : 0.f; };
+	game_object_context_.delta_time = [this] { return time_manager_.get_delta_time(); };
+
+	object_updater_ = std::make_unique< ObjectUpdater >( entity_manager_.get() );
+	object_factory_ = std::make_unique< ObjectFactory >( entity_manager_.get(), physics_manager_.get(), graphics_manager_.get(), & game_object_context_ );
+
+	// ゲーム全体で使える Lua の関数（以前はここより前、物体を作る部品より先に登録し、関数が呼ばれるたびに GameMain から引いていた）
+	ScriptBindings::bind( * script_manager_, { graphics_manager_.get(), sound_manager_.get(), object_factory_.get(), bullet_debug_draw_.get(), fader_.get(), [this] ( const SceneRequest& r ) { request_scene( r ); } } );
+
+	// GraphicsManager はゲームの物体を、EntityManager の描画の部品（ecs::ObjectRenderDataSystem の描く対象）から描く（以前は ActiveObjectManager を直接回していた）
+	graphics_manager_->set_entity_manager( entity_manager_.get() );
+
+	// MainLoop
+	main_loop_.reset( new MainLoop( 60 ) );
+
+	// 開発用の機能（どれも開発用の環境変数を設定したときだけ動く）。経過時間の固定は MainLoop を作った直後に設定する
+	create_dev_tools();
+	dev_tools_->apply_fixed_step( * main_loop_ );
+
+	// imgui の開発用の窓（F1）。シーンの一覧でダブルクリックしたシーンは、要求を出さずにすぐに作り直す（以前と同じ）
+	debug_console_ = std::make_unique< dev::DebugConsole >( * script_manager_, * scene_manager_, [this] ( const string_t& name ) { scene_stack_->setup_base_scene( name ); } );
+
+	load_settings();
+	load_ui_theme();
+
+	update_render_data_for_game();
+}
+
+void GameMain::create_direct_3d()
+{
 	// Direct3D
 	direct_3d_.reset( new Direct3D(
 		get_app()->GetWindowHandle(),
@@ -144,7 +199,10 @@ GameMain::GameMain( App& app )
 		}
 	} );
 #endif
+}
 
+void GameMain::create_imgui()
+{
 	ImGui::CreateContext();
 	ImGui_ImplWin32_Init( get_app()->GetWindowHandle() );
 	ImGui_ImplDX11_Init( direct_3d_->getDevice(), direct_3d_->getImmediateContext() );
@@ -156,8 +214,10 @@ GameMain::GameMain( App& app )
 	ImFontConfig font_config;
 	font_config.OversampleH = 1;
 	io.Fonts->AddFontFromFileTTF( "media/font/rounded-mplus-1p-regular.ttf", 28, & font_config, io.Fonts->GetGlyphRangesJapanese() );
+}
 
-
+void GameMain::create_input()
+{
 	// DirectInput のマウスは、Raw Input を登録できなかったときだけ作る。
 	// DirectInput 8 はマウスを取得（Acquire）すると、プロセスのマウスの Raw Input の登録を自分の隠れた窓へ付け替えるので、
 	// 両方を使うとゲームの窓にマウスの WM_INPUT が届かなくなり、視点が回らなくなる（キーボードは届く）
@@ -169,7 +229,10 @@ GameMain::GameMain( App& app )
 	input_.reset( new Input( get_app() ) );
 	input_->set_direct_input( direct_input_.get() );
 	input_->load_config( * get_config() );
+}
 
+void GameMain::create_debug_draw()
+{
 	// Oculus Rift
 	if ( get_config()->get( "input.oculus_rift.enabled", 0 ) )
 	{
@@ -178,15 +241,10 @@ GameMain::GameMain( App& app )
 
 	bullet_debug_draw_.reset( new core::graphics::direct_3d_11::BulletDebugDraw( direct_3d_.get() ) );
 	bullet_debug_draw_->setDebugMode( get_config()->get< int >( "graphics.debug_bullet", 0 ) );
+}
 
-	fader_ = std::make_unique< Fader >();
-
-	scene_manager_->register_all_scene();
-
-	// 物理の世界は本編と ECS のテストシーンで 1 つ（決定 1。以前は本編だけの ActiveObjectPhysics があり、デバッグ描画はそちらに設定していた）
-	physics_manager_ = std::make_unique< core::physics::PhysicsManager >();
-	physics_manager_->set_debug_drawer( bullet_debug_draw_.get() );
-
+void GameMain::create_graphics_manager()
+{
 	graphics_manager_.reset( new blue_sky::graphics::direct_3d_11::GraphicsManager( direct_3d_.get() ) );
 	graphics_manager_->set_debug_axis_enabled( get_config()->get< int >( "graphics.debug_axis", 0 ) != 0 );
 
@@ -204,7 +262,10 @@ GameMain::GameMain( App& app )
 		}
 	}
 	static_cast< graphics::direct_3d_11::GraphicsManager* >( graphics_manager_.get() )->set_bullet_debug_draw( bullet_debug_draw_.get() );
+}
 
+void GameMain::create_sound()
+{
 	// sound_engine_.reset( new core::sound::direct_sound::SoundEngine( get_app()->GetWindowHandle() ) );
 	sound_engine_.reset( new core::sound::port_audio::SoundEngine() );
 	sound_manager_.reset( new SoundManager( sound_engine_.get() ) );
@@ -213,38 +274,10 @@ GameMain::GameMain( App& app )
 	sound_manager_->load( "ok" );
 	sound_manager_->load( "cancel" );
 	sound_manager_->load( "click" );
+}
 
-	// 描画のフレームの定数に入れる経過時間（以前は core::Service に登録し、各所がそこから取っていた。設計上の問題 B28）
-	graphics_manager_->set_time_manager( & time_manager_ );
-
-	script_manager_.reset( new ScriptManager() );
-	script_manager_->load_command_history( "log/script.log" );
-
-	// ゲームのオブジェクトに渡すもの（物理の世界・音・シーンの経過時間）。オブジェクトは GameMain のシングルトンを呼ばない
-	game_object_context_.physics = physics_manager_.get();
-	game_object_context_.sound_manager = sound_manager_.get();
-	game_object_context_.scene_elapsed_time = [this] { const Scene* s = scene_stack_ ? scene_stack_->get_base_scene() : nullptr; return s ? s->get_total_elapsed_time() : 0.f; };
-	game_object_context_.delta_time = [this] { return time_manager_.get_delta_time(); };
-
-	object_updater_ = std::make_unique< ObjectUpdater >( entity_manager_.get() );
-	object_factory_ = std::make_unique< ObjectFactory >( entity_manager_.get(), physics_manager_.get(), graphics_manager_.get(), & game_object_context_ );
-
-	// ゲーム全体で使える Lua の関数（以前はここより前、物体を作る部品より先に登録し、関数が呼ばれるたびに GameMain から引いていた）
-	ScriptBindings::bind( * script_manager_, { graphics_manager_.get(), sound_manager_.get(), object_factory_.get(), bullet_debug_draw_.get(), fader_.get(), [this] ( const SceneRequest& r ) { request_scene( r ); } } );
-
-	// GraphicsManager はゲームの物体を、EntityManager の描画の部品（ecs::ObjectRenderDataSystem の描く対象）から描く（以前は ActiveObjectManager を直接回していた）
-	graphics_manager_->set_entity_manager( entity_manager_.get() );
-
-	// MainLoop
-	main_loop_.reset( new MainLoop( 60 ) );
-
-	// 開発用の機能（どれも開発用の環境変数を設定したときだけ動く）。経過時間の固定は MainLoop を作った直後に設定する
-	create_dev_tools();
-	dev_tools_->apply_fixed_step( * main_loop_ );
-
-	// imgui の開発用の窓（F1）。シーンの一覧でダブルクリックしたシーンは、要求を出さずにすぐに作り直す（以前と同じ）
-	debug_console_ = std::make_unique< dev::DebugConsole >( * script_manager_, * scene_manager_, [this] ( const string_t& name ) { scene_stack_->setup_base_scene( name ); } );
-
+void GameMain::load_settings()
+{
 	// ゲーム設定 : ユーザーの設定ファイルから読み、表示系以外を反映する（表示系は App / Direct3D の初期化で、同じ登録を使って反映済み）
 	settings_ = std::make_unique< core::setting::SettingStore >();
 	settings_->set_error_handler( [] ( const string_t& message ) { debug_log( "[Setting] " + message ); } );
@@ -285,7 +318,10 @@ GameMain::GameMain( App& app )
 	}
 
 	save_settings();
+}
 
+void GameMain::load_ui_theme()
+{
 	// UI
 	ui_theme_ = std::make_unique< core::ui::Theme >();
 	ui_strings_ = std::make_unique< core::ui::StringTable >();
@@ -311,8 +347,6 @@ GameMain::GameMain( App& app )
 	// 文字の大きさの設定は、テーマファイルで決めた大きさを基準に掛ける
 	ui_theme_base_ = std::make_unique< core::ui::Theme >( * ui_theme_ );
 	set_ui_text_scale( ui_text_scale_ );
-
-	update_render_data_for_game();
 }
 
 core::graphics::DebugDraw* GameMain::get_debug_draw() const

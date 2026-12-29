@@ -192,7 +192,7 @@
 - [x] 植木鉢も、石や缶を当てると割れる（2026-12-30）
 - [x] 外周の壁の模様の繰り返しと、門の外の景色（2026-12-30）: 壁に打ち継ぎの色の違い・しみ・雨だれ（`box_surface.hlsl` の `BoxSurfaceWeather`）と柱型・帯。壁の向こうに、くすんだ色の町（当たりは無い）。遊んだ感想待ち
 - [x] 設計の見直しと整理（2026-12-30）: 規則と配置を `blue_sky/chase` へ・`ChaseScene` を 3 つのファイルに・複製の持ち主 `ClonedResources`・使われていないコードを消す。`chase::find_game` は 1 フレームに約 50 回組み立てるが、100m の Release で 1 フレームの仕事全体が 1.2ms なので、そのままにした
-- [ ] 長い関数を分ける（急がない）: `App::WinProcImpl`・`ObjectFactory::create_object`・`GameMain` のコンストラクタ・`StrokeBuilder::build_strokes`・`make_large_layout`
+- [x] 長い関数を、まとまりごとに分けた（2026-12-30）: `App::WinProcImpl`・`ObjectFactory::create_object`・`GameMain` のコンストラクタ・`PatrolSystem::update_entity`・`build_strokes`・`make_large_layout`。筆のデータ・100m の配置の全項目・巡回の軌跡が、分ける前と完全に同じことを確かめた。巡回のテスト `PatrolNavTest` を足した
 - [x] 障害物の向こうの音を、こもらせる（2026-12-29）: 耳から音源へのレイで、さえぎられた割合を求める。低い物の陰は 35%、壁の向こうは 100%（高い音を削り、大きさ 0.7 倍）。`SoundMuffleSystem`（追いかけっこだけ）→ `SoundComponent::muffles` → `SoundSystem` → `core/sound/MuffleFilter.h`。**耳での確認はまだ**。残り : 音が、角を回り込んだ方から聞こえるようにする
 - [x] 赤い塔のてっぺんの大きな鐘（2026-12-29、利用者の依頼）: 石を当てると、屋根の見張り 3 体が持ち場を離れずに塔の上を向く。巡回 5 体は塔の下へ集まる。鐘専用の処理は無く、「音を出す」と「音の方を調べる」の組み合わせ。鐘ごとの違いは `BellComponent` の大きさと届く距離だけ。見張りが物音で持ち場を離れるのをやめた
 - [x] 負けたときの見せ直しを、捕まえた・撃ち倒した当人が、自分で気づいた瞬間だけにした（2026-12-29、利用者の指摘）: 記録が全体で 1 つで、後から気づいたロボットや、知らされただけのロボットに上書きされていた。ロボットごとに覚える（`ChaseRunComponent::notices`）。落ちて倒れたときは見せ直さない

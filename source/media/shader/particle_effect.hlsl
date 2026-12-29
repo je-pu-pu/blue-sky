@@ -2,7 +2,8 @@
  * 粒子の効果（煙・土ぼこりなど。絵を貼った板を重ねて描く。ParticleEffectSystem が使う）
  *
  * t0 : 粒の絵。赤・緑・青は、右・上・左から光を当てたときの明るさ。不透明度は濃さ
- * t1 : 画面の深度（MSAA なし）　t2 : 画面の深度（MSAA）。どちらか一方だけを結ぶ
+ * t1 : 画面の深度（MSAA なし）　t2 : 画面の深度（MSAA）。どちらを読むかは ParticleEffectDepthSampleCount で決まる
+ *      （結ばなかった方には、前に描いた物の絵が残っていることがある。中身を調べて選ぶと、取り違える）
  * 深度は、描画先から外して読む。物の後ろに隠れるかも、物との境目のぼかしも、ここで決める
  */
 cbuffer ParticleEffectConstantBuffer : register( b10 )
@@ -11,7 +12,8 @@ cbuffer ParticleEffectConstantBuffer : register( b10 )
 	float4 ParticleEffectShadeColor;		// 陰の色（空の光）
 	float ParticleEffectSoftness;		// 物との境目をぼかす厚み (m)
 	float ParticleEffectNear;			// 目の近くで薄れはじめる距離 (m)
-	float2 ParticleEffectPadding;
+	float ParticleEffectDepthSampleCount;	// 画面の深度の、1 画素の標本の数。1 なら t1、多ければ t2 を読む
+	float ParticleEffectPadding;
 };
 
 Texture2D< float4 > particle_effect_texture : register( t0 );
@@ -46,16 +48,15 @@ float get_particle_effect_scene_depth( float d )
 /// 物との境目のぼかし（物の後ろなら 0）
 float get_particle_effect_softness( int2 at, float depth )
 {
-	uint w, h, count;
-	particle_effect_depth_texture_ms.GetDimensions( w, h, count );    // 結んでいなければ 0
+	const uint count = (uint) ParticleEffectDepthSampleCount;
 
 	float sum = 0.f;
-	for ( uint i = 0; i < max( count, 1 ); ++i )
+	for ( uint i = 0; i < count; ++i )
 	{
-		const float d = count > 0 ? particle_effect_depth_texture_ms.Load( at, i ) : particle_effect_depth_texture.Load( int3( at, 0 ) );
+		const float d = count > 1 ? particle_effect_depth_texture_ms.Load( at, i ) : particle_effect_depth_texture.Load( int3( at, 0 ) );
 		sum += saturate( ( get_particle_effect_scene_depth( d ) - depth ) / ParticleEffectSoftness );
 	}
-	return sum / max( count, 1 );
+	return sum / count;
 }
 
 float4 ps_particle_effect( PARTICLE_EFFECT_PS_INPUT input ) : SV_Target

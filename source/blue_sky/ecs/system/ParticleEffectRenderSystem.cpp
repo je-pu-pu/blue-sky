@@ -57,7 +57,9 @@ void ParticleEffectRenderSystem::update()
 		vertex_buffer_ = graphics_manager_->create_dynamic_vertex_buffer( sizeof( Vertex ), vertex_capacity_ );
 	}
 
-	shader->set_texture_at( depth->get_multi_sample_count() > 1 ? 2 : 1, depth );
+	const auto sample_count = depth->get_multi_sample_count();
+	shader->set_texture_at( sample_count > 1 ? 2 : 1, depth );
+	shader->set_float( "depth_sample_count", static_cast< float >( sample_count ) );
 
 	// 深度を読むので、描いている間だけ描画先から深度を外す
 	graphics_manager_->set_default_render_target( false );

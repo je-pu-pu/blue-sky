@@ -44,7 +44,7 @@ void RobotLightSystem::draw_lamps( chase::Game& game, chase::Enemy& enemy ) cons
 	const float  unit  = size.y / 1080.f;
 	const Vector eye   = player.get_eye();
 	const Vector forward = enemy.transform.transform.forward();
-	const Vector color = robot::get_lamp_color( enemy.alert.state );
+	const Vector color = robot::get_lamp_color( enemy.alert.state, enemy.pursuit.is_wary() );
 	auto* draw = ImGui::GetBackgroundDrawList();
 	auto* smoke_entity = player.tool.smoke_effect ? game.entity_manager.find( * player.tool.smoke_effect ) : nullptr;
 	const auto* smoke  = smoke_entity ? smoke_entity->get_component< ParticleEffectComponent >() : nullptr;

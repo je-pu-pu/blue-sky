@@ -14,6 +14,7 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <vector>
 
 namespace blue_sky::graphics
@@ -59,6 +60,7 @@ std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 	if ( name == "stroke" ) { return Mode::Stroke; }
 	if ( name == "stroke_lag" ) { return Mode::StrokeLag; }
 	if ( name == "stroke_watercolor" ) { return Mode::StrokeWatercolor; }
+	if ( name == "stroke_outline" ) { return Mode::StrokeOutline; }
 	if ( name == "none" ) { return Mode::None; }
 
 	return std::nullopt;
@@ -79,6 +81,7 @@ const char_t* StyleLab::get_mode_name( Mode mode )
 		case Mode::Stroke:				return "筆を 1 本ずつ描く";
 		case Mode::StrokeLag:			return "筆を 1 本ずつ描く ＋ 手の遅れ";
 		case Mode::StrokeWatercolor:	return "筆を 1 本ずつ描く（水彩）";
+		case Mode::StrokeOutline:		return "筆を 1 本ずつ描く（太い輪郭）";
 		default:				return "なし";
 	}
 }
@@ -163,6 +166,12 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		{ "line_width", 1.5f }, { "line_strength", 0.9f }, { "color_edge", 0.9f }, { "region_radius", 36.f },
 		{ "stroke_size", 12.f }, { "detail", 0.5f }, { "saturation", 1.15f }, { "tone_bias", 0.f },
 	};
+	// 遊びながら作った値（2026-12-30）。揺れを大きく遅く、下塗りを大きな筆と濃い色にする
+	static const std::vector< Preset > stroke_outline = {
+		{ "line_width", 0.5f }, { "line_strength", 1.f }, { "color_edge", 0.f }, { "region_radius", 2.f }, { "stroke_size", 40.f }, { "detail", 0.f },
+		{ "saturation", 2.f }, { "tone_bias", 0.5f }, { "boil_fps", 2.855f }, { "boil_amount", 2.082f },
+		{ "depth_threshold", 0.001f }, { "normal_threshold", 0.01f }, { "paper_grain", 3.f },
+	};
 	static const std::vector< Preset > none;
 
 	switch ( mode )
@@ -178,9 +187,34 @@ const std::vector< Preset >& get_presets( StyleLab::Mode mode )
 		case StyleLab::Mode::StrokeWatercolor:	// 空と地面・下塗りに使う
 		case StyleLab::Mode::Paint:				return paint;
 		case StyleLab::Mode::Focus:				return focus;
+		case StyleLab::Mode::StrokeOutline:		return stroke_outline;
 		default:							return none;
 	}
 }
+
+/// 筆の値のうち、「太い輪郭」だけが既定から変えるもの
+struct StrokePreset
+{
+	float_t stroke::StrokeConstantBufferData::* member;
+	float_t value;
+};
+
+constexpr StrokePreset STROKE_OUTLINE_PRESETS[] = {
+	{ & stroke::StrokeConstantBufferData::width, 5.f },
+	{ & stroke::StrokeConstantBufferData::max_shift, 5.f },
+	{ & stroke::StrokeConstantBufferData::boil, 1.781f },
+	{ & stroke::StrokeConstantBufferData::boil_rate, 5.721f },
+	{ & stroke::StrokeConstantBufferData::line_width, 8.f },
+	{ & stroke::StrokeConstantBufferData::line_darkness, 0.735f },
+	{ & stroke::StrokeConstantBufferData::dry, 1.f },
+	{ & stroke::StrokeConstantBufferData::color_jitter, 0.596f },
+	{ & stroke::StrokeConstantBufferData::vividness, 1.258f },
+	{ & stroke::StrokeConstantBufferData::grass, 1.f },
+	{ & stroke::StrokeConstantBufferData::overshoot, 1.f },
+	{ & stroke::StrokeConstantBufferData::overshoot_size, 5.f },
+	{ & stroke::StrokeConstantBufferData::fill_overshoot, 0.538f },
+	{ & stroke::StrokeConstantBufferData::beat_strength, 3.f },
+};
 
 /// 調整の窓に出す、style.hlsl の値の名前（窓の中の筆の項目と同じ名前があるので、## の後ろで区別する）
 struct ParameterLabel
@@ -226,6 +260,7 @@ int get_shader_mode( StyleLab::Mode mode )
 		case StyleLab::Mode::Stroke:
 		case StyleLab::Mode::StrokeLag:
 		case StyleLab::Mode::StrokeWatercolor:
+		case StyleLab::Mode::StrokeOutline:
 		case StyleLab::Mode::Paint:				return 3;
 		case StyleLab::Mode::Focus:				return 4;
 		default:								return 0;
@@ -236,11 +271,21 @@ int get_shader_mode( StyleLab::Mode mode )
 
 void StyleLab::set_mode( Mode mode )
 {
+	const bool is_outline_changed = ( mode_ == Mode::StrokeOutline ) != ( mode == Mode::StrokeOutline );
 	mode_ = mode;
 
 	if ( auto* shader = get_style_shader() )
 	{
 		shader->set_float( "mode", static_cast< float_t >( get_shader_mode( mode_ ) ) );
+
+		// 前の表現だけが変えた値（揺れ・紙の目など）を残さない
+		for ( const auto& info : * shader->get_parameter_info_list() )
+		{
+			if ( info.default_value && std::ranges::any_of( PARAMETER_LABELS, [&] ( const auto& label ) { return info.name == label.name; } ) )
+			{
+				shader->set_float( info.name.c_str(), * info.default_value );
+			}
+		}
 
 		for ( const auto& preset : get_presets( mode_ ) )
 		{
@@ -263,6 +308,17 @@ void StyleLab::set_mode( Mode mode )
 		stroke_renderer_->get_data().medium = mode_ == Mode::StrokeWatercolor ? 1.f : 0.f;
 	}
 
+	// 太い輪郭をやめたら、どの表現へ移るときも、筆の値を既定に戻す
+	if ( stroke_renderer_ && is_outline_changed )
+	{
+		const stroke::StrokeConstantBufferData usual;
+
+		for ( const auto& preset : STROKE_OUTLINE_PRESETS )
+		{
+			stroke_renderer_->get_data().*preset.member = mode_ == Mode::StrokeOutline ? preset.value : usual.*preset.member;
+		}
+	}
+
 	debug_log( string_t( "[StyleLab] 表現 : " ) + get_mode_name( mode_ ) );
 }
 
@@ -272,7 +328,7 @@ void StyleLab::set_mode_by_name( const string_t& name )
 
 	if ( ! mode )
 	{
-		debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・stroke_watercolor・none）: " + name );
+		debug_log( "[StyleLab] BLUE_SKY_STYLE の値を知らないので、表現を掛けません（pencil・ink・watercolor・pencil_detail・ink_detail・watercolor_detail・paint・focus・stroke・stroke_lag・stroke_watercolor・stroke_outline・none）: " + name );
 		return;
 	}
 

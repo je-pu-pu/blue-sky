@@ -735,6 +735,8 @@ technique11 line_cube
 #include "lit.hlsl"
 #include "lit_instanced.hlsl"
 #include "flat_instanced.hlsl"
+#include "box_surface_instanced.hlsl"
+#include "normal_depth_instanced.hlsl"
 
 #include "tessellation.hlsl"
 #include "shadow_map.hlsl"
@@ -743,6 +745,7 @@ technique11 line_cube
 #include "ground.hlsl"
 #include "billboard.hlsl"
 #include "particle_effect.hlsl"
+#include "halo.hlsl"
 
 #include "2d.hlsl"
 #include "sprite.hlsl"

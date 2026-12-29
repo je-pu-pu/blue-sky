@@ -1,6 +1,9 @@
 #include "PhysicsSystem.h"
+#include <core/TimeManager.h>
 #include <core/physics/PhysicsManager.h>
 #include <core/math/Quaternion.h>
+
+#include <algorithm>
 
 namespace core::ecs
 {
@@ -74,6 +77,22 @@ void PhysicsSystem::release_rigid_body( RigidBodyComponent* rigid_body )
 	physics_manager_->destroy_rigid_body( rigid_body->handle );
 }
 
+void PhysicsSystem::step() const
+{
+	if ( ! time_manager_ )
+	{
+		physics_manager_->step_simulation();
+		return;
+	}
+
+	// 1 回で進められる長さ（1/120 秒を 5 回）を超えると、その分の時間が失われるので、分けて進める。読み込みの後などの長い 1 コマは、0.1 秒で打ち切る
+	constexpr float longest = 0.1f, part = 1.f / 30.f;
+	for ( float rest = ( std::min )( longest, time_manager_->get_delta_time() ); rest > 0.f; rest -= part )
+	{
+		physics_manager_->step_simulation( ( std::min )( part, rest ) );
+	}
+}
+
 void PhysicsSystem::update()
 {
 	auto* physics_manager = physics_manager_;
@@ -84,7 +103,7 @@ void PhysicsSystem::update()
 	}
 
 	// 物理シミュレーションのステップを進める
-	physics_manager->step_simulation();
+	step();
 
 	// 各 Entity の Component を更新
 	for ( auto& pair : get_component_list() )

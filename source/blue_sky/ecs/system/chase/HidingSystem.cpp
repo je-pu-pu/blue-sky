@@ -38,7 +38,8 @@ void HidingSystem::update()
 		chase::teleport( player, h.is_soft ? inside : exit );
 		for ( const auto& enemy : enemies )
 		{
-			player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.since_detected < 0.1f && enemy.alert.state != ai::AlertState::Unaware );
+			// あやしんで見つめている間に隠れれば、間に合う
+			player.hiding.is_seen = player.hiding.is_seen || ( enemy.pursuit.has_just_seen( 0.1f ) && enemy.alert.state >= ai::AlertState::Searching );
 		}
 		player.hiding.timer -= time_manager_->get_delta_time();
 		if ( player.hiding.timer > 0.f ) { return; }
@@ -60,7 +61,7 @@ void HidingSystem::update()
 	perceivable->is_hidden = true;
 	if ( ! player.hiding.is_seen ) { return; }
 
-	// 入る所を見られていた : 路地の敵がまっすぐ来て、引き出す（屋根の見張りは、知らせるだけで下りない）
+	// 入る所を見られていた : 路地の敵がまっすぐ来て、引き出す（屋根の見張りと門番は、知らせるだけで離れない）
 	for ( auto& enemy : enemies )
 	{
 		auto* perception = & enemy.perception;

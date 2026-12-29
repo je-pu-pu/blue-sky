@@ -52,19 +52,20 @@ public:
 		Stroke = 8,				///< 筆を 1 本ずつ描く（面から作った筆のデータを、1 本ずつ曲がった帯で描く。輪郭からはみ出す）
 		StrokeLag = 9,			///< 筆を 1 本ずつ描く ＋ 手の遅れ（視点を追いかける「手」で描き、動くと遅れて揺れる）
 		StrokeWatercolor = 10,	///< 筆を 1 本ずつ描く（水彩 : 半透明に重ね、にじませる）
+		StrokeOutline = 11,		///< 筆を 1 本ずつ描く（太い輪郭 : 細かくかすれた筆を黒い線で囲み、空と地面は大きな筆で塗る。動画を撮るための表現で、BLUE_SKY_STYLE でだけ選ぶ）
 	};
 
-	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus・stroke・stroke_lag・stroke_watercolor）から。知らない名前なら nullopt
+	/// 名前（BLUE_SKY_STYLE の値 : pencil・ink・watercolor と、細部を残す版の pencil_detail・ink_detail・watercolor_detail、paint・focus・stroke・stroke_lag・stroke_watercolor・stroke_outline）から。知らない名前なら nullopt
 	static std::optional< Mode > parse_mode( const string_t& name );
 
 	/// 表示用の名前
 	static const char_t* get_mode_name( Mode );
 
-	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → 筆を 1 本ずつ → 筆を 1 本ずつ＋手の遅れ → 筆を 1 本ずつ（水彩） → なし）
+	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → 筆を 1 本ずつ → 筆を 1 本ずつ＋手の遅れ → 筆を 1 本ずつ（水彩） → なし）。太い輪郭は動画を撮るためのものなので、入れない
 	static Mode get_next_mode( Mode );
 
 	/// 筆を 1 本ずつ描く表現か（画面の後処理ではなく、物体ごとの筆のデータを描く）
-	static bool is_stroke_mode( Mode mode ) { return mode == Mode::Stroke || mode == Mode::StrokeLag || mode == Mode::StrokeWatercolor; }
+	static bool is_stroke_mode( Mode mode ) { return mode == Mode::Stroke || mode == Mode::StrokeLag || mode == Mode::StrokeWatercolor || mode == Mode::StrokeOutline; }
 
 private:
 	GraphicsManager* graphics_manager_;

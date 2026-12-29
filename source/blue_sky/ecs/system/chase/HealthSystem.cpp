@@ -17,9 +17,11 @@ void HealthSystem::update()
 	auto& enemies = game.enemies;
 
 	const bool is_targeted = std::any_of( enemies.begin(), enemies.end(), [] ( const chase::Enemy& e ) { return e.gun.is_aiming; } );
-	if ( ! is_targeted && player.health.hurt_timer <= 0.f )
+	const bool is_resting = player.posture.is_crouched || player.hiding.phase == HidingComponent::Phase::Inside;    // 身を低くするか隠れて、落ち着く
+	const float since_hurt = HealthComponent::hurt_time - player.health.hurt_timer;
+	if ( ! is_targeted && since_hurt >= ( is_resting ? HealthComponent::rest_time : HealthComponent::hurt_time ) )
 	{
-		player.health.hp = ( std::min )( player.health.max, player.health.hp + 5.f * time_manager_->get_delta_time() );
+		player.health.hp = ( std::min )( player.health.max, player.health.hp + ( is_resting ? HealthComponent::rest_rate : HealthComponent::recover_rate ) * time_manager_->get_delta_time() );
 	}
 
 	if ( player.health.hp <= 0.f )

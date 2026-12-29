@@ -46,6 +46,7 @@ void process( core::Sound& sound, const SoundComponent::Request& request, core::
 				sound.set_volume( * request.volume );
 			}
 
+			sound.set_muffle( 0.f );    // こもりは、この後で当て直す
 			sound.play( request.loop );
 		}
 		break;
@@ -54,6 +55,10 @@ void process( core::Sound& sound, const SoundComponent::Request& request, core::
 		if ( request.position )
 		{
 			sound.set_3d_position( request.position->x(), request.position->y(), request.position->z() );
+		}
+		if ( request.volume )
+		{
+			sound.set_volume( * request.volume );
 		}
 		break;
 
@@ -75,7 +80,8 @@ void SoundSystem::update()
 
 	for ( const auto& i : get_component_list() )
 	{
-		if ( ! std::get< SoundComponent* >( i.second )->requests.empty() )
+		const auto* component = std::get< SoundComponent* >( i.second );
+		if ( ! component->requests.empty() || ! component->muffles.empty() )
 		{
 			id_list_.push_back( i.first );
 		}
@@ -86,7 +92,8 @@ void SoundSystem::update()
 	for ( const core::ecs::EntityId id : id_list_ )
 	{
 		core::ecs::Entity* entity = get_entity_manager()->find( id );
-		auto& requests = entity->get_component< SoundComponent >()->requests;
+		auto& component = * entity->get_component< SoundComponent >();
+		auto& requests = component.requests;
 
 		for ( const auto& request : requests )
 		{
@@ -97,6 +104,14 @@ void SoundSystem::update()
 		}
 
 		requests.clear();
+
+		std::erase_if( component.muffles, [&] ( const SoundComponent::Muffle& muffle )
+		{
+			core::Sound* sound = context_->sound_manager ? context_->sound_manager->get_sound( muffle.name.c_str() ) : nullptr;
+			if ( ! sound || ! sound->is_playing() ) { return true; }
+			sound->set_muffle( muffle.amount );
+			return false;
+		} );
 	}
 }
 

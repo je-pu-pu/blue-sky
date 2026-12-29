@@ -104,7 +104,9 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 	//インスタンスハンドルをコピー
 	hInst = hi;
 	//２重起動防止
-	hMutex = OpenMutex( MUTEX_ALL_ACCESS, FALSE, title_.c_str() );
+	// 裏で動かす確かめは別の名前にして、遊んでいる窓と同時に動かせるようにする
+	const string_t mutex_name = title_ + ( is_background_ ? " (background)" : "" );
+	hMutex = OpenMutex( MUTEX_ALL_ACCESS, FALSE, mutex_name.c_str() );
 	
 	if ( hMutex )
 	{
@@ -112,7 +114,7 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 		return false;
 	}
 
-	hMutex = CreateMutex( nullptr, FALSE, title_.c_str());
+	hMutex = CreateMutex( nullptr, FALSE, mutex_name.c_str() );
 
 	//WNDCLASS構造体
 	WNDCLASS wc = {

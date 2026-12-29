@@ -132,6 +132,16 @@ TEST( PhysicsManagerTest, 本編の作り方の剛体はずれを掛けた位置
 	EXPECT_FLOAT_EQ( 0.1f, physics.create_rigid_body( RigidBodyCreateInfo() ).get_friction() );
 }
 
+TEST( PhysicsManagerTest, 長さが_0_のレイは_落ちずに_何にも当たらない )
+{
+	PhysicsManager physics;
+	physics.add_ground( Vector( 1000.f, 1.f, 1000.f ) );
+
+	const Vector p( 3.f, 1.f, 4.f );
+	EXPECT_FALSE( physics.ray_test_closest( p, p ).hit );
+	EXPECT_FALSE( physics.ray_test( p, p ) );
+}
+
 TEST( PhysicsManagerTest, 地面は上の面が高さ0に置かれ_clearで消える )
 {
 	PhysicsManager physics;

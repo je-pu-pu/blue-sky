@@ -31,12 +31,13 @@ struct PostureComponent : public core::ecs::Component
 	bool  is_on_plank = false;			///< 板の上にいるか（遅くなり、きしむ）
 	float rise_limit = 0.f;				///< いま許す上向きの速さ (m/s)。屋根の縁に走って当たったとき、跳ね上がらないようにする
 	float roof_noise_radius = 0.f;		///< 屋根の上で動いた音が届く水平の距離 (m)。0 なら音は無い
+	string_t noise_sound;				///< その音の名前
 	string_t noise_cause;				///< いま出している音の、気づかれた理由の文
 
 	// 足音（進んだ距離で鳴らす）
 	float foot_distance = 0.f;			///< 前の足音から進んだ距離 (m)
 	int   foot_count = 0;
-	float floor_step = 0.f;				///< 板・鉄板の上で、次の音までの距離 (m)
+	float floor_step = 0.f;				///< 板の上で、次にきしむまでの距離 (m)
 
 	/// 目の高さ (m)
 	float get_eye_height() const { return 1.5f - 0.7f * crouch * crouch * ( 3.f - 2.f * crouch ); }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/ecs/Component.h>
+#include <core/math/Vector.h>
 
 namespace blue_sky::ecs
 {
@@ -19,6 +20,9 @@ struct FpsPlayerComponent : public core::ecs::Component
 	float pitch = 0.f;
 
 	/// 視点の傾き (radian)。正で左へ傾く。覗き込む動きなどに使う
+	/// 風などに押される速さ (m/s)。歩く速さに足す
+	core::math::Vector push;
+
 	float roll = 0.f;
 
 	/// マウスで視点を回す速さの割合（双眼鏡をのぞいている間は、倍率に合わせて遅くする）

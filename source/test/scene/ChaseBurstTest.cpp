@@ -29,30 +29,29 @@ int count_on_target( float speed )
 
 } // namespace
 
-TEST( ChaseBurstTest, はじめの数発は手前の地面に外れ_立っていると当たりはじめる )
+TEST( ChaseBurstTest, はじめの1発は手前の地面をかすめ_すぐに体を捉える )
 {
 	const Vector gun( 0.f, 1.f, 0.f ), target( 0.f, 1.f, 10.f );
-	EXPECT_GT( ( burst::get_first_aim( gun, target ) - target ).length(), burst::hit_radius * 2.f );
-	EXPECT_LT( burst::get_first_aim( gun, target ).y(), 0.3f );
-
-	const int hits = count_on_target( 0.f );
-	EXPECT_LE( hits, burst::rounds - 3 );
-	EXPECT_GE( hits, burst::rounds / 2 );
+	EXPECT_GT( ( burst::get_first_aim( gun, target ) - target ).length(), burst::hit_radius );
+	EXPECT_LT( burst::get_first_aim( gun, target ).y(), 0.7f );
+	EXPECT_GE( count_on_target( 0.f ), burst::rounds - 2 );
 }
 
-TEST( ChaseBurstTest, 横へ走り抜けると当たらず_歩くと当たることがある )
+TEST( ChaseBurstTest, 開けた所を横へ走っても_ほとんどの弾が体を捉える )
 {
-	EXPECT_EQ( 0, count_on_target( blue_sky::chase_run::run_speed ) );
-	EXPECT_LT( count_on_target( blue_sky::chase_run::walk_speed ), count_on_target( 0.f ) );
+	EXPECT_GE( count_on_target( blue_sky::chase_run::run_speed ), burst::rounds - 4 );
 }
 
-TEST( ChaseBurstTest, 無傷なら_1_回の連射では倒れない )
+TEST( ChaseBurstTest, 無傷から1回の連射を浴びると深手を負うが_倒れはしない )
 {
+	const float expected = count_on_target( 0.f ) * burst::damage * burst::get_hit_rate( 10.f );
+	EXPECT_GE( expected, 50.f );
 	EXPECT_LT( count_on_target( 0.f ) * burst::damage, 100.f );
 }
 
 TEST( ChaseBurstTest, 遠いほど当たりにくい )
 {
-	EXPECT_GT( burst::get_hit_rate( 4.f ), burst::get_hit_rate( 10.f ) );
+	EXPECT_GE( burst::get_hit_rate( 4.f ), burst::get_hit_rate( 10.f ) );
+	EXPECT_GE( burst::get_hit_rate( 18.f ), 0.7f );
 	EXPECT_GT( burst::get_hit_rate( 10.f ), burst::get_hit_rate( 18.f ) );
 }

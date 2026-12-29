@@ -4,6 +4,8 @@
 #include <core/ecs/component/TransformComponent.h>
 #include <core/ecs/System.h>
 
+namespace core { class TimeManager; }
+
 namespace core::physics
 {
 	class PhysicsManager;
@@ -26,7 +28,8 @@ public:
 
 public:
 	/// physics_manager : 物理の世界（作り手が渡す。nullptr なら何もしない。以前は core::Service から取っていた）
-	explicit PhysicsSystem( core::physics::PhysicsManager* physics_manager ) : physics_manager_( physics_manager ) { }
+	/// time_manager : 渡すと、かかった時間のぶんだけ進める（コマ数が変わっても、同じ速さで落ちる）。nullptr なら、1 回の update で必ず 1/60 秒進む
+	explicit PhysicsSystem( core::physics::PhysicsManager* physics_manager, const core::TimeManager* time_manager = nullptr ) : physics_manager_( physics_manager ), time_manager_( time_manager ) { }
 
 	/// 対象に残っている剛体をすべて解放する（remove_system・EntityManager::clear のとき。PhysicsManager はこれより長く生きること）
 	~PhysicsSystem() override;
@@ -39,6 +42,10 @@ protected:
 
 private:
 	core::physics::PhysicsManager* physics_manager_;
+	const core::TimeManager* time_manager_;
+
+	/// 物理を進める
+	void step() const;
 
 	/**
 	 * RigidBodyComponent の剛体を物理の世界から外して解放する（無ければ何もしない）

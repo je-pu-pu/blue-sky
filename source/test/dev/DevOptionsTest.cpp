@@ -39,6 +39,7 @@ TEST( DevOptionsTest, NothingSet )
 	EXPECT_EQ( o.display_change_height, 0 );
 	EXPECT_EQ( o.fixed_step_msec, 0u );
 	EXPECT_FALSE( o.is_low_power_gpu );
+	EXPECT_TRUE( o.is_direct_3d_debug_enabled );
 	EXPECT_EQ( o.frame_time_first, 0 );
 	EXPECT_EQ( o.frame_time_last, 0 );
 	EXPECT_TRUE( o.scene_sequence.empty() );
@@ -50,6 +51,13 @@ TEST( DevOptionsTest, LowPowerGpu )
 	EXPECT_TRUE( read( { { "BLUE_SKY_DEBUG_GPU", "low" } } ).is_low_power_gpu );
 	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_GPU", "" } } ).is_low_power_gpu );
 	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_GPU", "high" } } ).is_low_power_gpu );
+}
+
+/// Direct3D の検査機能は "off" のときだけ切る
+TEST( DevOptionsTest, Direct3DDebug )
+{
+	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_D3D", "off" } } ).is_direct_3d_debug_enabled );
+	EXPECT_TRUE( read( { { "BLUE_SKY_DEBUG_D3D", "" } } ).is_direct_3d_debug_enabled );
 }
 
 /// 起動のシーン・ステージ・オーバーレイ（空の値は設定しなかったのと同じ。以前の GetEnvironmentVariableA と同じ）

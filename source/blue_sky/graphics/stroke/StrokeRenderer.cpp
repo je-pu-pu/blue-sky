@@ -87,12 +87,13 @@ const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* m
 	return entry;
 }
 
-bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const Matrix& world_view, float_t scale, bool& needs_split ) const
+bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const CellView& view, bool& needs_split ) const
 {
-	const Vector center = Vector( cell.center[ 0 ], cell.center[ 1 ], cell.center[ 2 ], 1.f ) * world_view;
-	const float_t radius = cell.radius * scale;
-	const float_t far_z = center.z() + radius;
-	const float_t near_z = std::max( center.z() - radius, 0.15f );
+	const auto at = [&] ( float_t o, float_t x, float_t y, float_t z ) { return o + cell.center[ 0 ] * x + cell.center[ 1 ] * y + cell.center[ 2 ] * z; };
+	const float_t radius = cell.radius * view.scale;
+	const float_t z = at( view.origin.z(), view.axis_x.z(), view.axis_y.z(), view.axis_z.z() );
+	const float_t far_z = z + radius;
+	const float_t near_z = std::max( z - radius, 0.15f );
 
 	needs_split = false;
 
@@ -102,13 +103,11 @@ bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const Matrix& worl
 	}
 
 	// 視野の左右・上下の面からの距離（画面の端からはみ出す筆・遅れでずれる筆のために、少し広げる）
-	const Matrix& projection = graphics_manager_->get_frame_render_data()->data().projection;
-	const float_t px = ( Vector( 1.f, 0.f, 0.f, 0.f ) * projection ).x();
-	const float_t py = ( Vector( 0.f, 1.f, 0.f, 0.f ) * projection ).y();
-	const float_t margin = 1.f + 2.f * data_.max_shift / data_.screen_height;
+	const float_t x = at( view.origin.x(), view.axis_x.x(), view.axis_y.x(), view.axis_z.x() );
+	const float_t y = at( view.origin.y(), view.axis_x.y(), view.axis_y.y(), view.axis_z.y() );
 
-	if ( std::abs( center.x() ) * px - center.z() * margin > radius * std::sqrt( px * px + margin * margin )
-		|| std::abs( center.y() ) * py - center.z() * margin > radius * std::sqrt( py * py + margin * margin ) )
+	if ( std::abs( x ) * view.px - z * view.margin > radius * view.reach_x
+		|| std::abs( y ) * view.py - z * view.margin > radius * view.reach_y )
 	{
 		return false;
 	}
@@ -124,7 +123,7 @@ bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const Matrix& worl
 	}
 
 	// stroke.hlsl の vs_stroke と同じ式で、区画のいちばん近い所・遠い所の太さの段を求める（種によるばらつき ±0.25 を足す）
-	const float_t k = cell.width * scale * py * data_.screen_height * 0.5f / data_.width;
+	const float_t k = cell.width * view.width_scale;
 	const float_t thickest = std::log2( k / near_z ) + 0.25f;
 	const float_t thinnest = std::log2( k / far_z ) - 0.25f;
 
@@ -261,6 +260,14 @@ void StrokeRenderer::render( StyleObjects& objects, const core::graphics::Textur
 	std::vector< DrawItem > items[ std::size( OPAQUE_TECHNIQUES ) ];
 	const Matrix view = graphics_manager_->get_frame_render_data()->data().view;
 
+	CellView cell_view;
+	const Matrix& projection = graphics_manager_->get_frame_render_data()->data().projection;
+	cell_view.px = ( Vector( 1.f, 0.f, 0.f, 0.f ) * projection ).x();
+	cell_view.py = ( Vector( 0.f, 1.f, 0.f, 0.f ) * projection ).y();
+	cell_view.margin = 1.f + 2.f * data_.max_shift / data_.screen_height;
+	cell_view.reach_x = std::sqrt( cell_view.px * cell_view.px + cell_view.margin * cell_view.margin );
+	cell_view.reach_y = std::sqrt( cell_view.py * cell_view.py + cell_view.margin * cell_view.margin );
+
 	objects.for_each_stroke_object( [&] ( const StrokeObject& object )
 	{
 		if ( ! object.mesh->get_surface() )
@@ -277,14 +284,19 @@ void StrokeRenderer::render( StyleObjects& objects, const core::graphics::Textur
 
 		const Matrix& world = object.world;
 		const Matrix world_view = world * view;
-		const float_t scale = ( Vector( 1.f, 0.f, 0.f, 0.f ) * world ).length();
+		cell_view.origin = Vector( 0.f, 0.f, 0.f, 1.f ) * world_view;
+		cell_view.axis_x = Vector( 1.f, 0.f, 0.f, 0.f ) * world_view;
+		cell_view.axis_y = Vector( 0.f, 1.f, 0.f, 0.f ) * world_view;
+		cell_view.axis_z = Vector( 0.f, 0.f, 1.f, 0.f ) * world_view;
+		cell_view.scale = ( Vector( 1.f, 0.f, 0.f, 0.f ) * world ).length();
+		cell_view.width_scale = cell_view.scale * cell_view.py * data_.screen_height * 0.5f / data_.width;
 		const auto* object_constant_buffer = object.constant_buffer;
 
 		for ( const auto& cell : strokes.cells )
 		{
 			bool needs_split = false;
 
-			if ( ! is_cell_visible( cell, world_view, scale, needs_split ) )
+			if ( ! is_cell_visible( cell, cell_view, needs_split ) )
 			{
 				continue;
 			}
@@ -330,9 +342,16 @@ void StrokeRenderer::render( StyleObjects& objects, const core::graphics::Textur
 		normal_depth->bind_to_vs( 1 );
 		normal_depth->bind_to_ps( 1 );
 
+		const core::graphics::ConstantBuffer* bound = nullptr;
+
 		for ( const auto& item : items[ n ] )
 		{
-			item.object_constant_buffer->bind_to_vs();
+			if ( item.object_constant_buffer != bound )
+			{
+				bound = item.object_constant_buffer;
+				bound->bind_to_vs();
+			}
+
 			item.mesh->vertex_buffer->draw_range( item.first, item.count );
 			graphics_manager_->count_draw();
 		}

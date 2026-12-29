@@ -24,6 +24,7 @@ public:
 
 private:
 	void update_enemy( chase::Game& game, chase::Enemy& enemy ) const;
+	void keep_attention( chase::Enemy& enemy, float dt ) const;		///< 門番が、物音へ目をそらしている間
 
 	core::physics::PhysicsManager* physics_manager_;
 	const core::TimeManager* time_manager_;

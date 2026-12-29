@@ -1,6 +1,7 @@
 #include "EnemyFootingSystem.h"
 
 #include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/chase/Floor.h>
 
 #include <core/TimeManager.h>
 #include <core/ecs/Entity.h>
@@ -69,8 +70,8 @@ void EnemyFootingSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) 
 	if ( enemy.footing.was_airborne && ! enemy.patrol.is_airborne() )
 	{
 		enemy.footing.land_timer = 0.45f;
-		sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( "step1" ).c_str(), pos );
-		sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( "step2" ).c_str(), pos );
+		const string_t sound = string_t( "step-" ) + floor_kind::get_name( floor_kind::get_floor( game.stage, pos ) );
+		for ( const char_t* foot : { "-1", "-2" } ) { sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( ( sound + foot ).c_str() ).c_str(), pos ); }
 	}
 	enemy.footing.was_airborne = enemy.patrol.is_airborne();
 

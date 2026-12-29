@@ -1,6 +1,5 @@
 #include "PlayerNoiseSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
 #include <blue_sky/ecs/SoundRequest.h>
 
 #include <core/TimeManager.h>
@@ -14,6 +13,8 @@ namespace blue_sky::ecs
 {
 
 using core::math::Vector;
+using floor_kind::Floor;
+using floor_kind::Step;
 
 void PlayerNoiseSystem::update()
 {
@@ -59,52 +60,47 @@ void PlayerNoiseSystem::update()
 
 	player.posture.is_on_plank = false;
 	for ( const auto& p : stage.planks ) { player.posture.is_on_plank = player.posture.is_on_plank || ( p.rect.contains( ppos.x(), ppos.z(), 0.1f ) && ppos.y() > p.low.y - 0.1f && ppos.y() < p.high.y + 0.3f ); }
-	const bool is_on_plate = ppos.y() < 0.3f && is_grounded && std::any_of( stage.noisy_floors.begin(), stage.noisy_floors.end(), [&] ( const chase_stage::Rect& r ) { return r.contains( ppos.x(), ppos.z() ); } );
+	for ( const auto& b : stage.beams ) { player.posture.is_on_plank = player.posture.is_on_plank || ( b.rect.contains( ppos.x(), ppos.z(), 0.1f ) && std::abs( ppos.y() - b.top ) < 0.3f ); }
 
-	pv->emitting_noise = ( is_running && ! is_high ) || ( is_on_plate && is_moving );
-	pv->noise_loudness = is_running ? 1.f : player.posture.is_crouched ? 0.3f : 0.75f;    // 走ると 10m、鉄板を歩くと 7.5m、しゃがんで歩くと 3m。区画が狭いので、ほかのステージ（15m）より短くする
-	player.posture.noise_cause = is_on_plate ? "鉄板を踏む音を聞かれた" : "走る足音を聞かれた";
+	// 床の素材と動き方で、音も、敵に届く距離も変わる
+	const auto floor = floor_kind::get_floor( stage, ppos );
+	const auto step = is_running ? Step::Run : player.posture.is_crouched ? Step::Sneak : Step::Walk;
+	const float radius = is_moving ? floor_kind::get_noise_radius( floor, step ) : 0.f;
 
-	// 屋根の上の音は、敵の動き方が違う（真下ではなく、見える所へ回る）ので分けて扱う。品物を持つと、歩いても響く
-	player.posture.roof_noise_radius = ! is_high || ! is_moving || ! is_grounded ? 0.f : is_running ? 12.f : run.has_item ? 8.f : player.posture.is_on_plank ? 5.f : 0.f;
-	if ( player.posture.is_crouched ) { player.posture.roof_noise_radius *= 0.4f; }    // しゃがんで歩くと、足音が小さい
+	pv->emitting_noise = ! is_high && radius > 0.f && ( is_running || is_grounded );
+	pv->noise_loudness = radius / 10.f;    // 敵の耳は 10m が基準
+	player.posture.noise_sound = get_step_name( floor, step, 1 );
+	constexpr const char_t* causes[] = { "走る足音を聞かれた", "屋根を走る足音を聞かれた", "板のきしみを聞かれた", "鉄を踏む音を聞かれた", "トタンを踏む音を聞かれた" };
+	player.posture.noise_cause = causes[ static_cast< int >( floor ) ];
 
-	// 自分の足音。走ると大きく、しゃがむと小さい（敵に届く広さと、耳に聞こえる大きさをそろえる）
-	if ( is_grounded && is_moving && ! is_on_plate )
+	// 屋根の上の音は、敵の動き方が違う（真下ではなく、見える所へ回る）ので分けて扱う。品物を持つと、重みで歩いても響く
+	const float loaded_radius = run.has_item && is_moving ? ( player.posture.is_crouched ? 3.2f : 8.f ) : 0.f;
+	player.posture.roof_noise_radius = is_high && is_grounded ? ( std::max )( radius, loaded_radius ) : 0.f;
+
+	// 足音（歩幅ごとに鳴らす）
+	if ( is_grounded && is_moving )
 	{
-		player.posture.foot_distance += std::hypot( moved.x(), moved.z() );
+		const float distance = std::hypot( moved.x(), moved.z() );
+		player.posture.foot_distance += distance;
 		if ( player.posture.foot_distance >= ( is_running ? 1.9f : player.posture.is_crouched ? 1.0f : 1.35f ) )
 		{
 			player.posture.foot_distance = 0.f;
-			play_footstep( game, is_running ? 1.f : player.posture.is_crouched ? 0.2f : is_high && run.has_item ? 0.75f : 0.45f );
+			player.posture.foot_count = ( player.posture.foot_count + 1 ) % 2;
+			sound_request::play_at_volume( player.entity, get_step_name( floor, step, player.posture.foot_count + 1 ).c_str(), step == Step::Run ? 1.f : loaded_radius > 0.f ? 1.f : 0.8f );
 		}
-	}
 
-	// 板はきしみ、鉄板は響く（進んだ距離で鳴らす）
-	if ( ( player.posture.is_on_plank || is_on_plate ) && is_grounded && is_moving )
-	{
-		if ( player.posture.floor_step <= 0.f ) { sound_request::play( player.entity, player.posture.is_on_plank ? "creak" : "plate" ); player.posture.floor_step = 0.7f; }
-		player.posture.floor_step -= std::hypot( moved.x(), moved.z() );
-	}
-	else if ( ! player.posture.is_on_plank && ! is_on_plate )
-	{
-		player.posture.floor_step = 0.f;
+		// 板は、足音のほかに、しなってきしむ
+		player.posture.floor_step -= distance;
+		if ( player.posture.is_on_plank && player.posture.floor_step <= 0.f ) { sound_request::play_at_volume( player.entity, "creak", player.posture.is_crouched ? 0.35f : 0.7f ); player.posture.floor_step = 1.7f; }
 	}
 
 	player.posture.prev_position = ppos;
 }
 
-void PlayerNoiseSystem::play_footstep( chase::Game& game, float volume ) const
+string_t PlayerNoiseSystem::get_step_name( Floor floor, Step step, int foot )
 {
-	auto& stage = game.stage;
-	auto& player = game.player;
-
-	// 立っている所で音が変わる : 鉄の階段・屋根・敷石（板と鉄板は update() が鳴らす）
-	const Vector p = player.get_position();
-	const bool is_on_stairs = p.y() > 0.05f && std::any_of( stage.stairs.begin(), stage.stairs.end(), [&] ( const chase_stage::Rect& r ) { return r.contains( p.x(), p.z(), 0.1f ); } );
-	player.posture.foot_count = ( player.posture.foot_count + 1 ) % 3;
-	const string_t name = string_t( is_on_stairs ? "step-iron-" : p.y() > 2.f ? "step-roof-" : "step-stone-" ) + std::to_string( player.posture.foot_count + 1 );
-	sound_request::play_at_volume( player.entity, name.c_str(), volume );
+	constexpr const char_t* steps[] = { "-soft-", "-walk-", "-run-" };
+	return string_t( "step-" ) + floor_kind::get_name( floor ) + steps[ static_cast< int >( step ) ] + std::to_string( foot );
 }
 
 } // namespace blue_sky::ecs

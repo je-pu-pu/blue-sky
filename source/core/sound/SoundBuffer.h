@@ -24,6 +24,9 @@ public:
 	virtual void set_3d_position( const Vector3& ) = 0;
 	virtual void set_3d_velocity( const Vector3& ) = 0;
 
+	/// 障害物の向こうにある音の、こもり (0..1)。3D の音だけに効く。対応しない機器では何もしない
+	virtual void set_muffle( float ) { }
+
 	virtual float get_volume() const = 0;
 	virtual void set_volume( float ) = 0;
 

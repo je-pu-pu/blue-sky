@@ -1,0 +1,891 @@
+#pragma once
+
+#include "ChaseStageFile.h"
+
+#include <blue_sky/ai/JumpArc.h>
+
+#include <array>
+#include <cstdint>
+
+/**
+ * 100m 四方の追いかけっこのステージ（enemy_ai_test_chase_large）の配置。26m のステージ（ChaseStageLayout.h）とは別の物
+ *
+ * 上から見た形（+z が北、+x が東）: 14m おきに 7 × 7 の区画。建物どうしの間は 2.5m の路地で、真ん中の 3 × 3 は広場
+ *
+ *   層 : 地面 → 2 階（3.2m）→ 3 階（6.4m）→ 屋上（9.6m）→ 高い塔（16m）
+ *   1 階ぶん（3.2m）は、飛び降りても無傷。2 階ぶんはけがをする。塔の上から地面までは助からない
+ *
+ *   品物は、広場の真ん中の赤い塔の、9.6m の部屋にある。行き方は 3 つ
+ *     - 広場から、塔の外階段（遠回りの要らない道。広場の巡回と、塔を回る敵に見られやすい）
+ *     - 南の屋上から、鉄橋（見張りがいて、部屋の入口に光のセンサーがある）
+ *     - 西・東・北の高い塔から、細い渡り道で塔のてっぺんへ下り、天窓から入る（仕掛けは無いが、風に押されて落ちると助からない）
+ */
+namespace blue_sky::chase_stage
+{
+
+namespace large
+{
+
+constexpr float storey   = storey_height;     ///< 1 階ぶんの高さ (m)
+constexpr float pitch    = 14.f;     ///< 区画の間隔
+constexpr float building = 5.75f;    ///< 建物の 1 辺の半分
+constexpr float half     = 50.f;     ///< 外壁の内側の 1 辺の半分
+constexpr float lower_strip = 5.4f;  ///< 段のある建物の、低い方の幅（階段が収まる）
+constexpr float beam_width = 0.3f;   ///< 細い渡り道の幅。しゃがんで真ん中にいれば、風に吹かれても縁の手前で残る
+constexpr float beam_level = 5.f;    ///< その高さ（階）
+constexpr float item_level = 3.f;    ///< 品物の部屋の高さ（階）
+
+/// 建物の一部で、上が平らな所（屋根）
+struct Roof
+{
+	Rect rect;
+	int level;
+	int cell_x, cell_z;
+};
+
+struct Builder
+{
+	Layout l;
+	std::vector< Roof > roofs;
+	std::vector< Block > reserved;                 ///< 物を置かずに空けておく所（道・階段の口・敵が跳ぶ所）
+	std::vector< std::array< float, 4 > > bridged; ///< 橋を架けた路地（跳び移る道は要らない）
+	std::uint32_t seed = 1u;    ///< 飾りの散らばり方（ファイルの decoration_seed）
+
+	float random( float low, float high )
+	{
+		seed = seed * 1664525u + 1013904223u;
+		return low + ( high - low ) * static_cast< float >( seed >> 8 ) / 16777216.f;
+	}
+
+	static float center( int cell ) { return ( cell - 3 ) * pitch; }
+	static Rect cell_rect( int i, int j ) { return { center( i ) - building, center( j ) - building, center( i ) + building, center( j ) + building }; }
+	static Rect around( float x, float z, float r ) { return { x - r, z - r, x + r, z + r }; }
+	static bool overlaps( const Rect& a, const Rect& b, float margin = 0.f ) { return a.min_x < b.max_x + margin && b.min_x < a.max_x + margin && a.min_z < b.max_z + margin && b.min_z < a.max_z + margin; }
+
+	/// 物や、空けておく所と重ならないか
+	bool is_clear( const Rect& r, float bottom, float top, bool includes_reserved = true ) const
+	{
+		auto hits = [&] ( const Block& b ) { return overlaps( r, b.rect ) && bottom < b.top - 0.01f && b.bottom < top - 0.01f; };
+		for ( const auto& b : l.blocks ) { if ( hits( b ) ) { return false; } }
+		for ( const auto& b : reserved ) { if ( includes_reserved && hits( b ) ) { return false; } }
+		return true;
+	}
+
+	/// その高さに、r の全体を支える床があるか（角と真ん中で調べる）
+	bool has_floor( const Rect& r, float y ) const
+	{
+		if ( y < 0.01f ) { return true; }
+		for ( const Point& p : { Point{ r.min_x, y, r.min_z }, Point{ r.max_x, y, r.min_z }, Point{ r.min_x, y, r.max_z }, Point{ r.max_x, y, r.max_z }, Point{ ( r.min_x + r.max_x ) * 0.5f, y, ( r.min_z + r.max_z ) * 0.5f } } )
+		{
+			if ( std::none_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z ) && std::abs( b.top - y ) < 0.03f; } ) ) { return false; }
+		}
+		return true;
+	}
+
+	void reserve( const Rect& r, float bottom, float height = 2.2f ) { reserved.push_back( { r, bottom, bottom + height, Paint::Cover } ); }
+
+	void add_solid( const Rect& r, float bottom, float top, Paint paint, Skin skin = Skin::Auto ) { l.blocks.push_back( { r, bottom, top, paint, true, bottom < 0.01f, skin } ); }
+
+	using Tunnel = StageFile::Hall;
+
+	/// 中身の詰まった建物。廊下のある階だけ、くり抜く
+	void add_mass( const Rect& r, int level, Paint paint, Skin skin, const std::vector< Tunnel >& tunnels )
+	{
+		constexpr float hall_half = 1.1f, hall_height = 2.55f;
+		float bottom = 0.f;    // まだ積んでいない所の底
+		for ( int floor = 0; floor < level; ++floor )
+		{
+			for ( const auto& t : tunnels )
+			{
+				if ( t.floor != floor ) { continue; }
+				const float y = floor * storey, c = t.offset + ( t.along_x ? r.min_z + r.max_z : r.min_x + r.max_x ) * 0.5f;
+				if ( y > bottom + 0.01f ) { add_solid( r, bottom, y, paint, skin ); }
+
+				Rect a = r, b = r, hall = r;
+				if ( t.along_x ) { a.max_z = hall.min_z = c - hall_half; b.min_z = hall.max_z = c + hall_half; }
+				else             { a.max_x = hall.min_x = c - hall_half; b.min_x = hall.max_x = c + hall_half; }
+				add_solid( a, y, y + hall_height, paint, skin );
+				add_solid( b, y, y + hall_height, paint, skin );
+				// 両端の口に、枠を付ける。枠の上の面は、天井の面とずらす
+				constexpr float depth = 0.2f;
+				Rect front = hall, back = hall;
+				if ( t.along_x ) { front.max_x = hall.min_x + depth; back.min_x = hall.max_x - depth; }
+				else             { front.max_z = hall.min_z + depth; back.min_z = hall.max_z - depth; }
+				for ( const Rect& mouth : { front, back } ) { detail::add_door_frame( l, mouth, hall_height - 0.02f, y ); }
+				reserve( { hall.min_x - 1.2f, hall.min_z - 1.2f, hall.max_x + 1.2f, hall.max_z + 1.2f }, y );
+				if ( floor == 0 ) { l.passages.push_back( hall ); }
+				l.lookouts.push_back( { ( hall.min_x + hall.max_x ) * 0.5f, y, ( hall.min_z + hall.max_z ) * 0.5f } );
+				bottom = y + hall_height;
+			}
+		}
+		l.blocks.push_back( { r, bottom, level * storey, paint, true, bottom < 0.01f, skin } );
+	}
+
+	/// 外階段と、敵がそこを通る道。x か z の大きい方へ上がる。side : 上り終えて折れる向き（-1 か 1）
+	void add_stairs( float start, float side_min, float side_max, int from_level, int to_level, bool along_x, int side )
+	{
+		const float base = from_level * storey, height = ( to_level - from_level ) * storey;
+		detail::add_stairs( l, start, side_min, side_max, height, along_x, -side, base );
+
+		const float length = stair_tread * std::ceil( height / stair_step ), middle = ( side_min + side_max ) * 0.5f, inside = side > 0 ? side_max + 0.85f : side_min - 0.85f;
+		const float end = start + length, top = to_level * storey;
+		auto point = [&] ( float p, float y, float s ) { return along_x ? Point{ p, y, s } : Point{ s, y, p }; };
+		auto rect = [&] ( float p0, float s0, float p1, float s1 ) { return along_x ? Rect{ p0, s0, p1, s1 } : Rect{ s0, p0, s1, p1 }; };
+		l.climbs.push_back( { point( start - 0.6f, base, middle ), point( end - 0.6f, top, inside ), Climb::Kind::Walk, point( end - 0.16f, top, middle ) } );
+
+		reserve( rect( start - 1.5f, side_min - 0.3f, start, side_max + 0.3f ), base );
+		reserve( rect( start, side_min, end, side_max ), base, height + 2.f );
+		reserve( rect( end - 1.8f, ( std::min )( inside, middle ) - 0.6f, end + 0.2f, ( std::max )( inside, middle ) + 0.6f ), top );
+	}
+
+	/// 段のある建物 : levels を、x か z の小さい方から並べる。段の境には、低い方の屋根に階段を付ける
+	void add_building( int i, int j, bool along_x, const std::vector< int >& levels, Paint paint, Skin skin, const std::vector< Tunnel >& tunnels = {} )
+	{
+		const Rect cell = cell_rect( i, j );
+		const std::size_t count = levels.size();
+		const float from = along_x ? cell.min_x : cell.min_z, width = building * 2.f;
+		std::vector< float > edges = { from };
+		if ( count == 2 ) { edges.push_back( from + ( levels[ 0 ] < levels[ 1 ] ? lower_strip : width - lower_strip ) ); }
+		if ( count == 3 ) { edges.push_back( from + ( levels[ 0 ] < levels[ 2 ] ? 3.7f : 4.1f ) ); edges.push_back( from + ( levels[ 0 ] < levels[ 2 ] ? 7.4f : 7.8f ) ); }
+		edges.push_back( from + width );
+
+		for ( std::size_t k = 0; k < count; ++k )
+		{
+			Rect r = cell;
+			if ( along_x ) { r.min_x = edges[ k ]; r.max_x = edges[ k + 1 ]; }
+			else           { r.min_z = edges[ k ]; r.max_z = edges[ k + 1 ]; }
+			add_mass( r, levels[ k ], paint, skin, tunnels );
+			roofs.push_back( { r, levels[ k ], i, j } );
+		}
+
+		for ( std::size_t k = 0; k + 1 < count; ++k )
+		{
+			const bool rises = levels[ k ] < levels[ k + 1 ];
+			const float edge = edges[ k + 1 ];
+			add_stairs( ( along_x ? cell.min_z : cell.min_x ) + 1.25f, rises ? edge - 0.9f : edge, rises ? edge : edge + 0.9f, ( std::min )( levels[ k ], levels[ k + 1 ] ), ( std::max )( levels[ k ], levels[ k + 1 ] ), ! along_x, rises ? 1 : -1 );
+		}
+	}
+
+	/// 地面から、r の屋根へ上がる外階段。side : 建物のどちらの面か
+	void add_ground_stairs( const Rect& r, int level, detail::Side side, float shift = 0.2f )
+	{
+		using detail::Side;
+		switch ( side )
+		{
+		case Side::North: add_stairs( r.min_x + shift, r.max_z, r.max_z + 0.9f, 0, level, true, -1 ); break;
+		case Side::South: add_stairs( r.min_x + shift, r.min_z - 0.9f, r.min_z, 0, level, true, 1 ); break;
+		case Side::East:  add_stairs( r.min_z + shift, r.max_x, r.max_x + 0.9f, 0, level, false, -1 ); break;
+		default:          add_stairs( r.min_z + shift, r.min_x - 0.9f, r.min_x, 0, level, false, 1 ); break;
+		}
+	}
+
+	/// 真ん中と大きさから
+	static Rect sized( float x, float z, float size_x, float size_z ) { return { x - size_x * 0.5f, z - size_z * 0.5f, x + size_x * 0.5f, z + size_z * 0.5f }; }
+
+	/// その面の、外を向く向き
+	static std::pair< float, float > normal( detail::Side side )
+	{
+		switch ( side )
+		{
+		case detail::Side::North: return { 0.f, 1.f };
+		case detail::Side::South: return { 0.f, -1.f };
+		case detail::Side::East:  return { 1.f, 0.f };
+		default:                  return { -1.f, 0.f };
+		}
+	}
+
+	/// 壁の面の上の点から、壁に沿って along0〜along1、外へ out0〜out1 の範囲
+	static Rect on_wall( float x, float z, detail::Side facing, float along0, float along1, float out0, float out1 )
+	{
+		const auto [ nx, nz ] = normal( facing );
+		const float tx = std::abs( nz ), tz = std::abs( nx );
+		const float ax = x + tx * along0 + nx * out0, az = z + tz * along0 + nz * out0, bx = x + tx * along1 + nx * out1, bz = z + tz * along1 + nz * out1;
+		return { ( std::min )( ax, bx ), ( std::min )( az, bz ), ( std::max )( ax, bx ), ( std::max )( az, bz ) };
+	}
+
+	const Roof& roof( int i, int j, int level ) const
+	{
+		for ( const auto& r : roofs ) { if ( r.cell_x == i && r.cell_z == j && r.level == level ) { return r; } }
+		return roofs.front();
+	}
+
+	/// 平らな橋。両側に、ひざの高さの手すりがある
+	void add_bridge( const Rect& r, float top )
+	{
+		const bool along_x = r.max_x - r.min_x > r.max_z - r.min_z;
+		l.blocks.push_back( { r, top - 0.14f, top, Paint::Iron, true, false } );
+		l.iron_floors.push_back( { r, top } );
+		if ( along_x )
+		{
+			detail::add_guard( l, { r.min_x + 0.02f, r.min_z + 0.01f, r.max_x - 0.02f, r.min_z + 0.05f }, top );
+			detail::add_guard( l, { r.min_x + 0.02f, r.max_z - 0.05f, r.max_x - 0.02f, r.max_z - 0.01f }, top );
+			reserve( { r.min_x - 1.4f, r.min_z, r.max_x + 1.4f, r.max_z }, top );
+		}
+		else
+		{
+			detail::add_guard( l, { r.min_x + 0.01f, r.min_z + 0.02f, r.min_x + 0.05f, r.max_z - 0.02f }, top );
+			detail::add_guard( l, { r.max_x - 0.05f, r.min_z + 0.02f, r.max_x - 0.01f, r.max_z - 0.02f }, top );
+			reserve( { r.min_x, r.min_z - 1.4f, r.max_x, r.max_z + 1.4f }, top );
+		}
+		bridged.push_back( { ( r.min_x + r.max_x ) * 0.5f, ( r.min_z + r.max_z ) * 0.5f, top, 0.f } );
+	}
+
+	/// 跳ぶ弧の途中で、壁や物にぶつからないか
+	bool is_arc_free( const Point& a, const Point& b ) const
+	{
+		const core::math::Vector from( a.x, a.y, a.z ), to( b.x, b.y, b.z );
+		const float total = ai::jump_arc::duration( from, to );
+		for ( float t = 0.f; t < total; t += 0.03f )
+		{
+			const auto p = ai::jump_arc::position( from, to, t );
+			for ( const auto& block : l.blocks )
+			{
+				if ( block.is_solid && block.rect.contains( p.x(), p.z(), 0.3f ) && p.y() + 0.05f < block.top && p.y() + 1.6f > block.bottom ) { return false; }
+			}
+		}
+		return true;
+	}
+};
+
+} // namespace large
+
+/// ファイルの中身から組み立てる。開始の塔・真ん中の赤い塔・細い渡り道・外壁の形は、ここで決める
+inline Layout make_large_layout( const StageFile& file )
+{
+	using namespace detail;
+	using namespace large;
+	using Tunnel = Builder::Tunnel;
+
+	Builder b;
+	Layout& l = b.l;
+	l.half = half;
+	l.escape_half = half + 0.8f;
+	l.goal = "赤い塔の上の部屋";
+	l.gate_time = file.gate_time;
+	l.alarm_radius = file.alarm_radius;
+	constexpr float radian = 3.14159265f / 180.f;
+
+	const Paint sw = Paint::SouthWest;
+	const Skin facade = Skin::Facade, brick = Skin::Auto;
+
+	// --- 外壁と、3 つの門。門は路地の突き当たりにあり、緑の柱は外壁より高い ---
+	constexpr float w0 = half, w1 = half + 0.6f, wall_height = 23.f, gate_height = 4.f;
+	const Rect north_gate = { file.north_gate - 1.25f, w0, file.north_gate + 1.25f, w1 }, east_gate = { w0, file.east_gate - 1.25f, w1, file.east_gate + 1.25f }, west_gate = { -w1, file.west_gate - 1.25f, -w0, file.west_gate + 1.25f };
+	l.gates = { north_gate, east_gate, west_gate };
+	add( l, { -w1, w0, north_gate.min_x, w1 }, wall_height, Paint::OuterWall );
+	add( l, { north_gate.max_x, w0, w1, w1 },  wall_height, Paint::OuterWall );
+	add( l, { -w1, -w1, w1, -w0 },             wall_height, Paint::OuterWall );
+	add( l, { w0, -w0, w1, east_gate.min_z },  wall_height, Paint::OuterWall );
+	add( l, { w0, east_gate.max_z, w1, w0 },   wall_height, Paint::OuterWall );
+	add( l, { -w1, -w0, -w0, west_gate.min_z }, wall_height, Paint::OuterWall );
+	add( l, { -w1, west_gate.max_z, -w0, w0 },  wall_height, Paint::OuterWall );
+	for ( const auto& g : l.gates )
+	{
+		const bool along_x = g.max_x - g.min_x > g.max_z - g.min_z;
+		l.blocks.push_back( { g, gate_height, wall_height, Paint::OuterWall, true, false } );    // 門の上の壁
+		constexpr float inset = 0.12f, width = 0.5f, out = 0.15f, height = wall_height + 2.f;
+		l.gate_doors.push_back( { along_x ? Rect{ g.min_x, g.min_z + inset, g.max_x, g.max_z - inset } : Rect{ g.min_x + inset, g.min_z, g.max_x - inset, g.max_z }, 0.f, gate_height - 0.1f, Paint::GateDoor } );
+		if ( along_x )
+		{
+			add_pillar( l, { g.min_x - width, g.min_z - out, g.min_x + 0.04f, g.max_z + out }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.max_x - 0.04f, g.min_z - out, g.max_x + width, g.max_z + out }, 0.f, height, Paint::Gate );
+			add_mark( l, { g.min_x + 0.02f, g.min_z + 0.02f, g.max_x - 0.02f, g.max_z + 4.f }, 0.f, 0.03f, Paint::Gate );
+		}
+		else
+		{
+			const float side = g.min_x > 0.f ? 1.f : -1.f;
+			add_pillar( l, { g.min_x - out, g.min_z - width, g.max_x + out, g.min_z + 0.04f }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.min_x - out, g.max_z - 0.04f, g.max_x + out, g.max_z + width }, 0.f, height, Paint::Gate );
+			add_mark( l, { side > 0.f ? g.min_x + 0.02f : g.min_x - 4.f, g.min_z + 0.02f, side > 0.f ? g.max_x + 4.f : g.max_x - 0.02f, g.max_z - 0.02f }, 0.f, 0.03f, Paint::Gate );
+		}
+		b.reserve( { g.min_x - 3.f, g.min_z - 3.f, g.max_x + 3.f, g.max_z + 3.f }, 0.f );
+	}
+
+	// --- 建物。段のあるものは、間の階段で上がれる ---
+	constexpr bool z = false;
+	for ( const auto& q : file.buildings ) { if ( ! q.court ) { b.add_building( q.cell_x, q.cell_z, q.along_x, q.levels, q.paint, q.skin, q.halls ); } }
+
+	// 中庭のある建物 : 屋根は幅 2.6m の輪。中へは、向かい合わない 2 つの通り道から入る
+	auto court = [&] ( int i, int j, Paint paint, Skin skin, bool opens_west )
+	{
+		constexpr float t = 2.6f;
+		const Rect r = Builder::cell_rect( i, j );
+		const Rect parts[] = { { r.min_x, r.min_z, r.max_x, r.min_z + t }, { r.min_x, r.max_z - t, r.max_x, r.max_z }, { r.min_x, r.min_z + t, r.min_x + t, r.max_z - t }, { r.max_x - t, r.min_z + t, r.max_x, r.max_z - t } };
+		b.add_mass( parts[ 0 ], 1, paint, skin, {} );
+		b.add_mass( parts[ 1 ], 1, paint, skin, { { 0, z, opens_west ? 1.5f : -1.5f } } );
+		b.add_mass( parts[ 2 ], 1, paint, skin, opens_west ? std::vector< Tunnel >{ { 0, true, -1.2f } } : std::vector< Tunnel >{} );
+		b.add_mass( parts[ 3 ], 1, paint, skin, opens_west ? std::vector< Tunnel >{} : std::vector< Tunnel >{ { 0, true, -1.2f } } );
+		for ( const auto& p : parts ) { b.roofs.push_back( { p, 1, i, j } ); }
+		add_mark( l, { r.min_x + t - 0.02f, r.min_z + t - 0.02f, r.max_x - t + 0.02f, r.max_z - t + 0.02f }, 0.f, 0.03f, Paint::Courtyard );
+		l.lookouts.push_back( { Builder::center( i ), 0.f, Builder::center( j ) } );
+	};
+	for ( const auto& q : file.buildings ) { if ( q.court ) { court( q.cell_x, q.cell_z, q.paint, q.skin, q.court == Side::West ); } }
+
+	// 広場の角の小さい建物
+	auto kiosk = [&] ( float cx, float cz, int level, Paint paint, Side side )
+	{
+		const Rect r = Builder::around( cx, cz, 3.5f );
+		b.add_mass( r, level, paint, facade, {} );
+		b.roofs.push_back( { r, level, cx < 0.f ? 2 : 4, cz < 0.f ? 2 : 4 } );
+		b.add_ground_stairs( r, level, side );
+	};
+	for ( const auto& q : file.kiosks ) { kiosk( q.x, q.z, q.level, q.paint, q.stairs ); }
+
+	// 地面から上がる外階段
+	for ( const auto& q : file.buildings )
+	{
+		if ( q.stairs ) { b.add_ground_stairs( q.court ? Builder::cell_rect( q.cell_x, q.cell_z ) : b.roof( q.cell_x, q.cell_z, 1 ).rect, 1, q.stairs->side, q.stairs->shift ); }
+	}
+
+	// --- 開始の塔（南西の角）。いちばん高く、町の全体と巡回が見渡せる。6 つの段を下りる。一度下りたら、上へは戻れない ---
+	{
+		const Rect cell = Builder::cell_rect( 0, 0 );
+		const float mx = ( cell.min_x + cell.max_x ) * 0.5f, dz = building * 2.f / 3.f;
+		constexpr int levels[ 3 ][ 2 ] = { { 6, 5 }, { 3, 4 }, { 2, 1 } };    // 南から北へ。小さい渦を描いて下りる
+		for ( int row = 0; row < 3; ++row )
+		{
+			for ( int column = 0; column < 2; ++column )
+			{
+				const Rect r = { column ? mx : cell.min_x, cell.min_z + dz * row, column ? cell.max_x : mx, cell.min_z + dz * ( row + 1 ) };
+				b.add_mass( r, levels[ row ][ column ], sw, facade, {} );
+				b.reserve( r, levels[ row ][ column ] * storey );
+				if ( levels[ row ][ column ] < 3 ) { b.roofs.push_back( { r, levels[ row ][ column ], 0, 0 } ); }
+			}
+		}
+		// 最後の段から飛び降りる所には、物を置かない
+		b.reserve( { cell.max_x, cell.min_z + dz * 1.6f, cell.max_x + 1.7f, cell.max_z + 1.7f }, 0.f );
+		b.reserve( { cell.min_x, cell.max_z, cell.max_x + 1.7f, cell.max_z + 1.7f }, 0.f );
+
+		// 手すり : 無傷で下りられる 1 段下の側だけ、開けておく
+		const float top = 6.f * storey, zn = cell.min_z + dz;
+		add_guard( l, { cell.min_x + 0.02f, cell.min_z + 0.02f, mx - 0.02f, cell.min_z + 0.07f }, top );
+		add_guard( l, { cell.min_x + 0.02f, cell.min_z + 0.09f, cell.min_x + 0.07f, zn - 0.09f }, top );
+		add_guard( l, { cell.min_x + 0.02f, zn - 0.07f, mx - 0.02f, zn - 0.02f }, top );
+		add_guard( l, { mx + 0.02f, cell.min_z + 0.02f, cell.max_x - 0.02f, cell.min_z + 0.07f }, 5.f * storey );
+		add_guard( l, { cell.max_x - 0.07f, cell.min_z + 0.09f, cell.max_x - 0.02f, zn - 0.02f }, 5.f * storey );
+		add_guard( l, { cell.max_x - 0.07f, zn + 0.02f, cell.max_x - 0.02f, zn + dz - 0.02f }, 4.f * storey );
+		l.spawn = { cell.min_x + 0.9f, top + 0.1f, cell.min_z + 0.9f };    // 屋上の角。町を向くと、目の前に、石の載った木箱が見える
+		add_first_stones( l, l.spawn.x + 1.55f, top, l.spawn.z + 1.55f );
+		l.spawn_yaw = 0.785f;
+		l.spawn_pitch = 0.32f;
+	}
+
+	// --- 広場の真ん中の赤い塔 ---
+	const float item_floor = item_level * storey, top_floor = beam_level * storey;
+	{
+		const Paint paint = Paint::Center;
+		b.add_mass( Builder::around( 0.f, 0.f, 8.f ), 1, paint, brick, { { 0, z, 2.f } } );    // 台。南北に通り抜けられる
+		b.roofs.push_back( { Builder::around( 0.f, 0.f, 8.f ), 1, 3, 3 } );
+		b.add_solid( Builder::around( 0.f, 0.f, 5.5f ), storey, item_floor, paint );
+		b.add_stairs( -5.2f, -8.9f, -8.f, 0, 1, false, 1 );       // 広場から台へ（西）
+		b.add_stairs( 0.2f, 8.f, 8.9f, 0, 1, false, -1 );          // 広場から台へ（東）
+		b.add_stairs( -5.35f, 5.5f, 6.4f, 1, 3, true, -1 );        // 台から、品物の階へ（北の面。広場から丸見え）
+
+		// 品物の部屋 : 西・東・南に入口、屋根に天窓
+		constexpr float t = 0.35f, r = 3.5f, door = 1.f;
+		const float y0 = item_floor, y1 = item_floor + door_height, roof_bottom = item_floor + storey - 0.3f, roof_top = item_floor + storey;
+		b.add_solid( { -r, r - t, r, r }, y0, roof_bottom, paint );
+		auto wall = [&] ( const Rect& a, const Rect& c, const Rect& opening )
+		{
+			b.add_solid( a, y0, roof_bottom, paint );
+			b.add_solid( c, y0, roof_bottom, paint );
+			b.add_solid( opening, y1, roof_bottom, paint );
+			add_door_frame( l, opening, door_height, y0 );
+		};
+		wall( { -r, -r, -door, -r + t }, { door, -r, r, -r + t }, { -door, -r, door, -r + t } );
+		wall( { -r, -r + t, -r + t, -door }, { -r, door, -r + t, r - t }, { -r, -door, -r + t, door } );
+		wall( { r - t, -r + t, r, -door }, { r - t, door, r, r - t }, { r - t, -door, r, door } );
+		const Rect hole = { 1.95f, 1.7f, 3.1f, 3.1f };    // てっぺんの縁から離し、いったん屋根に降りられるようにする
+		b.add_solid( { -r, -r, r, hole.min_z }, roof_bottom, roof_top, paint );
+		b.add_solid( { -r, hole.max_z, r, r }, roof_bottom, roof_top, paint );
+		b.add_solid( { -r, hole.min_z, hole.min_x, hole.max_z }, roof_bottom, roof_top, paint );
+		b.add_solid( { hole.max_x, hole.min_z, r, hole.max_z }, roof_bottom, roof_top, paint );
+
+		// てっぺん : 細い渡り道の終わり。1 段下りると屋根、その天窓から部屋へ下りられる
+		b.add_solid( Builder::around( 0.f, 0.f, 1.1f ), roof_top, top_floor, paint );
+		b.add_solid( Builder::around( 0.f, 0.f, 0.28f ), top_floor, 27.f, Paint::Tower );
+
+		add( l, { -1.85f, -0.35f, -1.15f, 0.35f }, 0.9f, Paint::Cover );
+		l.blocks.back().bottom = y0;
+		l.blocks.back().top = y0 + 0.9f;
+		l.blocks.back().blocks_path = false;
+		l.item = { -1.5f, y0 + 1.3f, 0.f };
+		b.reserve( Builder::around( 0.f, 0.f, 5.5f ), y0, 12.f );
+
+		// 仕掛け
+		auto beams = [&] ( const Rect& mark, float floor ) { for ( const float y : { 0.3f, 0.9f, 1.5f, 2.1f } ) { l.trap_marks.push_back( { mark, floor + y, floor + y + 0.05f, Paint::Trap, false, false } ); } };
+		l.traps.push_back( { { -door, -r - 0.25f, door, -r + 0.35f }, y0 + 2.4f, "鉄橋の入口のセンサー", y0 - 0.5f } );
+		beams( { -door + 0.02f, -r + 0.02f, door - 0.02f, -r + 0.07f }, y0 );
+		l.traps.push_back( { { -r + 0.5f, -1.2f, -r + 1.1f, 0.35f }, y0 + 0.25f, "西の入口の床スイッチ", y0 - 0.5f } );    // 北側に寄れば踏まない
+		l.trap_marks.push_back( { { -r + 0.5f, -1.2f, -r + 1.1f, 0.35f }, y0, y0 + 0.05f, Paint::Trap, false, false } );
+	}
+
+	// --- 高い道 ---
+	b.add_bridge( { -0.85f, -28.f + building, 0.85f, -5.5f }, item_floor );    // 南の屋上 → 品物の階の鉄橋
+	for ( const float pz : { -19.f, -11.f } ) { for ( const float px : { -0.7f, 0.62f } ) { add_mark( l, { px, pz, px + 0.08f, pz + 0.08f }, 0.f, item_floor - 0.14f, Paint::Iron ); } }
+
+	// 細い渡り道 : 高い塔（16m）→ 赤い塔のてっぺん。当たりは見えない箱、見た目はシーンが作って揺らす
+	auto beam = [&] ( const Rect& r )
+	{
+		l.beams.push_back( { r, top_floor } );
+		l.blocks.push_back( { r, top_floor - 0.16f, top_floor, Paint::Doorway, true, false, Skin::Auto, false } );
+		b.reserve( { r.min_x - 1.5f, r.min_z - 1.5f, r.max_x + 1.5f, r.max_z + 1.5f }, top_floor );
+	};
+	constexpr float bw = beam_width * 0.5f;
+	beam( { -28.f + building, -bw, -1.1f, bw } );
+	beam( { 1.1f, -bw, 28.f - building, bw } );
+	beam( { -bw, 1.1f, bw, 28.f - building } );
+
+	// 2・3 階の通路 : 同じ階の屋根や廊下を、路地の上でつなぐ橋
+	auto alley = [] ( int cell ) { return Rect{ Builder::center( cell ) + building, 0.f, Builder::center( cell + 1 ) - building, 0.f }; };
+	auto bridge_x = [&] ( int i, float at_z, int level ) { const Rect a = alley( i ); b.add_bridge( { a.min_x, at_z - 0.85f, a.max_x, at_z + 0.85f }, level * storey ); };
+	auto bridge_z = [&] ( int j, float at_x, int level ) { const Rect a = alley( j ); b.add_bridge( { at_x - 0.85f, a.min_x, at_x + 0.85f, a.max_x }, level * storey ); };
+	for ( const auto& q : file.bridges ) { if ( q.along_x ) { bridge_x( q.alley, q.at, q.level ); } else { bridge_z( q.alley, q.at, q.level ); } }
+
+	// --- 敵が跳び移る道・飛び降りる道 ---
+	for ( std::size_t i = 0; i < b.roofs.size(); ++i )
+	{
+		const Roof& a = b.roofs[ i ];
+		for ( std::size_t j = 0; j < b.roofs.size(); ++j )
+		{
+			const Roof& c = b.roofs[ j ];
+			const int drop = a.level - c.level;
+			if ( i == j || drop < 0 || drop > 1 || ( drop == 0 && j < i ) || ( a.cell_x == 0 && a.cell_z == 0 ) || ( c.cell_x == 0 && c.cell_z == 0 ) ) { continue; }
+			for ( const bool along_x : { true, false } )
+			{
+				const float gap = along_x ? c.rect.min_x - a.rect.max_x : c.rect.min_z - a.rect.max_z, back = along_x ? a.rect.min_x - c.rect.max_x : a.rect.min_z - c.rect.max_z;
+				const bool is_forward = gap > 2.f && gap < 3.f;
+				if ( ! is_forward && ! ( back > 2.f && back < 3.f ) ) { continue; }
+				const float low = along_x ? ( std::max )( a.rect.min_z, c.rect.min_z ) : ( std::max )( a.rect.min_x, c.rect.min_x ), high = along_x ? ( std::min )( a.rect.max_z, c.rect.max_z ) : ( std::min )( a.rect.max_x, c.rect.max_x );
+				if ( high - low < 2.f ) { continue; }
+
+				const float ea = along_x ? ( is_forward ? a.rect.max_x - 0.8f : a.rect.min_x + 0.8f ) : ( is_forward ? a.rect.max_z - 0.8f : a.rect.min_z + 0.8f );
+				const float ec = along_x ? ( is_forward ? c.rect.min_x + 0.8f : c.rect.max_x - 0.8f ) : ( is_forward ? c.rect.min_z + 0.8f : c.rect.max_z - 0.8f );
+				for ( const float k : { 0.5f, 0.3f, 0.7f, 0.15f, 0.85f } )
+				{
+					const float s = low + ( high - low ) * k, ya = a.level * storey, yc = c.level * storey;
+					const Point from = along_x ? Point{ ea, ya, s } : Point{ s, ya, ea }, to = along_x ? Point{ ec, yc, s } : Point{ s, yc, ec };
+					const bool is_near_bridge = std::any_of( b.bridged.begin(), b.bridged.end(), [&] ( const auto& q ) { return std::abs( q[ 2 ] - ya ) < 0.1f && drop == 0 && std::hypot( q[ 0 ] - ( from.x + to.x ) * 0.5f, q[ 1 ] - ( from.z + to.z ) * 0.5f ) < 6.f; } );
+					if ( is_near_bridge ) { break; }
+					if ( ! b.is_clear( Builder::around( from.x, from.z, 0.6f ), ya, ya + 2.f ) || ! b.is_clear( Builder::around( to.x, to.z, 0.6f ), yc, yc + 2.f ) || ! b.is_arc_free( from, to ) || ( drop == 0 && ! b.is_arc_free( to, from ) ) ) { continue; }
+					l.climbs.push_back( { to, from, drop == 0 ? Climb::Kind::Jump : Climb::Kind::Drop } );
+					b.reserve( Builder::around( from.x, from.z, 0.7f ), ya );
+					b.reserve( Builder::around( to.x, to.z, 0.7f ), yc );
+					break;
+				}
+			}
+		}
+
+		// 屋根 → 地面
+		if ( a.level > 2 || ( a.cell_x == 0 && a.cell_z == 0 ) ) { continue; }
+		const float mx = ( a.rect.min_x + a.rect.max_x ) * 0.5f, mz = ( a.rect.min_z + a.rect.max_z ) * 0.5f, y = a.level * storey;
+		const std::pair< Point, Point > ways[] = {
+			{ { a.rect.max_x - 0.7f, y, mz }, { a.rect.max_x + 1.25f, 0.f, mz } }, { { a.rect.min_x + 0.7f, y, mz }, { a.rect.min_x - 1.25f, 0.f, mz } },
+			{ { mx, y, a.rect.max_z - 0.7f }, { mx, 0.f, a.rect.max_z + 1.25f } }, { { mx, y, a.rect.min_z + 0.7f }, { mx, 0.f, a.rect.min_z - 1.25f } } };
+		for ( const auto& [ from, to ] : ways )
+		{
+			if ( std::abs( to.x ) > half - 0.7f || std::abs( to.z ) > half - 0.7f ) { continue; }
+			if ( ! b.is_clear( Builder::around( from.x, from.z, 0.6f ), y, y + 2.f ) || ! b.is_clear( Builder::around( to.x, to.z, 0.6f ), 0.05f, 2.f ) || ! b.is_arc_free( from, to ) ) { continue; }
+			l.climbs.push_back( { to, from, Climb::Kind::Drop } );
+			b.reserve( Builder::around( from.x, from.z, 0.7f ), y );
+			b.reserve( Builder::around( to.x, to.z, 0.7f ), 0.f );
+			break;
+		}
+	}
+
+	// --- 敵 ---
+	auto loop = [&] ( RobotKind kind, std::vector< Point > points )
+	{
+		for ( const auto& p : points ) { b.reserve( Builder::around( p.x, p.z, 1.f ), p.y ); }
+		EnemyPlan plan{ std::move( points ) };
+		plan.kind = kind;
+		l.enemies.push_back( std::move( plan ) );
+	};
+	for ( const auto& q : file.patrols )
+	{
+		std::vector< Point > points;
+		for ( const auto& [ px, pz ] : q.points ) { points.push_back( { px, q.floor * storey, pz } ); }
+		loop( q.kind, std::move( points ) );
+	}
+
+	auto sentry = [&] ( const Rect& area, std::vector< Post > posts )
+	{
+		// 持ち場から次の持ち場へはまっすぐ歩くので、間にも物を置かない
+		for ( std::size_t i = 0; i < posts.size(); ++i )
+		{
+			const Point &p = posts[ i ].position, &q = posts[ ( i + 1 ) % posts.size() ].position;
+			b.reserve( { ( std::min )( p.x, q.x ) - 0.8f, ( std::min )( p.z, q.z ) - 0.8f, ( std::max )( p.x, q.x ) + 0.8f, ( std::max )( p.z, q.z ) + 0.8f }, p.y );
+		}
+		l.enemies.push_back( { {}, area, std::move( posts ) } );
+	};
+	for ( const auto& q : file.sentries )
+	{
+		const Rect r = b.roof( q.cell_x, q.cell_z, q.level ).rect;
+		std::vector< Post > posts;
+		for ( const auto& w : q.posts ) { posts.push_back( { { w.x, q.level * storey, w.z }, w.yaw * radian, w.stay } ); }
+		sentry( { r.min_x + 0.6f, r.min_z + 0.6f, r.max_x - 0.6f, r.max_z - 0.6f }, std::move( posts ) );
+	}
+
+	// 門番 : 何があっても持ち場を離れない。鉄の台に立つ。通り方は、立つ所で変わる
+	//   向きを変えず、近づく道をすべて見ている : 空き缶・石・鐘などの音で目をそらさせ、その間に脇を抜ける。ほかの道は残っている
+	//   向きを変える                           : 見ていない間に通る
+	//   向きを変えず、片側だけを見ている       : 背中へ回り込む
+	auto guard = [&] ( const Point& p, std::vector< std::pair< float, float > > looks, float view_half_angle = 0.7854f )
+	{
+		EnemyPlan plan;
+		plan.kind = RobotKind::Gatekeeper;
+		plan.area = Builder::around( p.x, p.z, 0.6f );
+		plan.view_half_angle = view_half_angle;
+		for ( const auto& [ yaw, stay ] : looks ) { plan.posts.push_back( { p, yaw, stay } ); }
+		b.reserve( Builder::around( p.x, p.z, 1.1f ), p.y );
+		add_mark( l, Builder::around( p.x, p.z, 0.55f ), p.y, p.y + 0.035f, Paint::Iron );
+		l.enemies.push_back( std::move( plan ) );
+	};
+	for ( const auto& q : file.gatekeepers )
+	{
+		std::vector< std::pair< float, float > > looks;
+		for ( const auto& [ yaw, stay ] : q.looks ) { looks.push_back( { yaw * radian, stay } ); }
+		guard( { q.x, q.floor * storey, q.z }, std::move( looks ), q.view * radian );
+	}
+
+	// 門の内側の両脇の壁。外へ出るには、必ず門の前を通る
+	for ( const float side : { -2.3f, 2.3f } )
+	{
+		add( l, { 48.95f, file.east_gate + side - 0.15f, half, file.east_gate + side + 0.15f }, 3.2f, Paint::OuterWall );
+		add( l, { -half, file.west_gate + side - 0.15f, -48.95f, file.west_gate + side + 0.15f }, 3.2f, Paint::OuterWall );
+		add( l, { file.north_gate + side - 0.15f, 48.95f, file.north_gate + side + 0.15f, half }, 3.2f, Paint::OuterWall );
+	}
+	// --- 鐘 : 空き缶か石を当てると、遠くの敵まで引き寄せる。高い壁から腕木でつる ---
+	auto bell = [&] ( float wall_x, float wall_z, float y, float dx, float dz )
+	{
+		const float px = wall_x + dx * 0.75f, pz = wall_z + dz * 0.75f, half_x = std::abs( dx ) > 0.f ? 0.45f : 0.04f, half_z = std::abs( dz ) > 0.f ? 0.45f : 0.04f;
+		l.blocks.push_back( { { wall_x + dx * 0.45f - half_x + 0.f, wall_z + dz * 0.45f - half_z, wall_x + dx * 0.45f + half_x, wall_z + dz * 0.45f + half_z }, y, y + 0.08f, Paint::Iron, false, false } );
+		l.bells.push_back( { { px, y, pz }, 1.f, 2.6f, std::abs( dx ) > 0.f ? 0.f : 1.5708f } );
+		b.reserve( Builder::around( px, pz, 0.7f ), 2.f, y - 1.7f );    // 下から見上げる所にも、洗濯物などを置かない
+	};
+	for ( const auto& q : file.bells ) { const auto [ dx, dz ] = Builder::normal( q.facing ); bell( q.x, q.z, q.y, dx, dz ); }
+
+	// 赤い塔のてっぺんの大きな鐘 : 広場の屋根の見張りが、そろって塔の上を向く。広場の巡回と塔の門番にも聞こえる
+	{
+		constexpr float y = top_floor + 2.7f;
+		l.blocks.push_back( { { -0.06f, -1.5f, 0.06f, -0.26f }, y, y + 0.12f, Paint::Iron, false, false } );
+		l.bells.push_back( { { 0.f, y, -1.1f }, 1.8f, 3.65f, 1.5708f, true } );
+	}
+
+	// --- 瓶 : 石や空き缶を当てると割れ、近くの敵が音の方を向く。頭より高い棚に並べる ---
+	for ( const auto& q : file.bottle_shelves )
+	{
+		constexpr float step = 0.24f;
+		const float length = step * static_cast< float >( q.count - 1 );
+		const auto [ nx, nz ] = Builder::normal( q.facing );
+		l.blocks.push_back( { Builder::on_wall( q.x, q.z, q.facing, -0.16f, length + 0.16f, -0.02f, 0.20f ), q.y - 0.05f, q.y, Paint::Iron, false, false } );
+		for ( int i = 0; i < q.count; ++i )
+		{
+			const float s = step * static_cast< float >( i );
+			l.bottles.push_back( { { q.x + nx * 0.10f + std::abs( nz ) * s, q.y, q.z + nz * 0.10f + std::abs( nx ) * s }, nx, nz } );
+		}
+		b.reserve( Builder::on_wall( q.x, q.z, q.facing, -0.4f, length + 0.4f, -0.02f, 0.5f ), q.y - 0.3f, q.y + 0.8f );    // 見える所に、洗濯物や看板を掛けない
+	}
+
+	// --- 滑車 : 高い所から、遠くの屋根へ一気に滑り降りる。滑る音は聞こえる ---
+	auto zipline = [&] ( const Point& from, const Point& to )
+	{
+		constexpr float hang = 2.05f, hop = 0.45f;    // RideComponent と同じ
+		l.ziplines.push_back( { { from.x, from.y + hang + hop, from.z }, { to.x, to.y + hang, to.z } } );
+		constexpr int parts = 60;    // 滑る人が通る所には、何も置かない
+		for ( int n = 0; n <= parts; ++n )
+		{
+			const float t = static_cast< float >( n ) / parts;
+			b.reserve( Builder::around( from.x + ( to.x - from.x ) * t, from.z + ( to.z - from.z ) * t, 0.8f ), from.y + hop + ( to.y - from.y - hop ) * t - 0.4f );
+		}
+		for ( const bool is_start : { true, false } )
+		{
+			const Point& p = is_start ? from : to;
+			const float height = is_start ? hang + hop : hang;
+			// 柱は、通り道の脇に 2 本
+			const float dx = to.x - from.x, dz = to.z - from.z, length = std::hypot( dx, dz ), sx = -dz / length * 0.62f, sz = dx / length * 0.62f;
+			for ( const float side : { -1.f, 1.f } ) { l.blocks.push_back( { Builder::around( p.x + sx * side, p.z + sz * side, 0.04f ), p.y, p.y + height + 0.12f, Paint::Iron, false, false } ); }
+			l.rails.push_back( { { p.x - sx, p.y + height + 0.09f, p.z - sz }, { p.x + sx, p.y + height + 0.09f, p.z + sz }, 0.06f, 0.06f, 0.05f } );
+			b.reserve( Builder::around( p.x, p.z, 1.1f ), p.y );
+		}
+	};
+	for ( const auto& q : file.ziplines ) { zipline( { q.from_x, q.from_floor * storey, q.from_z }, { q.to_x, q.to_floor * storey, q.to_z } ); }
+
+	// --- 音の響く鉄板。近道の路地に敷く ---
+	auto noisy = [&] ( const Rect& r )
+	{
+		l.noisy_floors.push_back( r );
+		b.reserve( r, 0.f, 0.3f );
+		l.blocks.push_back( { { r.min_x + 0.045f, r.min_z + 0.045f, r.max_x - 0.045f, r.max_z - 0.045f }, 0.f, 0.04f, Paint::Cover, false, false, Skin::Tin } );
+	};
+	for ( const auto& r : file.noisy_floors ) { noisy( r ); }
+
+	// --- 隠れ場所 ---
+	auto part = [&] ( const Rect& r, float bottom, float top, bool is_solid, bool blocks_path, Skin skin ) { l.blocks.push_back( { r, bottom, top, Paint::Hideout, is_solid, blocks_path && bottom < 0.5f, skin } ); };
+	auto place = [&] ( HideoutKind kind, const Rect& r, const Point& exit, float y )
+	{
+		const float cx = ( r.min_x + r.max_x ) * 0.5f, cz = ( r.min_z + r.max_z ) * 0.5f;
+		const bool along_x = r.max_x - r.min_x > r.max_z - r.min_z;
+		Hideout h{ "", r, false, exit, exit };
+		h.kind = kind;
+		h.floor = y;
+		switch ( kind )
+		{
+		case HideoutKind::Bin:
+			part( { r.min_x + 0.03f, r.min_z + 0.03f, r.max_x - 0.03f, r.max_z - 0.03f }, y, y + 1.2f, true, true, Skin::Bin );
+			part( r, y + 1.2f, y + 1.32f, true, false, Skin::Tin );
+			part( { cx - 0.18f, cz - 0.05f, cx + 0.18f, cz + 0.05f }, y + 1.3f, y + 1.39f, false, false, Skin::Metal );
+			h.name = "ゴミ箱"; h.eye_height = 1.05f; h.has_lid = true;
+			break;
+
+		case HideoutKind::Boxes:
+			for ( int i = 0; i < 3; ++i )
+			{
+				auto piece = [&] ( float from, float to, float inset, float bottom, float top )
+				{
+					const Rect q = along_x ? Rect{ r.min_x + ( r.max_x - r.min_x ) * from + 0.01f, r.min_z + inset, r.min_x + ( r.max_x - r.min_x ) * to - 0.01f, r.max_z - inset * 0.7f } : Rect{ r.min_x + inset, r.min_z + ( r.max_z - r.min_z ) * from + 0.01f, r.max_x - inset * 0.7f, r.min_z + ( r.max_z - r.min_z ) * to - 0.01f };
+					part( q, bottom, top, false, bottom < 0.1f, Skin::Cardboard );
+				};
+				piece( i / 3.f, ( i + 1 ) / 3.f, 0.02f + 0.02f * i, y, y + 0.7f - 0.04f * i );
+				piece( i / 3.f + 0.04f, ( i + 1 ) / 3.f - 0.02f, 0.06f + 0.03f * i, y + 0.69f - 0.04f * i, y + 1.15f + ( i == 1 ? 0.2f : -0.1f * i ) );
+			}
+			h.name = "段ボールの束"; h.is_soft = true; h.inside = { cx, y + 0.05f, cz };
+			break;
+
+		case HideoutKind::Tin:
+		{
+			// 壁の前に立てた板 2 枚と、片方の脇の板。板の間と、開いている脇から外が見える。中から見るのも、この板そのもの
+			const float ox = exit.x - cx, oz = exit.z - cz;
+			auto sheet = [&] ( float from, float to, float depth, float top )
+			{
+				if ( std::abs( ox ) > std::abs( oz ) ) { const float px = ox > 0.f ? r.max_x - depth : r.min_x + depth - 0.06f; part( { px, r.min_z + ( r.max_z - r.min_z ) * from, px + 0.06f, r.min_z + ( r.max_z - r.min_z ) * to }, y, y + top, true, true, Skin::Tin ); }
+				else                                   { const float pz = oz > 0.f ? r.max_z - depth : r.min_z + depth - 0.06f; part( { r.min_x + ( r.max_x - r.min_x ) * from, pz, r.min_x + ( r.max_x - r.min_x ) * to, pz + 0.06f }, y, y + top, true, true, Skin::Tin ); }
+			};
+			sheet( 0.f, 0.46f, 0.06f, 1.9f );
+			sheet( 0.54f, 1.f, 0.14f, 2.1f );
+			const float gap = 0.36f;    // 脇の板と、前の板の間
+			if ( std::abs( ox ) > std::abs( oz ) ) { part( { r.min_x + ( ox > 0.f ? 0.03f : gap ), r.min_z, r.max_x - ( ox > 0.f ? gap : 0.03f ), r.min_z + 0.05f }, y, y + 1.8f, true, true, Skin::Tin ); }
+			else                                   { part( { r.min_x, r.min_z + ( oz > 0.f ? 0.03f : gap ), r.min_x + 0.05f, r.max_z - ( oz > 0.f ? gap : 0.03f ) }, y, y + 1.8f, true, true, Skin::Tin ); }
+			h.name = "トタン板の陰"; h.eye_height = 1.4f; h.inside = { cx, y + 0.05f, cz };
+			break;
+		}
+
+		case HideoutKind::Car:
+		{
+			auto put = [&] ( float a0, float b0, float a1, float b1, float bottom, float top, bool is_solid, bool blocks, Skin skin ) { part( along_x ? Rect{ cx + a0, cz + b0, cx + a1, cz + b1 } : Rect{ cx + b0, cz + a0, cx + b1, cz + a1 }, y + bottom, y + top, is_solid, blocks, skin ); };
+			put( -1.3f, -0.5f, 1.3f, 0.5f, 0.15f, 0.8f, true, true, Skin::Car );
+			put( -0.8f, -0.4f, 0.7f, 0.4f, 0.78f, 1.3f, true, false, Skin::Glass );
+			put( -0.84f, -0.44f, 0.74f, 0.44f, 1.3f, 1.36f, true, false, Skin::Metal );
+			for ( const float a : { -0.91f, 0.91f } ) { put( a - 0.2f, -0.47f, a + 0.2f, 0.53f, 0.f, 0.4f, false, false, Skin::Rubber ); }
+			for ( const float a : { -1.3f, 1.3f } )
+			{
+				put( a - 0.06f, -0.47f, a + 0.06f, 0.47f, 0.2f, 0.36f, false, false, Skin::Metal );
+				put( a - 0.015f, -0.43f, a + 0.015f, 0.43f, 0.40f, 0.75f, false, false, Skin::Tin );
+				for ( const float side : { -0.3f, 0.3f } ) { put( a - 0.03f, side - 0.1f, a + 0.03f, side + 0.1f, 0.46f, 0.62f, false, false, Skin::Lamp ); }
+			}
+			h.name = "壊れた車";
+			break;
+		}
+		}
+		l.hideouts.push_back( h );
+		b.reserve( { r.min_x - 0.1f, r.min_z - 0.1f, r.max_x + 0.1f, r.max_z + 0.1f }, y );
+		b.reserve( Builder::around( exit.x, exit.z, 0.5f ), y );
+	};
+
+	for ( const auto& q : file.hideouts )
+	{
+		constexpr float depth = 1.f, step_out = 0.55f;
+		const auto [ nx, nz ] = Builder::normal( q.facing );
+		const float y = q.floor * storey, out = depth * 0.5f + step_out;
+		place( q.kind, Builder::sized( q.x, q.z, std::abs( nx ) > 0.f ? depth : q.width, std::abs( nx ) > 0.f ? q.width : depth ), { q.x + nx * out, y + 0.05f, q.z + nz * out }, y );
+	}
+
+	// --- 中に入れない障害物。陰にはなるが、回り込まれると見つかる ---
+	{
+		for ( const auto& o : file.obstacles )
+		{
+			const Rect r = Builder::sized( o.x, o.z, o.size_x, o.size_z );
+			const float y = o.floor * storey;
+			b.reserve( { r.min_x - 0.1f, r.min_z - 0.1f, r.max_x + 0.1f, r.max_z + 0.1f }, y );
+			const bool along_x = r.max_x - r.min_x > r.max_z - r.min_z, is_long = ( std::max )( r.max_x - r.min_x, r.max_z - r.min_z ) > 2.f;
+			auto put = [&] ( float a0, float b0, float a1, float b1, float bottom, float top, Skin skin, Paint paint = Paint::Cover )    // 長い方・短い方を、それぞれ 0〜1 で
+			{
+				const float w = r.max_x - r.min_x, d = r.max_z - r.min_z;
+				const Rect q = along_x ? Rect{ r.min_x + w * a0, r.min_z + d * b0, r.min_x + w * a1, r.min_z + d * b1 } : Rect{ r.min_x + w * b0, r.min_z + d * a0, r.min_x + w * b1, r.min_z + d * a1 };
+				l.blocks.push_back( { q, y + bottom, y + top, paint, true, bottom < 0.05f && y < 0.01f, skin } );
+				l.obstacles.push_back( { q, y + bottom, y + top, Paint::Cover } );
+			};
+			switch ( o.kind )
+			{
+			case StageFile::ObstacleKind::Crates:
+				if ( is_long ) { put( 0.02f, 0.04f, 0.36f, 0.94f, 0.f, 0.86f, Skin::Auto ); put( 0.38f, 0.08f, 0.70f, 0.90f, 0.f, 0.78f, Skin::Auto ); put( 0.73f, 0.04f, 0.98f, 0.72f, 0.f, 0.62f, Skin::Auto ); put( 0.12f, 0.12f, 0.44f, 0.84f, 0.86f, 1.52f, Skin::Auto ); }
+				else           { put( 0.04f, 0.04f, 0.94f, 0.94f, 0.f, 0.84f, Skin::Auto ); put( 0.14f, 0.12f, 0.80f, 0.78f, 0.84f, 1.42f, Skin::Auto ); }
+				break;
+			case StageFile::ObstacleKind::Concrete:
+				if ( is_long ) { put( 0.02f, 0.10f, 0.49f, 0.70f, 0.f, 1.05f, Skin::Block ); put( 0.51f, 0.16f, 0.98f, 0.76f, 0.f, 1.05f, Skin::Block ); }
+				else           { put( 0.03f, 0.05f, 0.95f, 0.60f, 0.f, 1.05f, Skin::Block ); put( 0.10f, 0.62f, 0.78f, 0.95f, 0.f, 0.48f, Skin::Block ); }
+				break;
+			case StageFile::ObstacleKind::Bricks:
+				if ( is_long ) { put( 0.02f, 0.08f, 0.32f, 0.86f, 0.f, 1.10f, Skin::Auto, Paint::Chimney ); put( 0.35f, 0.08f, 0.65f, 0.86f, 0.f, 0.88f, Skin::Auto, Paint::Chimney ); put( 0.68f, 0.08f, 0.98f, 0.86f, 0.f, 1.04f, Skin::Auto, Paint::Chimney ); }
+				else           { put( 0.04f, 0.06f, 0.58f, 0.90f, 0.f, 1.10f, Skin::Auto, Paint::Chimney ); put( 0.61f, 0.10f, 0.96f, 0.84f, 0.f, 0.60f, Skin::Auto, Paint::Chimney ); }
+				break;
+			default:    // 外した室外機の山（屋根の上に置く）
+				for ( int i = 0; i < ( is_long ? 3 : 1 ); ++i )
+				{
+					const float from = is_long ? 0.02f + 0.33f * static_cast< float >( i ) : 0.08f, to = from + ( is_long ? 0.30f : 0.82f );
+					put( from, 0.06f, to, 0.44f, 0.f, 0.56f, Skin::Unit );
+					put( from, 0.50f, to, 0.88f, 0.f, 0.56f, Skin::Unit );
+					if ( i != 1 ) { put( from, 0.26f, to, 0.66f, 0.56f, 1.12f, Skin::Unit ); }
+				}
+				break;
+			}
+		}
+	}
+
+	// 近道の床スイッチ。壁ぎわを通れば踏まない
+	auto plate = [&] ( const Rect& r )
+	{
+		l.traps.push_back( { r, 0.25f, "近道の床スイッチ" } );
+		l.trap_marks.push_back( { r, 0.f, 0.05f, Paint::Trap, false, false } );
+	};
+	for ( const auto& r : file.floor_switches ) { plate( r ); }
+
+	// --- 広場の屋台。台の高さは、しゃがむと隠れられる ---
+	auto stall = [&] ( float cx, float cz, bool along_x, Skin cloth )
+	{
+		const float a = 1.2f, d = 0.35f;
+		const Rect counter = along_x ? Rect{ cx - a, cz - d, cx + a, cz + d } : Rect{ cx - d, cz - a, cx + d, cz + a };
+		const Rect canopy  = along_x ? Rect{ cx - a - 0.2f, cz - 0.9f, cx + a + 0.2f, cz + 0.9f } : Rect{ cx - 0.9f, cz - a - 0.2f, cx + 0.9f, cz + a + 0.2f };
+		if ( ! b.is_clear( { canopy.min_x - 0.4f, canopy.min_z - 0.4f, canopy.max_x + 0.4f, canopy.max_z + 0.4f }, 0.05f, 2.5f ) ) { return; }
+		add( l, counter, low_wall_height, Paint::Cover );
+		l.low_walls.push_back( counter );
+		l.blocks.push_back( { canopy, 2.35f, 2.42f, Paint::Cover, false, false, cloth } );
+		for ( const float px : { canopy.min_x + 0.05f, canopy.max_x - 0.11f } ) { for ( const float pz : { canopy.min_z + 0.05f, canopy.max_z - 0.11f } ) { l.blocks.push_back( { { px, pz, px + 0.06f, pz + 0.06f }, 0.f, 2.36f, Paint::Iron, false, false } ); } }
+		b.reserve( { canopy.min_x - 0.3f, canopy.min_z - 0.3f, canopy.max_x + 0.3f, canopy.max_z + 0.3f }, 0.f );
+	};
+	for ( const auto& q : file.stalls ) { stall( q.x, q.z, q.along_x, q.cloth ); }
+
+	// --- 路地の木箱と低い壁。屋根の上の煙突・室外機 ---
+	for ( const auto& q : file.boxes )
+	{
+		const Rect r = Builder::sized( q.x, q.z, q.size_x, q.size_z );
+		const float y = q.floor * storey;
+		switch ( q.kind )
+		{
+		case StageFile::BoxKind::Crate:   b.add_solid( r, y, y + 1.7f, Paint::Cover ); break;
+		case StageFile::BoxKind::LowWall: b.add_solid( r, y, y + low_wall_height, Paint::Chimney ); l.low_walls.push_back( r ); break;
+		case StageFile::BoxKind::Chimney: b.add_solid( r, y, y + 1.8f, Paint::Chimney ); break;
+		case StageFile::BoxKind::Unit:    b.add_solid( r, y, y + 0.95f, Paint::Cover, Skin::Unit ); break;
+		}
+	}
+
+	// --- 敵が探すときに見る所 ---
+	auto can_stand = [&] ( const Point& p ) { return b.is_clear( Builder::around( p.x, p.z, 0.55f ), p.y + 0.06f, p.y + 1.9f, false ) && b.has_floor( Builder::around( p.x, p.z, 0.3f ), p.y ); };
+	for ( const float a : { -48.8f, -42.f, -35.f, -28.f, -21.f, -14.f, -7.f, 0.f, 7.f, 14.f, 21.f, 28.f, 35.f, 42.f, 48.8f } )
+	{
+		for ( const float c : { -48.8f, -42.f, -35.f, -28.f, -21.f, -14.f, -7.f, 0.f, 7.f, 14.f, 21.f, 28.f, 35.f, 42.f, 48.8f } )
+		{
+			for ( const auto& [ dx, dz ] : { std::pair{ 0.f, 0.f }, { 0.6f, 0.f }, { -0.6f, 0.f }, { 0.f, 0.6f }, { 0.f, -0.6f } } )
+			{
+				const Point p{ a + dx, 0.f, c + dz };
+				if ( can_stand( p ) ) { l.lookouts.push_back( p ); break; }
+			}
+		}
+	}
+	for ( const auto& roof : b.roofs )
+	{
+		if ( roof.cell_x == 0 && roof.cell_z == 0 ) { continue; }
+		for ( const auto& [ u, v ] : { std::pair{ 0.25f, 0.25f }, { 0.75f, 0.75f }, { 0.25f, 0.75f }, { 0.75f, 0.25f } } )
+		{
+			const Point p{ roof.rect.min_x + ( roof.rect.max_x - roof.rect.min_x ) * u, roof.level * storey, roof.rect.min_z + ( roof.rect.max_z - roof.rect.min_z ) * v };
+			if ( can_stand( p ) ) { l.roof_lookouts.push_back( p ); }
+		}
+	}
+	for ( const auto& [ px, pz ] : { std::pair{ 4.5f, 0.f }, { -4.5f, 0.f }, { 0.f, -4.5f }, { 1.f, -1.5f } } ) { l.roof_lookouts.push_back( { px, item_floor, pz } ); }
+
+	// 上の階の廊下は、地上の見る所ではない
+	for ( auto i = l.lookouts.begin(); i != l.lookouts.end(); )
+	{
+		if ( i->y > 0.5f ) { l.roof_lookouts.push_back( * i ); i = l.lookouts.erase( i ); }
+		else { ++i; }
+	}
+
+	// --- 触れると音が鳴る空き缶と、窓辺の棚の植木鉢 ---
+	for ( const auto& q : file.cans ) { l.cans.push_back( { q.x, q.floor * storey, q.z } ); }
+	for ( const auto& q : file.pots )
+	{
+		constexpr float width = 0.6f, depth = 0.3f, top = 1.02f, into = 0.03f;
+		const auto [ nx, nz ] = Builder::normal( q.facing );
+		const Rect r = Builder::on_wall( q.x, q.z, q.facing, -width * 0.5f, width * 0.5f, -depth * 0.5f - into, depth * 0.5f );    // 棚は、壁に少し入れる
+		l.blocks.push_back( { r, top - 0.06f, top, Paint::Iron, false, false } );
+		l.pots.push_back( { { ( r.min_x + r.max_x ) * 0.5f + nx * 0.02f, top, ( r.min_z + r.max_z ) * 0.5f + nz * 0.02f }, nx, nz } );
+		b.reserve( r, 0.f );
+	}
+
+	// --- 落ちている道具（開始の塔の石は、もう置いた）---
+	for ( const auto& q : file.pickups ) { l.pickups.push_back( { { q.x, q.floor * storey, q.z }, q.kind } ); }
+
+	b.seed = file.decoration_seed;
+	// --- 飾り（当たりは無い）: 外壁の室外機、路地に渡した洗濯物、看板 ---
+	auto mark = [&] ( const Rect& r, float bottom, float top, Paint paint, Skin skin )
+	{
+		if ( b.is_clear( r, bottom, top ) ) { l.blocks.push_back( { r, bottom, top, paint, false, false, skin } ); }
+	};
+	for ( const auto& roof : std::vector< Roof >( b.roofs ) )
+	{
+		const Rect& r = roof.rect;
+		for ( int n = 0; n < roof.level * 3; ++n )
+		{
+			const float y = 2.75f + storey * static_cast< float >( n / 3 ) + ( n % 3 == 0 ? 0.f : b.random( -0.25f, 0.1f ) );
+			if ( y > roof.level * storey - 0.35f ) { continue; }
+			const Side side = static_cast< Side >( static_cast< int >( b.random( 0.f, 3.99f ) ) );
+			const bool is_x = side == Side::North || side == Side::South;
+			float s = is_x ? b.random( r.min_x + 0.5f, r.max_x - 1.3f ) : b.random( r.min_z + 0.5f, r.max_z - 1.3f );
+			{
+				// 窓にかからないよう、窓と窓の間に付ける
+				const float low = is_x ? r.min_x : r.min_z, length = is_x ? r.max_x - r.min_x : r.max_z - r.min_z;
+				const float windows = ( std::max )( 1.f, std::round( length / window_pitch ) );
+				if ( windows > 1.5f ) { s = low + std::clamp( std::round( ( s + 0.4f - low ) / length * windows ), 1.f, windows - 1.f ) * length / windows - 0.4f; }
+			}
+			constexpr float d0 = 0.004f, d1 = 0.34f, width = 0.8f;
+			const Rect unit = side == Side::North ? Rect{ s, r.max_z + d0, s + width, r.max_z + d1 } : side == Side::South ? Rect{ s, r.min_z - d1, s + width, r.min_z - d0 } : side == Side::East ? Rect{ r.max_x + d0, s, r.max_x + d1, s + width } : Rect{ r.min_x - d1, s, r.min_x - d0, s + width };
+			mark( unit, y - 0.3f, y + 0.25f, Paint::Cover, Skin::Unit );
+		}
+	}
+	constexpr Skin cloths[] = { Skin::ClothWhite, Skin::ClothRed, Skin::ClothWhite, Skin::ClothYellow };
+	for ( int i = 0; i < 6; ++i )
+	{
+		for ( int j = 0; j < 7; ++j )
+		{
+			// 2 階より高い建物に挟まれた路地に、綱を渡して干す
+			for ( const bool along_x : { true, false } )
+			{
+				const float lane = Builder::center( i ) + building, at = Builder::center( j ) + b.random( -4.5f, 4.5f ), y = 3.0f;
+				const Rect rope = along_x ? Rect{ lane, at, lane + 2.5f, at + 0.03f } : Rect{ at, lane, at + 0.03f, lane + 2.5f };
+				auto is_wall = [&] ( float px, float pz ) { return std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& q ) { return q.is_solid && q.rect.contains( px, pz ) && q.top >= storey - 0.1f && q.bottom < 2.6f && q.paint != Paint::StairTread; } ); };
+				const bool is_held = along_x ? is_wall( lane - 0.3f, at ) && is_wall( lane + 2.8f, at ) : is_wall( at, lane - 0.3f ) && is_wall( at, lane + 2.8f );
+				if ( ! is_held || ! b.is_clear( { rope.min_x + 0.01f, rope.min_z - 0.3f, rope.max_x - 0.01f, rope.max_z + 0.3f }, 2.1f, 3.4f ) ) { continue; }
+				l.blocks.push_back( { rope, y, y + 0.03f, Paint::Iron, false, false } );
+				for ( int n = 0; n < 3; ++n )
+				{
+					const float s = lane + 0.25f + 0.7f * static_cast< float >( n ), w = 0.45f + 0.1f * static_cast< float >( n % 2 ), h = 0.55f + 0.12f * static_cast< float >( ( n + i ) % 3 );
+					const Rect q = along_x ? Rect{ s, at + 0.005f, s + w, at + 0.022f } : Rect{ at + 0.005f, s, at + 0.022f, s + w };
+					l.blocks.push_back( { q, y - h, y + 0.02f, Paint::Cover, false, false, cloths[ ( n + i + j ) % 4 ] } );
+				}
+			}
+		}
+	}
+	// --- 町に何があったかを伝える物。ほかの物が決まった後に足す ---
+	for ( const auto& g : file.groups )
+	{
+		l.blocks.insert( l.blocks.end(), g.blocks.begin(), g.blocks.end() );
+		l.rails.insert( l.rails.end(), g.strips.begin(), g.strips.end() );
+		l.props.insert( l.props.end(), g.props.begin(), g.props.end() );
+		l.lights.insert( l.lights.end(), g.lights.begin(), g.lights.end() );
+		l.pickups.insert( l.pickups.end(), g.pickups.begin(), g.pickups.end() );
+	}
+
+	return l;
+}
+
+} // namespace blue_sky::chase_stage

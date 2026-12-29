@@ -15,13 +15,14 @@ namespace core::graphics::direct_3d_11
 class InstanceBuffer : public core::graphics::InstanceBuffer
 {
 public:
-	static constexpr int MAX_INSTANCES = 1024;
+	static constexpr size_t INITIAL_CAPACITY = 1024;	///< 初めの大きさ。足りなければ update が広げる
 	static constexpr int SLOT = 10; // t10 に対応
 
 private:
 	Direct3D11* direct_3d_;		///< バッファを作る・更新する先（作り手が渡す。以前は Direct3D11 の get_instance() から取っていた）
 	ID3D11Buffer* buffer_ = nullptr;
 	ID3D11ShaderResourceView* srv_ = nullptr;
+	size_t capacity_ = INITIAL_CAPACITY;
 	size_t current_count_ = 0;
 
 public:
@@ -49,7 +50,7 @@ public:
 	{
 		D3D11_BUFFER_DESC buffer_desc = {};
 		buffer_desc.Usage = D3D11_USAGE_DYNAMIC;
-		buffer_desc.ByteWidth = sizeof( Matrix ) * MAX_INSTANCES;
+		buffer_desc.ByteWidth = static_cast< UINT >( sizeof( Matrix ) * capacity_ );
 		buffer_desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
 		buffer_desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
 		buffer_desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
@@ -62,7 +63,7 @@ public:
 		srv_desc.Format = DXGI_FORMAT_UNKNOWN;
 		srv_desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
 		srv_desc.Buffer.FirstElement = 0;
-		srv_desc.Buffer.NumElements = MAX_INSTANCES;
+		srv_desc.Buffer.NumElements = static_cast< UINT >( capacity_ );
 
 		DIRECT_X_FAIL_CHECK( direct_3d_->getDevice()->CreateShaderResourceView( buffer_, &srv_desc, &srv_ ) );
 	}
@@ -75,9 +76,18 @@ public:
 	 */
 	void update( const Matrix* matrices, size_t count ) override
 	{
-		if ( count == 0 || count > MAX_INSTANCES )
+		if ( count == 0 )
 		{
 			return;
+		}
+
+		// 足りなければ広げる（以前は黙って前の中身のまま描き、別の物体の場所に重なって見えた）
+		if ( count > capacity_ )
+		{
+			while ( capacity_ < count ) { capacity_ *= 2; }
+			DIRECT_X_RELEASE( srv_ );
+			DIRECT_X_RELEASE( buffer_ );
+			create_buffer();
 		}
 
 		current_count_ = count;

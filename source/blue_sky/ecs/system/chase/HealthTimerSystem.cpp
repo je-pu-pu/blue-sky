@@ -18,7 +18,6 @@ void HealthTimerSystem::update()
 
 	if ( player.health.hit_flash > 0.f )  { player.health.hit_flash -= dt; }
 	if ( player.health.miss_flash > 0.f ) { player.health.miss_flash -= dt; }
-	if ( player.health.slow_timer > 0.f ) { player.health.slow_timer -= dt; }
 }
 
 } // namespace blue_sky::ecs

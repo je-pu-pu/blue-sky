@@ -110,6 +110,13 @@ public:
 	virtual void render_instanced( const Mesh*, uint_t, uint_t, const InstanceBuffer* ) const { }
 
 	/**
+	 * 自分の見た目のまま render_instanced でまとめて描けるか（core の RenderSystem 用。既定はできない）
+	 *
+	 * できないシェーダーの物体を RenderSystem がまとめて描くときは、陰影とテクスチャ 1 枚だけの lit_instanced で代わりに描く
+	 */
+	virtual bool can_render_instanced() const { return false; }
+
+	/**
 	 * 同じモデルの物体をまとめて描けるか（物体ごとの定数を、呼ぶ側が結んだ ObjectInstanceBuffer から読む。既定はできない）
 	 *
 	 * できるシェーダーは render_object_instances を実装し、render と同じ見た目を、物体ごとの定数を入れ物から読んで描く

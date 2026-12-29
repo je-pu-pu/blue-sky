@@ -1,9 +1,13 @@
 #pragma once
 
+#include <blue_sky/ai/EnemyPerception.h>
+
 #include <core/ecs/Component.h>
 #include <core/math/Vector.h>
 #include <core/type.h>
 
+#include <deque>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -36,11 +40,38 @@ struct ChaseRunComponent : public core::ecs::Component
 	float end_timer = 0.f;
 	core::math::Vector end_position;
 	std::size_t attacker = 0;						///< 最後に撃った・捕まえた敵（倒れたとき、そちらを向く）
-	string_t caught_text;							///< 捕まったときに出す文
+	string_t caught_text;							///< 捕まった・倒れた理由（ログに出す）
+
+	/// ある瞬間の、自分の視点と敵の様子（巻き戻して見せるための記録。ReplaySystem がためる）
+	struct Moment
+	{
+		struct EnemyPose { core::math::Vector position; float yaw = 0.f; ai::AlertState state = ai::AlertState::Unaware; bool is_down = false; };
+		float time = 0.f;
+		core::math::Vector eye;
+		float yaw = 0.f, pitch = 0.f;
+		std::vector< EnemyPose > enemies;			///< ChaseStageComponent::enemies と同順
+	};
+
+	/// 気づかれた瞬間。捕まった後に見せ直して、理由を文字なしで伝える。ロボットごとに覚え、捕まえた・撃ち倒した当人の分だけを見せる
+	struct Notice
+	{
+		bool is_valid = false;
+		core::math::Vector place;					///< 気づかれたときの、自分の足元
+		std::optional< std::size_t > enemy;			///< 気づいた敵。無ければ、仕掛けに触れた
+		bool is_heard = false;						///< 見られたのではなく、音を聞かれた
+		string_t sound;								///< 聞かれた音・仕掛けの警報（見られたなら空）
+		std::vector< Moment > after;				///< 気づかれた瞬間と、そのすぐ後（先頭が、気づかれた瞬間）
+	};
+	std::vector< Notice > notices;					///< ロボットが、自分の目や耳で気づいた瞬間（ChaseStageComponent::enemies と同順。仲間に知らされただけなら残さない）
+	Notice trap_notice;								///< 仕掛けに触れた瞬間
+	Notice notice;									///< 見せ直す分（負けたときに、上から選ぶ）
+	std::deque< Moment > recent;					///< いまの少し前まで
+	float clock = 0.f;								///< 記録の時計 (s)
+	std::vector< Moment > rewind;					///< 見せ直すときに、終わりから順にさかのぼる記録（先頭が、気づかれた瞬間）
+	bool  is_replaying = false;						///< 見せ直している間か（残り時間は end_timer。時間の割り振りは chase/Replay.h）
 
 	// 表示の残り時間 (s)
 	float escaped_timer = 0.f;						///< 「逃げ切った」
-	float caught_timer = 0.f;						///< 捕まった・倒れた理由
 	float fade_in_timer = 0.f;						///< 最初の位置へ戻った後、明るくなるまで
 
 	float quiet_timer = 0.f;						///< どちらかの敵がしゃべっていて、もう 1 体の独り言を待たせる残り時間 (s)

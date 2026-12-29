@@ -54,7 +54,10 @@ enum class Paint
 };
 
 /// 貼る模様。Auto は Paint から決める
-enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp };
+constexpr float storey_height = 3.2f;    ///< 建物の 1 階ぶんの高さ (m)
+constexpr float window_pitch  = 2.8f;    ///< 窓の横の間隔の目安 (m)。壁の幅に、割り切れる数だけ並べる
+
+enum class Skin { Auto, Facade, Bin, Tin, Cardboard, Car, Glass, Rubber, Metal, Lamp, Seat, Unit, ClothRed, ClothWhite, ClothYellow, Block };
 
 struct Block
 {
@@ -80,6 +83,8 @@ struct Rail
 {
 	Point low, high;        ///< 両端の、上の面の真ん中
 	float width, thickness, over;    ///< over : 両端から延ばす長さ
+	Paint paint = Paint::Iron;
+	Skin skin = Skin::Auto;
 };
 
 /// 屋根の見張りが立つ所。順に回り、着いたら yaw を中心にゆっくり見回す
@@ -95,8 +100,12 @@ struct Trap
 {
 	Rect rect;
 	float top;              ///< 足元がこの高さより上なら触れない（床は跳び越せる。光は飛べば越えられる）
-	const char* cause;      ///< 画面に出す理由
+	const char* cause;      ///< 気づかれた理由（ログに出す）
+	float bottom = -1.f;    ///< 足元がこの高さより下なら触れない（上の階にある仕掛け）
 };
+
+/// 隠れ場所の種類（中から見た形が違う。ChaseHideoutInterior.h）
+enum class HideoutKind { Bin, Car, Tin, Boxes };
 
 /// 入って隠れる所
 struct Hideout
@@ -108,6 +117,47 @@ struct Hideout
 	Point exit;         ///< 出入りする位置
 	float eye_height = 0.9f;    ///< 隠れている間の目の高さ（rect の真ん中から見る）
 	bool has_lid = false;       ///< ふたがあり、水平より上が見えないか
+	HideoutKind kind = HideoutKind::Bin;
+	float floor = 0.f;          ///< 置いてある床の高さ（rect の高さの基準。inside と exit の y は、これを足した値）
+};
+
+/// 落ちている道具。拾うと増える。寄り道した所・危ない所に置く
+struct Pickup
+{
+	enum class Kind { Stone, Firework, Smoke, Umbrella };
+
+	Point position;    ///< y は床の高さ
+	Kind kind = Kind::Stone;
+};
+
+/// 置いてあるだけの物（拾えず、当たりも無い）。町に何があったかを伝える
+struct Prop
+{
+	enum class Kind { ClosedUmbrella, OpenUmbrella, Pot, Can, Slingshot, Firework };
+
+	Point position;    ///< 模型の原点
+	Kind kind;
+	float yaw = 0.f, pitch = 0.f;
+	float scale = 1.f;
+};
+
+/// 光っている物のにじみ。from と to が同じなら、点の光
+struct Light
+{
+	Point from, to;
+	float r, g, b;
+	float radius;               ///< にじむ幅 (m)
+	bool  is_fed_by_item = false;    ///< 品物から電気をもらっているか（盗まれると消える）
+};
+
+/// つり下げた鐘。大きいほど、遠くまで聞こえるようにする
+struct Bell
+{
+	Point position;             ///< つり下げる所
+	float size = 1.f;           ///< 大きさ（路地の鐘が 1）
+	float loudness = 2.6f;      ///< 聞こえる距離（10m の何倍か）
+	float swing_yaw = 0.f;      ///< 揺れる向き（腕木に直角）
+	bool  is_great = false;     ///< 低く長く響く、塔の鐘か
 };
 
 /// 敵が屋根へ上がり下りする道の両端
@@ -124,8 +174,52 @@ struct Climb
 	std::optional< Point > via = std::nullopt;    ///< 途中で通る点
 };
 
+/// 触れると音が鳴る植木鉢や瓶。窓辺の棚や屋根の縁に置く
+struct Pot
+{
+	Point position;             ///< 底の真ん中
+	float fall_x, fall_z;       ///< 落ちていく向き
+};
+
+/// 敵 1 体の持ち場
+/// ロボットの種類。見た目（色・体の大きさ・持ち物）も分ける
+enum class RobotKind
+{
+	Gunner,        ///< 銃を撃つ : 見つけると足を止めて撃ち、弾が届かなくなると追う
+	Catcher,       ///< 撃たない : 銃を持たず、少し速い足で、すぐに捕まえに来る
+	Gatekeeper,    ///< 門番 : 何があっても持ち場を離れない。物音がすると、しばらくそちらへ目をそらす
+};
+
+struct EnemyPlan
+{
+	std::vector< Point > patrol;    ///< 歩いて回る所（見張りなら空）
+	Rect area{};                    ///< 見張りが歩ける屋根の範囲
+	std::vector< Post > posts;      ///< 見張りが順に立つ所。空でなければ、屋根の見張りか門番
+	RobotKind kind = RobotKind::Gunner;
+	float view_half_angle = 0.7854f;    ///< 見える範囲の、左右の半分の角度。見張りと門番に使う
+};
+
+/// 滑車の綱（ジップライン）。from から to へ滑り降りる。y は綱の高さ
+struct Zipline
+{
+	Point from, to;
+};
+
+/// 高い所に渡した、体の幅ほどの細い渡り道。風に押されて揺れ、落ちたら助からない
+struct Beam
+{
+	Rect rect;
+	float top;
+};
+
 struct Layout
 {
+	float half = 0.f;                   ///< 外壁の内側の 1 辺の半分
+	float escape_half = 0.f;            ///< ここより外へ出たら逃げ切り
+	const char* goal = "";              ///< 品物のある所（画面の文に使う）
+	float gate_time = 8.f;              ///< 警報で門が閉まっている時間 (s)
+	float alarm_radius = 0.f;           ///< 警報や「見つけた！」の声が、ほかの敵に届く距離 (m)。0 なら全員に届く
+
 	std::vector< Block > blocks;
 
 	/// 門（外壁の切れ目）。北・東・西の順
@@ -145,13 +239,23 @@ struct Layout
 	std::vector< Rect > stairs;         ///< 鉄の外階段の範囲（足音が変わる）
 	std::vector< Rect > noisy_floors;   ///< 歩いても音が響く鉄板
 
+	std::vector< Point > cans;          ///< 路地に落ちている空き缶（触れると転がる。拾って投げられる）。y は床の高さ
+	std::vector< Pot > pots;
+	std::vector< Pot > bottles;         ///< 石や缶を当てると割れる瓶。手の届かない棚に並べ、割れる音で敵の目をそらさせる
+	std::vector< Block > obstacles;     ///< blocks のうち、陰にはなるが中へは入れない障害物（数えるため）
+	std::vector< Pickup > pickups;      ///< 落ちている道具
+	std::vector< Prop > props;          ///< 置いてあるだけの物
+	std::vector< Beam > iron_floors;    ///< 鉄の橋（足音が変わる）
+
 	Rect crawl_hole{};                  ///< しゃがまないと通れない穴（敵は通れない）
 	std::vector< Rect > low_walls;      ///< しゃがむと隠れられる低い壁
 
-	Rect sentry_area;                   ///< 見張りが歩ける屋根の範囲
-	std::vector< Post > sentry_posts;
+	std::vector< EnemyPlan > enemies;
+	std::vector< Beam > beams;
+	std::vector< Light > lights;
+	std::vector< Bell > bells;
+	std::vector< Zipline > ziplines;
 
-	std::vector< Point > patrol;    ///< 敵の巡回。中央の建物の 2 つの入口の前で立ち止まり、中を確かめる
 	std::vector< Point > roof_lookouts;    ///< 敵が屋根に上がったときに、見て回る所
 	std::vector< Climb > climbs;           ///< 敵が屋根へ上がり下りする道（外階段と板）
 	std::vector< Point > lookouts;  ///< 屋根の上を探すときに立つ所の候補
@@ -201,6 +305,12 @@ inline void add( Layout& l, const Rect& r, float top, Paint paint, Skin skin = S
 	l.blocks.push_back( { r, 0.f, top, paint, true, true, skin } );
 }
 
+/// 柱や枠の箱 : 当たりがあり、通り抜けられない（道をふさぐほどの大きさではないので、歩ける所の計算には入れない）
+inline void add_pillar( Layout& l, const Rect& r, float bottom, float top, Paint paint )
+{
+	l.blocks.push_back( { r, bottom, top, paint, true, false } );
+}
+
 /// 見た目だけの箱（当たりも、道への影響も無い）
 inline void add_mark( Layout& l, const Rect& r, float bottom, float top, Paint paint )
 {
@@ -208,8 +318,9 @@ inline void add_mark( Layout& l, const Rect& r, float bottom, float top, Paint p
 }
 
 /// 入口の枠（左右の柱と上の梁）を、壁から少し出して付ける
-inline void add_door_frame( Layout& l, const Rect& opening, float height = door_height )
+inline void add_door_frame( Layout& l, const Rect& opening, float height = door_height, float base = 0.f )
 {
+	const float foot = base > 0.f ? base - 0.012f : 0.f;    // 上の階では、枠の底を床の面とずらす
 	constexpr float out = 0.08f, width = 0.15f, into = 0.02f;    // into : 壁の中へ少し入れて、面が重ならないようにする
 	const bool along_x = ( opening.max_x - opening.min_x ) > ( opening.max_z - opening.min_z );
 	Rect a = opening, b = opening, top = opening;
@@ -233,9 +344,9 @@ inline void add_door_frame( Layout& l, const Rect& opening, float height = door_
 		b.min_z = opening.max_z - width;
 	}
 
-	add_mark( l, a, 0.f, height, Paint::Doorway );
-	add_mark( l, b, 0.f, height, Paint::Doorway );
-	add_mark( l, top, height - width, height + 0.05f, Paint::Doorway );
+	add_pillar( l, a, foot, base + height, Paint::Doorway );
+	add_pillar( l, b, foot, base + height, Paint::Doorway );
+	add_mark( l, top, base + height - width, base + height + 0.05f, Paint::Doorway );
 }
 
 /// 中に入れる建物。入口は各辺に 1 つまで。hole があれば屋根に穴を開ける
@@ -326,6 +437,14 @@ inline void add_center_building( Layout& l, const Rect& r, float step_x, float s
 	}
 }
 
+/// 開始の所で、目の前の木箱に石を載せる
+inline void add_first_stones( Layout& l, float x, float floor, float z )
+{
+	constexpr float size = 0.24f, height = 0.42f;
+	l.blocks.push_back( { { x - size, z - size, x + size, z + size }, floor, floor + height, Paint::Cover, true, false } );
+	l.pickups.push_back( { { x, floor + height, z }, Pickup::Kind::Stone } );
+}
+
 /// 落ちるのを防ぐ低い手すり。見下ろす邪魔にならない高さ（ひざ）で、歩いては越えられず、跳べば越えられる。line は、屋根のふちに沿う細長い範囲
 inline void add_guard( Layout& l, const Rect& line, float floor )
 {
@@ -364,8 +483,8 @@ inline void add_plank( Layout& l, const Rect& r, const Point& low, const Point& 
 }
 
 /// 鉄の外階段。start から、x か z の大きい方へ上がる。段の数は高さから、長さは段の数から決まる。上の段の高さが屋根と同じになる
-/// 段の裏は空いている（見た目も当たりも、薄い踏み板だけ）。rail_side : 手すりを付ける側（進む向きに直角な軸の、-1 か 1）
-inline void add_stairs( Layout& l, float start, float side_min, float side_max, float height, bool along_x, int rail_side )
+/// base : 上りはじめる床の高さ。段の裏は空いている（見た目も当たりも、薄い踏み板だけ）。rail_side : 手すりを付ける側（進む向きに直角な軸の、-1 か 1）
+inline void add_stairs( Layout& l, float start, float side_min, float side_max, float height, bool along_x, int rail_side, float base = 0.f )
 {
 	constexpr float plate = 0.04f, nosing = 0.025f, post = 0.025f;    // 踏み板の厚さ・縁の出（段鼻）・支柱の太さの半分
 	const int count = static_cast< int >( std::ceil( height / stair_step ) );
@@ -376,11 +495,11 @@ inline void add_stairs( Layout& l, float start, float side_min, float side_max, 
 
 	for ( int i = 0; i < count; ++i )
 	{
-		const float from = start + stair_tread * i, top = rise * ( i + 1 );
-		l.blocks.push_back( { make_rect( from - nosing, from + stair_tread, side_min + 0.03f, side_max - 0.03f ), top - plate, top, Paint::StairTread, true, true } );
+		const float from = start + stair_tread * i, top = base + rise * ( i + 1 );
+		l.blocks.push_back( { make_rect( from - nosing, from + stair_tread, side_min + 0.03f, side_max - 0.03f ), top - plate, top, Paint::StairTread, true, base < 0.01f } );
 	}
 
-	auto make_point = [&] ( float i, float up, float side ) { const float p = start + stair_tread * ( i + 0.5f ), y = rise * ( i + 1.f ) + up; return along_x ? Point{ p, y, side } : Point{ side, y, p }; };
+	auto make_point = [&] ( float i, float up, float side ) { const float p = start + stair_tread * ( i + 0.5f ), y = base + rise * ( i + 1.f ) + up; return along_x ? Point{ p, y, side } : Point{ side, y, p }; };
 
 	// 段を両側から支える、斜めの鉄骨
 	const float last = count - 1.f;
@@ -398,7 +517,7 @@ inline void add_stairs( Layout& l, float start, float side_min, float side_max, 
 	add_post( last, -1.f, 0.88f );
 
 	// 地面から鉄骨を支える柱
-	for ( const float i : { last * 0.55f, last - 0.3f } ) { add_post( i, 0.f, -0.12f ); }
+	for ( const float i : { last * 0.55f, last - 0.3f } ) { add_post( i, base, -0.12f ); }
 }
 
 } // namespace detail
@@ -408,6 +527,9 @@ inline Layout make_layout()
 	using namespace detail;
 
 	Layout l;
+	l.half = inner_half;
+	l.escape_half = escape_half;
+	l.goal = "赤い塔の下の建物";
 
 	// --- 外壁 ---
 	constexpr float w0 = inner_half, w1 = inner_half + 0.6f;
@@ -441,15 +563,15 @@ inline Layout make_layout()
 		constexpr float width = 0.5f, out = 0.15f, height = 15.5f;
 		if ( along_x )
 		{
-			add_mark( l, { g.min_x - width, g.min_z - out, g.min_x + 0.04f, g.max_z + out }, 0.f, height, Paint::Gate );
-			add_mark( l, { g.max_x - 0.04f, g.min_z - out, g.max_x + width, g.max_z + out }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.min_x - width, g.min_z - out, g.min_x + 0.04f, g.max_z + out }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.max_x - 0.04f, g.min_z - out, g.max_x + width, g.max_z + out }, 0.f, height, Paint::Gate );
 			add_mark( l, { g.min_x + 0.02f, g.min_z + 0.02f, g.max_x - 0.02f, g.max_z + 4.f }, 0.f, 0.03f, Paint::Gate );
 		}
 		else
 		{
 			const float side = g.min_x > 0.f ? 1.f : -1.f;
-			add_mark( l, { g.min_x - out, g.min_z - width, g.max_x + out, g.min_z + 0.04f }, 0.f, height, Paint::Gate );
-			add_mark( l, { g.min_x - out, g.max_z - 0.04f, g.max_x + out, g.max_z + width }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.min_x - out, g.min_z - width, g.max_x + out, g.min_z + 0.04f }, 0.f, height, Paint::Gate );
+			add_pillar( l, { g.min_x - out, g.max_z - 0.04f, g.max_x + out, g.max_z + width }, 0.f, height, Paint::Gate );
 			add_mark( l, { side > 0.f ? g.min_x + 0.02f : g.min_x - 4.f, g.min_z + 0.02f, side > 0.f ? g.max_x + 4.f : g.max_x - 0.02f, g.max_z - 0.02f }, 0.f, 0.03f, Paint::Gate );
 		}
 	}
@@ -569,7 +691,7 @@ inline Layout make_layout()
 		part( r, 1.2f, 1.32f, true, false, Skin::Tin );
 		const float x = ( r.min_x + r.max_x ) * 0.5f, z = ( r.min_z + r.max_z ) * 0.5f;
 		part( { x - 0.18f, z - 0.05f, x + 0.18f, z + 0.05f }, 1.3f, 1.39f, false, false, Skin::Metal );    // ふたの取っ手
-		l.hideouts.push_back( { "ゴミ箱", r, false, exit, exit, 1.05f, true } );
+		l.hideouts.push_back( { "ゴミ箱", r, false, exit, exit, 1.05f, true, HideoutKind::Bin } );
 	};
 	bin( { -5.5f, -1.15f, -4.5f, -0.05f }, { -5.f, 0.05f, 0.5f } );
 	bin( { -2.f, -8.6f, -1.f, -7.5f },     { -2.6f, 0.05f, -8.05f } );
@@ -585,12 +707,12 @@ inline Layout make_layout()
 		part( { x - 0.015f, -12.93f, x + 0.015f, -12.07f }, 0.40f, 0.75f, false, false, Skin::Tin );    // 前と後ろの面
 		for ( const float z : { -12.8f, -12.2f } ) { part( { x - 0.03f, z - 0.1f, x + 0.03f, z + 0.1f }, 0.46f, 0.62f, false, false, Skin::Lamp ); }
 	}
-	l.hideouts.push_back( { "壊れた車", { -1.3f, -13.f, 1.3f, -12.f }, false, { 0.f, 0.05f, -11.3f }, { 0.f, 0.05f, -11.3f } } );
+	l.hideouts.push_back( { "壊れた車", { -1.3f, -13.f, 1.3f, -12.f }, false, { 0.f, 0.05f, -11.3f }, { 0.f, 0.05f, -11.3f }, 0.9f, false, HideoutKind::Car } );
 
-	// トタン板の陰（北東の建物の奥）。壁と板の間に入る
-	part( { 9.1f, 9.f, 9.65f, 9.06f }, 0.f, 1.9f, true, true, Skin::Tin );
-	part( { 9.6f, 9.08f, 10.1f, 9.14f }, 0.f, 2.1f, true, true, Skin::Tin );
-	l.hideouts.push_back( { "トタン板の陰", { 9.1f, 9.f, 10.1f, 10.1f }, false, { 9.6f, 0.05f, 9.65f }, { 8.6f, 0.05f, 9.5f }, 1.4f } );
+	// トタン板の陰（北東の建物の奥）。壁と板の間に入り、板の間と脇から外を見る。中から見るのも、この板そのもの
+	part( { 9.1f, 9.f, 9.56f, 9.06f }, 0.f, 1.9f, true, true, Skin::Tin );
+	part( { 9.65f, 9.08f, 10.1f, 9.14f }, 0.f, 2.1f, true, true, Skin::Tin );
+	l.hideouts.push_back( { "トタン板の陰", { 9.1f, 9.f, 10.1f, 10.1f }, false, { 9.6f, 0.05f, 9.65f }, { 8.6f, 0.05f, 9.5f }, 1.4f, false, HideoutKind::Tin } );
 
 	// 段ボールの束。敵はよけて歩き、人は入れる（当たりは無い）
 	auto boxes = [&] ( const Rect& r, const Point& exit )
@@ -601,7 +723,7 @@ inline Layout make_layout()
 		part( { r.min_x + 0.05f, r.min_z + 0.1f, r.max_x - 0.15f, r.min_z + d }, 0.7f, 1.15f, false, false, Skin::Cardboard );
 		part( { r.min_x + 0.12f, r.min_z + d + 0.1f, r.max_x - 0.05f, r.min_z + d * 2.f }, 0.66f, 1.35f, false, false, Skin::Cardboard );
 		part( { r.min_x + 0.03f, r.min_z + d * 2.f + 0.15f, r.max_x - 0.2f, r.max_z - 0.05f }, 0.62f, 1.05f, false, false, Skin::Cardboard );
-		l.hideouts.push_back( { "段ボールの束", r, true, { ( r.min_x + r.max_x ) * 0.5f, 0.05f, ( r.min_z + r.max_z ) * 0.5f }, exit } );
+		l.hideouts.push_back( { "段ボールの束", r, true, { ( r.min_x + r.max_x ) * 0.5f, 0.05f, ( r.min_z + r.max_z ) * 0.5f }, exit, 0.9f, false, HideoutKind::Boxes } );
 	};
 	boxes( { -13.f, -2.4f, -12.f, 0.2f }, { -11.5f, 0.05f, -1.1f } );    // 西の環。南西の屋根（4.6m）の下
 	boxes( { 12.f, -1.f, 13.f, 1.6f },    { 11.5f, 0.05f, 0.3f } );      // 東の環。北東の屋根（4.3m）の下。普通に落ちるとけがをする高さ
@@ -630,9 +752,43 @@ inline Layout make_layout()
 	l.noisy_floors = { { 1.f, 6.6f, 3.5f, 8.2f }, { 6.6f, -3.5f, 8.2f, -1.f } };
 	for ( const auto& r : l.noisy_floors ) { l.blocks.push_back( { { r.min_x + 0.03f, r.min_z, r.max_x - 0.03f, r.max_z }, 0.f, 0.04f, Paint::Cover, false, false, Skin::Tin } ); }
 
+	// --- 触れると音が鳴る物。近道に多く、遠回りの道には少ない。どれも、よく見れば避けられる ---
+	l.cans = {
+		{ -0.45f, 0.f, 4.95f }, { 2.6f, 0.f, 4.0f },                             // 中央の建物の北（いちばん近い入口の前）
+		{ 1.45f, 0.f, 9.2f }, { 2.9f, 0.f, 9.9f }, { 5.0f, 0.f, 11.2f },         // 北の路地 → 北の門
+		{ 9.3f, 0.f, -2.8f }, { 6.2f, 0.f, -1.5f },                              // 東の路地 → 東の門
+		{ 5.4f, 0.f, 9.3f },                                                     // 北東の建物の中
+		{ -2.9f, 0.f, -9.7f },                                                   // 南の路地
+	};
+	// 落ちている道具 : 石は開始の塔の上（目の前の木箱）と路地の隅、ほかは屋根の上と外周
+	add_first_stones( l, -6.2f, lookout_height, 4.35f );
+	for ( const Point& p : { Point{ 11.9f, 0.f, 3.9f }, Point{ -11.9f, 0.f, 4.6f }, Point{ 4.4f, 0.f, -11.9f }, Point{ -5.f, 0.f, 12.f } } ) { l.pickups.push_back( { p, Pickup::Kind::Stone } ); }
+	l.pickups.push_back( { { 9.7f, 4.3f, 4.8f }, Pickup::Kind::Firework } );      // 北東の屋根
+	l.pickups.push_back( { { 3.8f, 3.5f, -6.4f }, Pickup::Kind::Smoke } );        // 南の屋根
+	l.pickups.push_back( { { 9.6f, 4.3f, -9.6f }, Pickup::Kind::Umbrella } );     // 南東の屋根
+	l.pickups.push_back( { { -11.9f, 0.f, -4.f }, Pickup::Kind::Smoke } );        // 西の環
+	l.pickups.push_back( { { 11.9f, 0.f, -11.9f }, Pickup::Kind::Firework } );    // 南東の隅
+
+	// 窓辺の棚に置いた鉢 : 壁に寄って歩くと当たる。しゃがめば、棚の下を通れる
+	auto sill = [&] ( const Rect& r, float fall_x, float fall_z )
+	{
+		constexpr float top = 1.02f;
+		l.blocks.push_back( { r, top - 0.06f, top, Paint::Iron, false, false } );
+		l.pots.push_back( { { ( r.min_x + r.max_x ) * 0.5f + fall_x * 0.02f, top, ( r.min_z + r.max_z ) * 0.5f + fall_z * 0.02f }, fall_x, fall_z } );
+	};
+	sill( { 0.97f, 8.35f, 1.3f, 8.95f },     1.f, 0.f );     // 北の路地
+	sill( { 3.2f, 9.75f, 3.53f, 10.35f },   -1.f, 0.f );     // 北の路地の出口（向かいの壁）
+	sill( { 5.2f, 0.3f, 5.53f, 0.9f },      -1.f, 0.f );     // 内の環の東
+	sill( { 8.9f, -3.53f, 9.5f, -3.2f },     0.f, 1.f );     // 東の路地
+	sill( { 1.6f, -10.8f, 2.2f, -10.47f },   0.f, -1.f );    // 南の環
+	// 屋根の縁 : 縁から飛び降りると引っかける
+	l.pots.push_back( { { -0.7f, 3.f, 5.7f }, 0.f, -1.f } );         // 開始の屋根の、板のたもと
+	l.pots.push_back( { { 2.75f, center_rim_height, 1.6f }, 1.f, 0.f } );    // 中央の建物の低いふち
+
 	// --- 屋根の見張り。北東の屋根の端を往復し、天井の穴を見る時間と、東の門・南の屋根を見る時間が入れ替わる ---
-	l.sentry_area = { 5.9f, -0.6f, 10.1f, 10.1f };
-	l.sentry_posts = {
+	EnemyPlan sentry;
+	sentry.area = { 5.9f, -0.6f, 10.1f, 10.1f };
+	sentry.posts = {
 		{ { 6.1f, 4.3f, 4.8f },  -1.80f, 6.f },
 		{ { 6.1f, 4.3f, -0.4f }, -2.36f, 0.f },
 		{ { 9.9f, 4.3f, -0.4f },  3.14f, 6.f },
@@ -647,9 +803,12 @@ inline Layout make_layout()
 	l.passages.push_back( { -6.f, -4.f, -5.5f, -2.f } );       // 中庭への入口（内の環の側）
 	l.passages.push_back( { -10.5f, -5.2f, -10.1f, -3.5f } ); // 中庭への入口（外の環の側）
 
-	l.patrol = { { 4.25f, 0.f, -4.25f }, { 4.25f, 0.f, 4.25f }, { 0.f, 0.f, 4.25f }, { -4.25f, 0.f, 4.25f }, { -4.25f, 0.f, -4.25f }, { 0.f, 0.f, -4.25f } };
+	// 路地の巡回 : 中央の建物の 2 つの入口の前で立ち止まり、中を確かめる
+	const std::vector< Point > patrol = { { 4.25f, 0.f, -4.25f }, { 4.25f, 0.f, 4.25f }, { 0.f, 0.f, 4.25f }, { -4.25f, 0.f, 4.25f }, { -4.25f, 0.f, -4.25f }, { 0.f, 0.f, -4.25f } };
 
-	l.lookouts = l.patrol;
+	l.enemies = { { patrol }, sentry };    // 見る所が違うので、2 体とも見ていない時間ができる
+
+	l.lookouts = patrol;
 	for ( const float a : { -11.6f, -6.f, 0.f, 6.f, 11.6f } )
 	{
 		l.lookouts.push_back( { a, 0.f, 11.6f } );
@@ -695,7 +854,7 @@ inline Layout make_layout()
 		{ -4.6f, 4.6f, -6.3f }, { -4.8f, 4.6f, -9.f },                                          // 南西の屋根
 	};
 
-	l.spawn = { -5.88f, lookout_height + 0.1f, 3.88f };
+	l.spawn = { -7.35f, lookout_height + 0.1f, 5.5f };    // 塔の屋上の角。目の前に、石の載った木箱が見える
 	l.spawn_yaw = 2.36f;    // 中央（赤い塔）を向く（+z から +x へ 135 度）
 	l.spawn_pitch = 0.6f;    // 見下ろす
 

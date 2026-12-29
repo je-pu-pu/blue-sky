@@ -20,8 +20,8 @@ public:
 		{ ParameterType::COLOR, "shade",     0.5f },
 		{ ParameterType::FLOAT, "softness",  0.7f },
 		{ ParameterType::FLOAT, "near",      1.1f },
-		{ ParameterType::FLOAT, "padding_1", 0.f },		// 定数バッファの大きさを 16 の倍数にする
-		{ ParameterType::FLOAT, "padding_2", 0.f },
+		{ ParameterType::FLOAT, "depth_sample_count", 1.f },	// 画面の深度の、1 画素の標本の数（1 番と 2 番のどちらを読むか）
+		{ ParameterType::FLOAT, "padding", 0.f },		// 定数バッファの大きさを 16 の倍数にする
 	};
 
 	ParticleEffectShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "sprite", const char_t* effect_technique_name = "particle_effect" )

@@ -31,7 +31,7 @@ void EnemySearchSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) c
 {
 	if ( enemy.perception.downed ) { return; }
 
-	search( game, enemy );
+	if ( ! enemy.is_gatekeeper() ) { search( game, enemy ); }
 	watch_item( game, enemy );
 }
 
@@ -52,7 +52,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 
 	// 屋根にいると知ったら、上がってくる。上がれない屋根なら、そこが見える所へ回って撃つ
 	const bool is_on_roof = enemy.pursuit.known_position.y() > 2.f;
-	if ( ! enemy.sentry && is_searching && ! enemy.pursuit.is_roof_seen && is_on_roof && knows && pos.y() < 2.f && ! enemy.pursuit.is_reachable )
+	if ( ! enemy.is_lookout() && is_searching && ! enemy.pursuit.is_roof_seen && is_on_roof && knows && pos.y() < 2.f && ! enemy.pursuit.is_reachable )
 	{
 		enemy.perception.last_seen_position = find_lookout( game, enemy.pursuit.known_position, pos );
 	}
@@ -63,7 +63,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 		constexpr float give_up_time = 22.f, approach_limit = 40.f;
 		if ( enemy.pursuit.since_detected <= dt * 1.5f ) { enemy.pursuit.has_arrived = false; enemy.pursuit.search_time = enemy.pursuit.approach_time = enemy.pursuit.stuck_time = 0.f; enemy.pursuit.searched.clear(); enemy.pursuit.peek = SIZE_MAX; }    // たったいま見失った
 
-		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.sentry || is_on_roof || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
+		const bool can_walk_there = enemy.pursuit.is_reachable && ( ! enemy.is_lookout() || ( is_on_roof && enemy.pursuit.has_sensed ) || enemy.pursuit.was_chasing );    // 見張りが地面まで降りるのは、自分で見つけた相手を追うときだけ
 		if ( ! enemy.pursuit.has_arrived )
 		{
 			if ( can_walk_there && knows ) { enemy.perception.last_seen_position = enemy.pursuit.climb_goal.value_or( enemy.pursuit.known_position ); }
@@ -79,7 +79,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 		{
 			enemy.alert.awareness = ( std::max )( enemy.alert.awareness, 0.55f );
 			enemy.alert.search_timer = enemy.alert.search_duration;
-			if ( enemy.pursuit.has_arrived && ( can_walk_there || ( ! enemy.sentry && ! is_on_roof ) ) ) { search_around( game, enemy ); }
+			if ( enemy.pursuit.has_arrived && ( can_walk_there || ( ! enemy.is_lookout() && ! is_on_roof ) ) ) { search_around( game, enemy ); }
 		}
 		else
 		{
@@ -113,7 +113,7 @@ void EnemySearchSystem::watch_item( chase::Game& game, chase::Enemy& enemy ) con
 	};
 
 	// 入口の前から、台の方を向いて少し見ていると、品物が無いのに気づく（背を向けて通り過ぎるだけなら気づかない）
-	if ( ! enemy.sentry && run.has_item && ! run.is_alarm_raised && ( stage.item_position - pos ).length() < 5.2f
+	if ( ! enemy.is_lookout() && run.has_item && ! run.is_alarm_raised && ( stage.item_position - pos ).length() < 5.2f
 		&& ai::is_in_view_cone( eye, enemy.transform.transform.forward(), enemy.perception.cone, stage.item_position ) && is_clear( stage.item_position ) )
 	{
 		enemy.pursuit.empty_time += dt;
@@ -128,8 +128,6 @@ void EnemySearchSystem::watch_item( chase::Game& game, chase::Enemy& enemy ) con
 void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) const
 {
 	auto& stage = game.stage;
-	auto& run = game.run;
-	auto& player = game.player;
 
 	const Vector pos = enemy.transform.transform.get_position();
 	const float  dt  = time_manager_->get_delta_time();
@@ -141,7 +139,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	enemy.pursuit.look_timer += dt;
 	if ( enemy.pursuit.peek < stage.hideouts.size() )
 	{
-		// 隠れ場所の前に立って、中をのぞく。のぞき終わるまでに出れば、見られはするが、捕まらずに逃げられる
+		// 隠れ場所の前に立って、様子をうかがう。中は開けない（見られずに隠れた相手は、見つからない）
 		constexpr float peek_time = 2.6f;
 		const auto& h = stage.hideouts[ enemy.pursuit.peek ];
 		const float goal = std::atan2( ( h.rect.min_x + h.rect.max_x ) * 0.5f - pos.x(), ( h.rect.min_z + h.rect.max_z ) * 0.5f - pos.z() );
@@ -152,14 +150,6 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		enemy.transform.transform.set_rotation( turn );
 		if ( enemy.pursuit.look_timer <= dt * 1.5f ) { chase::say( game, enemy, "comeout" ); }
 		if ( enemy.pursuit.look_timer < peek_time ) { return; }
-
-		if ( player.hiding.phase == HidingComponent::Phase::Inside && player.hiding.hideout == enemy.pursuit.peek )
-		{
-			run.attacker = enemy.index;
-			run.alarm_cause = "隠れ場所をのぞかれた（同じ所に長く隠れていた）";
-			chase::fail_run( game );
-			return;
-		}
 	}
 	else
 	{
@@ -172,7 +162,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	}
 
 	// 次は、最後に見た所の近くで、まだ見ていない所のうち、歩いて一番近い所。
-	// 番号 : 地上の見る所 → 屋根の見る所 → 隠れ場所。追っていた相手を探すときだけ、隠れ場所の中も見る
+	// 番号 : 地上の見る所 → 屋根の見る所 → 隠れ場所。追っていた相手を探すときだけ、隠れ場所の前も見て回る
 	enemy.pursuit.look_timer = enemy.pursuit.stuck_time = 0.f;
 	enemy.pursuit.peek = SIZE_MAX;
 	constexpr float search_radius = 9.f;
@@ -182,7 +172,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( i < roofs )    { return stage.lookouts[ i ]; }
 		if ( i < hideouts ) { return stage.roof_lookouts[ i - roofs ]; }
 		const auto& e = stage.hideouts[ i - hideouts ].exit;
-		return Vector( e.x, 0.f, e.z );
+		return Vector( e.x, stage.hideouts[ i - hideouts ].floor, e.z );
 	};
 
 	std::size_t best = count;
@@ -191,7 +181,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	for ( std::size_t i = 0; i < count; ++i )
 	{
 		const Vector point = get_point( i );
-		if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > search_radius || ( point.y() > 2.f ) != ( enemy.pursuit.known_position.y() > 2.f ) ) { continue; }
+		if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > search_radius || std::abs( point.y() - enemy.pursuit.known_position.y() ) > 2.f ) { continue; }
 		if ( std::find( enemy.pursuit.searched.begin(), enemy.pursuit.searched.end(), i ) != enemy.pursuit.searched.end() || ! stage.navmesh->find_path( pos, point, path ) || path.empty() || ( path.back() - point ).length() > 1.2f ) { continue; }
 
 		float length = 0.f;
@@ -201,7 +191,8 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 		if ( i < hideouts && length < 1.5f ) { enemy.pursuit.searched.push_back( i ); continue; }    // いま立っている所
 		if ( i >= hideouts )
 		{
-			if ( enemy.pursuit.search_time < 7.f ) { continue; }    // まず、まわりを見て回る。長く隠れているほど、中をのぞかれやすくなる
+			if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > PursuitComponent::peek_radius ) { continue; }
+			if ( enemy.pursuit.search_time < 7.f ) { continue; }    // まず、まわりを見て回る
 			length *= 0.5f;                             // その後は、隠れ場所を先に見る
 		}
 		if ( length < best_length ) { best = i; best_length = length; }

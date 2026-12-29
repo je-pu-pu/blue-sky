@@ -1,0 +1,838 @@
+# 100m 四方の追いかけっこのステージ（enemy_ai_test_chase_large）。書き方は doc/追いかけっこのステージの書き方.md
+#
+# 上から見た形 : x は東が +、z は北が +（m）。真ん中が [ 0, 0 ]、外壁の内側は -50〜50
+#   区画 cell : 14m おきに 7 × 7。[ 0, 0 ] が南西の角、[ 6, 6 ] が北東の角。区画の真ん中は ( 番号 - 3 ) × 14
+#   階 floor・level : 1 階ぶんは 3.2m。floor = 0 は地面（省ける）、floor = 1 は 1 階の屋根の上
+#   向き : 度で書くものは、0 が北、90 が東、180 が南、-90 が西
+# 1 行が 1 つの物。行を消せば無くなり、行の頭に # を付ければ、しばらく外せる。書き間違えた行は飛ばし、理由をログに出す
+
+format = 1
+gate_time = 25           # 警報で門が閉まっている時間（秒）
+alarm_radius = 34        # 警報や「見つけた」の声が、ほかの敵に届く距離（m）
+decoration_seed = 124623811    # 飾り（壁の室外機・洗濯物）の散らばり方。数を変えると、置き直す
+gate = { north_x = 7, east_z = -21, west_z = 21 }    # 3 つの門の真ん中
+
+# 建物。levels は屋根の階で、2〜3 個並べると段のある建物になり、間に階段が付く（along の向きに、西から東・南から北の順）
+# halls : 通り抜けられる廊下。offset は真ん中からのずれ（m）。stairs : 地面から 1 階の屋根へ上がる外階段。shift は階段の始まる所（m）
+building = [
+	# 南から 1 列目
+	{ cell = [ 1, 0 ], levels = [ 1 ], wall = "south_west", skin = "facade", stairs = { side = "north" } },
+	{ cell = [ 2, 0 ], levels = [ 1, 2 ], along = "x", wall = "south_west", skin = "brick" },
+	{ cell = [ 3, 0 ], levels = [ 1 ], wall = "south_west", skin = "facade", halls = [ { floor = 0, along = "x" } ] },
+	{ cell = [ 4, 0 ], levels = [ 1, 3 ], along = "x", wall = "south_east", skin = "facade", halls = [ { floor = 1, along = "x", offset = 1.5 } ], stairs = { side = "north" } },
+	{ cell = [ 5, 0 ], levels = [ 3, 1 ], along = "x", wall = "south_east", skin = "facade", halls = [ { floor = 1, along = "x", offset = 1.5 } ] },
+	{ cell = [ 6, 0 ], levels = [ 1 ], wall = "south_east", skin = "brick", stairs = { side = "west" } },
+	# 南から 2 列目
+	{ cell = [ 0, 1 ], levels = [ 1, 2 ], along = "z", wall = "south_west", skin = "facade", stairs = { side = "east" } },
+	{ cell = [ 1, 1 ], levels = [ 2, 1 ], along = "x", wall = "south_west", skin = "brick", halls = [ { floor = 0, along = "x", offset = 2 } ] },
+	{ cell = [ 2, 1 ], levels = [ 1 ], wall = "south_west", skin = "facade", stairs = { side = "north" } },
+	{ cell = [ 3, 1 ], levels = [ 1, 3 ], along = "z", wall = "south_west", skin = "facade", stairs = { side = "east" } },    # 鉄橋のたもとの屋上
+	{ cell = [ 4, 1 ], levels = [ 2, 1 ], along = "z", wall = "south_east", skin = "brick" },
+	{ cell = [ 5, 1 ], court = "west", wall = "south_east", skin = "brick", stairs = { side = "south" } },    # 中庭のある建物
+	{ cell = [ 6, 1 ], levels = [ 2, 1 ], along = "z", wall = "south_east", skin = "facade" },
+	# 南から 3 列目
+	{ cell = [ 0, 2 ], levels = [ 2, 3 ], along = "z", wall = "south_west", skin = "brick" },
+	{ cell = [ 1, 2 ], levels = [ 2, 1 ], along = "x", wall = "south_west", skin = "facade", stairs = { side = "south" } },
+	{ cell = [ 5, 2 ], levels = [ 1, 2 ], along = "x", wall = "south_east", skin = "facade", halls = [ { floor = 0, along = "x" } ], stairs = { side = "north" } },
+	{ cell = [ 6, 2 ], levels = [ 1, 3 ], along = "z", wall = "south_east", skin = "brick", stairs = { side = "west" } },
+	# 南から 4 列目
+	{ cell = [ 0, 3 ], levels = [ 1 ], wall = "north_west", skin = "brick", stairs = { side = "north" } },
+	{ cell = [ 1, 3 ], levels = [ 1, 3, 5 ], along = "x", wall = "north_west", skin = "facade", stairs = { side = "west", shift = 3 } },    # 西の高い塔
+	{ cell = [ 5, 3 ], levels = [ 5, 3, 1 ], along = "x", wall = "north_east", skin = "facade", stairs = { side = "east", shift = 3 } },    # 東の高い塔
+	{ cell = [ 6, 3 ], levels = [ 1 ], wall = "north_east", skin = "facade", halls = [ { floor = 0, along = "z" } ] },
+	# 南から 5 列目
+	{ cell = [ 0, 4 ], levels = [ 1, 2 ], along = "z", wall = "north_west", skin = "facade", stairs = { side = "east" } },
+	{ cell = [ 1, 4 ], levels = [ 3, 2 ], along = "z", wall = "north_west", skin = "brick", halls = [ { floor = 0, along = "x" } ] },
+	{ cell = [ 5, 4 ], levels = [ 2 ], wall = "north_east", skin = "brick" },
+	{ cell = [ 6, 4 ], levels = [ 2, 1 ], along = "z", wall = "north_east", skin = "facade", stairs = { side = "west" } },
+	# 南から 6 列目
+	{ cell = [ 0, 5 ], levels = [ 1 ], wall = "north_west", skin = "brick", halls = [ { floor = 0, along = "x" } ], stairs = { side = "north" } },
+	{ cell = [ 1, 5 ], levels = [ 3, 1 ], along = "z", wall = "north_west", skin = "facade" },
+	{ cell = [ 2, 5 ], court = "east", wall = "north_west", skin = "brick", stairs = { side = "south", shift = 3 } },    # 中庭のある建物
+	{ cell = [ 3, 5 ], levels = [ 5, 3, 1 ], along = "z", wall = "north_east", skin = "facade", stairs = { side = "west", shift = -1.6 } },    # 北の高い塔
+	{ cell = [ 4, 5 ], levels = [ 1 ], wall = "north_east", skin = "brick", stairs = { side = "south" } },
+	{ cell = [ 5, 5 ], levels = [ 2, 3 ], along = "z", wall = "north_east", skin = "facade", halls = [ { floor = 1, along = "x" } ] },
+	{ cell = [ 6, 5 ], levels = [ 1 ], wall = "north_east", skin = "brick" },
+	# 南から 7 列目
+	{ cell = [ 0, 6 ], levels = [ 2, 1 ], along = "x", wall = "north_west", skin = "facade" },
+	{ cell = [ 1, 6 ], levels = [ 1 ], wall = "north_west", skin = "brick", stairs = { side = "south" } },
+	{ cell = [ 2, 6 ], levels = [ 1, 3 ], along = "z", wall = "north_west", skin = "facade", halls = [ { floor = 1, along = "x" } ] },
+	{ cell = [ 3, 6 ], levels = [ 1 ], wall = "north_east", skin = "brick" },
+	{ cell = [ 4, 6 ], levels = [ 1, 2 ], along = "x", wall = "north_east", skin = "facade" },
+	{ cell = [ 5, 6 ], levels = [ 1 ], wall = "north_east", skin = "facade", halls = [ { floor = 0, along = "z" } ], stairs = { side = "west" } },
+	{ cell = [ 6, 6 ], levels = [ 1, 2 ], along = "z", wall = "north_east", skin = "brick" },
+]
+
+# 広場の角の、7m 四方の小さい建物
+kiosk = [
+	{ at = [ -15, -15 ], level = 1, wall = "south_west", stairs = "west" },
+	{ at = [ 15, -15 ], level = 1, wall = "south_east", stairs = "south" },
+	{ at = [ -15, 15 ], level = 1, wall = "north_west", stairs = "north" },
+	{ at = [ 15, 15 ], level = 1, wall = "north_east", stairs = "east" },
+]
+
+# 路地に渡す橋。alley は小さい方の区画の番号（1 なら 1 と 2 の間）、at はもう一方の向きの位置（m）、level は高さ（階）
+bridge = [
+	{ along = "x", alley = 1, at = -44.5, level = 1 },    # 南の列の 2 階を、東へ
+	{ along = "x", alley = 3, at = -40.5, level = 1 },
+	{ along = "x", alley = 4, at = -40.5, level = 1 },    # 廊下から廊下へ
+	{ along = "x", alley = 5, at = -40.5, level = 1 },
+	{ along = "x", alley = 0, at = -24.5, level = 2 },
+	{ along = "x", alley = 0, at = -17, level = 2 },
+	{ along = "z", alley = 1, at = -31, level = 2 },
+	{ along = "x", alley = 0, at = -4, level = 1 },    # 西の塔のふもと
+	{ along = "x", alley = 5, at = -4, level = 1 },    # 東の塔のふもと
+	{ along = "z", alley = 3, at = -28.2, level = 3 },    # 西の塔の中ほど → 北西の屋上
+	{ along = "x", alley = 0, at = 17, level = 2 },
+	{ along = "x", alley = 5, at = 11, level = 2 },
+	{ along = "x", alley = 4, at = 24.95, level = 1 },    # 廊下は段ごとに別の位置に開く
+	{ along = "x", alley = 1, at = 40, level = 1 },
+	{ along = "x", alley = 3, at = 31.5, level = 1 },
+	{ along = "x", alley = 4, at = 30.7, level = 1 },    # 北東の廊下へ
+	{ along = "x", alley = 5, at = 30.7, level = 1 },
+	{ along = "x", alley = 1, at = 44.7, level = 1 },    # 北西の廊下へ
+	{ along = "x", alley = 2, at = 44.7, level = 1 },
+	{ along = "x", alley = 3, at = 44.7, level = 1 },
+	{ along = "z", alley = 5, at = 40, level = 1 },
+]
+
+# 歩いて回る敵。gunner は銃を撃ち、catcher は撃たずに速く追う
+patrol = [
+	{ kind = "gunner", points = [ [ 10.2, -10.2 ], [ 10.2, 10.2 ], [ -10.2, 10.2 ], [ -10.2, -10.2 ] ] },    # 広場
+	{ kind = "catcher", points = [ [ -35, -35 ], [ -7, -35 ], [ -7, -21 ], [ -35, -21 ] ] },    # 南西
+	{ kind = "gunner", points = [ [ 35, -21 ], [ 7, -21 ], [ 7, -35 ], [ 35, -35 ] ] },    # 南東
+	{ kind = "catcher", points = [ [ 7, 35 ], [ 7, 21 ], [ 35, 21 ], [ 35, 35 ] ] },    # 北東（北の門の前）
+	{ kind = "gunner", points = [ [ -35, 21 ], [ -7, 21 ], [ -7, 35 ], [ -35, 35 ] ] },    # 北西（西の門の前）
+	{ kind = "catcher", points = [ [ 35, 7 ], [ 21, 7 ], [ 21, -7 ], [ 35, -7 ] ] },    # 東の塔のまわり
+	{ kind = "catcher", floor = 3, points = [ [ 4.5, -4.5 ], [ 4.5, 4.5 ], [ -4.5, 4.5 ], [ -4.5, -4.5 ], [ -4.5, 4.5 ], [ 4.5, 4.5 ] ] },    # 品物の部屋の東・北・西を行き来する（南は、鉄橋の門番の持ち場）
+]
+
+# 屋根の見張り。posts は順に立つ所 : [ x, z, 向き（度）, 立ち止まる秒数 ]
+sentry = [
+	{ cell = [ 3, 1 ], level = 3, posts = [ [ 2.5, -23.45, 0, 6 ], [ -4.5, -23.75, -90, 6 ] ] },    # 鉄橋のたもと : 橋を見る時間と、西の屋根を見る時間
+	{ cell = [ 1, 4 ], level = 3, posts = [ [ -23.35, 11.25, 90, 6 ], [ -32.65, 11.25, 180, 5 ] ] },    # 北西の屋上 : 広場の西側と、西の塔
+	{ cell = [ 5, 4 ], level = 2, posts = [ [ 23.35, 10.25, -108.9, 6 ], [ 23.35, 18.65, -22.9, 5 ] ] },    # 東の屋根 : 広場の東側と、北の路地
+]
+
+# 門番。持ち場を離れない。looks は順に見る向き : [ 向き（度）, 秒数 ]。view は見える範囲の左右の半分（度。省くと 45）
+# 向きを変えないものは、音で目をそらさせるか、見ていない側から通る
+gatekeeper = [
+	{ at = [ -7.42, 7.42 ], floor = 1, looks = [ [ 135, 5 ] ], view = 63 },    # 外階段の口。台の角に立ち、西と北の両方の通り道を見続ける。背中は、北西の屋根から狙える
+	{ at = [ -2.7, -4.5 ], floor = 3, looks = [ [ 160.4, 5 ] ], view = 71.6 },    # 鉄橋の渡り終わり
+	{ at = [ 49.45, -21 ], looks = [ [ -90, 5 ] ], view = 75.1 },
+	{ at = [ -49.45, 21 ], looks = [ [ 90, 5 ] ], view = 75.1 },
+	{ at = [ 7, 49.45 ], looks = [ [ 180, 5 ] ], view = 75.1 },
+	{ at = [ -21, -25 ], looks = [ [ 180, 5 ] ], view = 63 },    # 南西。開始の塔から広場へ、いちばん近い道
+	{ at = [ -28, 7 ], looks = [ [ -90, 5 ] ], view = 63 },    # 西
+	{ at = [ 21, -28 ], looks = [ [ 180, 5 ] ], view = 63 },    # 南東
+	{ at = [ 21, 28 ], looks = [ [ 180, 5 ] ], view = 63 },    # 北東。広場から北の門と東へ
+	{ at = [ 2, 0 ], looks = [ [ 180, 5 ] ] },    # 塔の台の下の通り道。南だけを見続ける
+	{ at = [ -21, -7 ], looks = [ [ 0, 4 ], [ 90, 4 ], [ 180, 4 ], [ -90, 4 ] ] },    # 西の四つ辻。4 つの路地を順に見る
+]
+
+# 壁から腕木でつる鐘。石か缶を当てると、遠くの敵まで引き寄せる。wall は壁の面の上の点、y はつり下げる高さ（m）
+bell = [
+	{ wall = [ -22.25, 3 ], y = 5.2, facing = "east" },    # 西の塔の、広場側の壁（赤い塔の門番を引き離せる）
+	{ wall = [ 36.25, -10.5 ], y = 5.2, facing = "west" },    # 東の門の手前の路地
+	{ wall = [ 3, 22.25 ], y = 5.6, facing = "south" },    # 北の塔の、広場側の壁
+	{ wall = [ -33.75, -28 ], y = 4.6, facing = "west" },    # 南西の路地
+	{ wall = [ -36.25, 17 ], y = 2.9, facing = "east" },    # 西の門の手前の路地
+	{ wall = [ 8.25, 37 ], y = 2.9, facing = "west" },    # 北の門の手前の路地
+]
+
+# 瓶を並べた棚。石か缶を当てると割れ、近くの敵が音の方を向く。wall は最初の 1 本の後ろの壁、y は棚の高さ（m）
+bottle_shelf = [
+	{ wall = [ -19.75, -24.1 ], y = 2, facing = "west", count = 3 },    # 南西の門番の脇。割れると東の壁を向くので、西側を抜けられる
+]
+
+# 滑車。高い階から低い階へ滑り降りる
+zipline = [
+	{ from = [ -42.7, -45.3 ], from_floor = 6, to = [ 16.5, -42.6 ], to_floor = 3 },    # 開始の塔 → 南の列の 3 階。町へ入る、いちばん速い道
+	{ from = [ 5.05, 5.05 ], from_floor = 3, to = [ 25.2, 24.6 ], to_floor = 2 },    # 赤い塔の品物の階 → 北東の屋根。盗んだ後の、大胆な逃げ道
+	{ from = [ -4.6, 24 ], from_floor = 5, to = [ -25.6, 25 ], to_floor = 3 },    # 北の塔 → 北西の屋上（西の門の側へ）
+	{ from = [ 24, -4.95 ], from_floor = 5, to = [ 14, -30.6 ], to_floor = 2 },    # 東の塔 → 南の屋根
+]
+
+# 踏むと音の響く鉄板 : [ 西, 南, 東, 北 ]
+noisy_floor = [
+	{ rect = [ -22.25, -30, -19.75, -28.2 ] },
+	{ rect = [ 5.75, -29, 8.25, -27 ] },
+	{ rect = [ 19.75, -44, 22.25, -42 ] },
+	{ rect = [ 5.75, 39, 8.25, 41 ] },
+	{ rect = [ -36.25, 12, -33.75, 14 ] },
+	{ rect = [ 33.75, -3, 36.25, -1 ] },
+	{ rect = [ 1, -7.9, 3, -6 ] },    # 塔の下の通り道
+]
+
+# 踏むと警報の鳴る床スイッチ : [ 西, 南, 東, 北 ]。壁ぎわを通れば踏まない
+floor_switch = [
+	{ rect = [ -7.6, 44, -5.8, 45.2 ] },
+	{ rect = [ 43, -0.9, 43.6, 0.4 ] },
+	{ rect = [ 23, -14.4, 24.2, -13.4 ] },
+]
+
+# 入って隠れる所。bin（ゴミ箱）・boxes（段ボールの束。上から飛び込める）・tin（トタン板の陰）・car（壊れた車）
+# 壁ぎわに置き、facing は出入りする向き（壁と反対）。width は壁に沿った幅（m。省くと種類ごとの普通の幅）
+hideout = [
+	{ kind = "bin", at = [ -34.25, -43.36 ], facing = "west" },
+	{ kind = "car", at = [ 35.75, -39.55 ], facing = "west" },
+	{ kind = "bin", at = [ -0.09, -34.25 ], facing = "south" },
+	{ kind = "bin", at = [ -35.75, -15.48 ], facing = "east" },
+	{ kind = "tin", at = [ 21.75, -18.19 ], facing = "west" },
+	{ kind = "bin", at = [ -27.59, -6.25 ], facing = "south" },
+	{ kind = "bin", at = [ 23.9, 6.25 ], facing = "north" },
+	{ kind = "boxes", at = [ 45.8, -6.25 ], facing = "south" },
+	{ kind = "tin", at = [ -39.27, 7.75 ], facing = "south" },
+	{ kind = "bin", at = [ -40.32, 34.25 ], facing = "north" },
+	{ kind = "boxes", at = [ 27.16, 21.75 ], facing = "south" },
+	{ kind = "car", at = [ 42.94, 34.25 ], facing = "north" },
+	{ kind = "tin", at = [ -7.75, 40.77 ], facing = "east" },
+	{ kind = "boxes", at = [ 7.75, 44.09 ], facing = "west" },
+	{ kind = "tin", at = [ -9.89, 21.75 ], facing = "south" },
+	{ kind = "bin", at = [ -12.31, -11 ], facing = "north" },
+	{ kind = "car", at = [ -16.38, 11 ], facing = "south" },
+	{ kind = "bin", at = [ 6.37, 8.5 ], facing = "north" },
+	{ kind = "boxes", at = [ -48.25, -44.35 ], facing = "west" },
+	{ kind = "bin", at = [ -48.25, -29.4 ], facing = "west" },
+	{ kind = "boxes", at = [ -48.25, -3.72 ], facing = "west" },
+	{ kind = "bin", at = [ -49.5, 9.18 ], facing = "east" },
+	{ kind = "bin", at = [ -49.5, 32.43 ], facing = "east" },
+	{ kind = "bin", at = [ -48.25, 45.02 ], facing = "west" },
+	{ kind = "boxes", at = [ -40.52, 20.25 ], facing = "north" },
+	{ kind = "boxes", at = [ -20.25, -39.13 ], facing = "west" },
+	{ kind = "bin", at = [ -35.61, 49.5 ], facing = "south" },
+	{ kind = "bin", at = [ -21.75, 44.18 ], facing = "east" },
+	{ kind = "bin", at = [ -20.25, -27.3 ], facing = "west" },
+	{ kind = "boxes", at = [ -21.75, 26.09 ], facing = "east" },
+	{ kind = "bin", at = [ -10.43, 48.25 ], facing = "north" },
+	{ kind = "bin", at = [ -11.64, -48.25 ], facing = "south" },
+	{ kind = "bin", at = [ 1.93, 21.75 ], facing = "south" },
+	{ kind = "boxes", at = [ -0.8, -21.75 ], facing = "north" },
+	{ kind = "bin", at = [ 1.31, 35.75 ], facing = "south" },
+	{ kind = "bin", at = [ 2.68, -48.25 ], facing = "south" },
+	{ kind = "bin", at = [ 11, -13.61 ], facing = "west" },
+	{ kind = "boxes", at = [ 21.75, -1.82 ], facing = "west" },
+	{ kind = "bin", at = [ 20.25, -32.82 ], facing = "east" },
+	{ kind = "bin", at = [ 24.18, 34.25 ], facing = "north" },
+	{ kind = "bin", at = [ 34.25, -9.75 ], facing = "east" },
+	{ kind = "bin", at = [ 17.24, 48.25 ], facing = "north" },
+	{ kind = "boxes", at = [ 33.37, -49.5 ], facing = "north" },
+	{ kind = "bin", at = [ 34.25, 45.18 ], facing = "east" },
+	{ kind = "boxes", at = [ 35.75, -24.8 ], facing = "west" },
+	{ kind = "bin", at = [ 34.25, 26.45 ], facing = "east" },
+	{ kind = "boxes", at = [ 45.73, 6.25 ], facing = "north" },
+	{ kind = "boxes", at = [ 48.25, -39.65 ], facing = "east" },
+	{ kind = "bin", at = [ 48.25, -15.57 ], facing = "east" },
+	{ kind = "bin", at = [ 48.25, 18.79 ], facing = "east" },
+	{ kind = "boxes", at = [ 44.94, 48.25 ], facing = "north" },
+	{ kind = "boxes", at = [ 44.78, -27.15 ], floor = 1, facing = "north", width = 1.05 },
+	{ kind = "tin", at = [ -40.91, -14.85 ], floor = 2, facing = "south" },
+	{ kind = "boxes", at = [ -27.15, -11.7 ], floor = 1, facing = "east", width = 1.05 },
+	{ kind = "boxes", at = [ -26.49, 14.85 ], floor = 2, facing = "north", width = 1.05 },
+	{ kind = "boxes", at = [ 29.77, 27.15 ], floor = 2, facing = "south", width = 1.05 },
+	{ kind = "tin", at = [ -41.15, 45.65 ], floor = 1, facing = "east" },
+	{ kind = "tin", at = [ 45.08, 41.15 ], floor = 1, facing = "south" },
+]
+
+# 中に入れない障害物。陰にはなるが、回り込まれると見つかる。crates（木箱）・concrete・bricks・units（外した室外機。屋根の上）
+obstacle = [
+	{ kind = "crates", at = [ -20.25, -44.94 ], size = [ 1, 2.6 ] },
+	{ kind = "concrete", at = [ -6.25, -45.28 ], size = [ 1, 1.05 ] },
+	{ kind = "bricks", at = [ 7.75, -37.43 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ 21.75, -40.06 ], size = [ 1, 2.6 ] },
+	{ kind = "concrete", at = [ -40.03, -21.75 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ -31.64, -21.75 ], size = [ 2.6, 1 ] },
+	{ kind = "crates", at = [ -7.75, -32.43 ], size = [ 1, 1.05 ] },
+	{ kind = "concrete", at = [ 16.21, -34.25 ], size = [ 2.6, 1 ] },
+	{ kind = "bricks", at = [ 38.54, -34.25 ], size = [ 2.6, 1 ] },
+	{ kind = "crates", at = [ -31.46, -7.75 ], size = [ 2.6, 1 ] },
+	{ kind = "concrete", at = [ 38.29, -20.25 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ -45.32, -6.25 ], size = [ 2.6, 1 ] },
+	{ kind = "crates", at = [ -23.72, 7.75 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ 34.25, 11.84 ], size = [ 1, 2.6 ] },
+	{ kind = "bricks", at = [ 37.54, 7.75 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ -30.03, 21.75 ], size = [ 2.6, 1 ] },
+	{ kind = "concrete", at = [ 6.25, 25.02 ], size = [ 1, 1.05 ] },
+	{ kind = "bricks", at = [ 17.23, 21.75 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ -35.75, 46.6 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ -21.75, 38.76 ], size = [ 1, 2.6 ] },
+	{ kind = "bricks", at = [ -2.29, 35.75 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ 31.98, 35.75 ], size = [ 2.6, 1 ] },
+	{ kind = "concrete", at = [ 35.75, 39.81 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ 28, -30.65 ], size = [ 2.6, 1 ] },
+	{ kind = "crates", at = [ 13.8, -11 ], size = [ 2.6, 1 ] },
+	{ kind = "concrete", at = [ 11, 13.69 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ -48.25, -37.88 ], size = [ 1, 2.6 ] },
+	{ kind = "crates", at = [ -39.73, -48.25 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ -46.41, -48.25 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ -48.25, -11.78 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ -48.25, 12.64 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ -49.5, 37.49 ], size = [ 1, 2.6 ] },
+	{ kind = "bricks", at = [ -26.16, -34.25 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ -35.75, 40.77 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ -20.25, -30.57 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ -24.38, 20.25 ], size = [ 2.6, 1 ] },
+	{ kind = "crates", at = [ -7.75, -23.86 ], size = [ 1, 2.6 ] },
+	{ kind = "concrete", at = [ 2.47, -21.75 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ 12.19, -48.25 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ 13.91, 49.5 ], size = [ 2.6, 1 ] },
+	{ kind = "concrete", at = [ 15.55, -48.25 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ 21.75, 31.17 ], size = [ 1, 2.6 ] },
+	{ kind = "crates", at = [ 20.25, 46 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ 24.48, -48.25 ], size = [ 2.6, 1 ] },
+	{ kind = "bricks", at = [ 49.5, -44.69 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ 40.28, 20.25 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ 48.25, 43.45 ], size = [ 1, 2.6 ] },
+	{ kind = "bricks", at = [ 43.99, -35.75 ], size = [ 1, 1 ] },
+	{ kind = "crates", at = [ 48.25, -26.06 ], size = [ 1, 1 ] },
+	{ kind = "concrete", at = [ 45.91, 20.25 ], size = [ 1, 1 ] },
+	{ kind = "bricks", at = [ 38.8, 48.25 ], size = [ 1, 1 ] },
+	{ kind = "units", at = [ -14.85, -38.99 ], size = [ 1, 1.05 ], floor = 1 },
+	{ kind = "units", at = [ -39.66, -28.85 ], size = [ 1.05, 1 ], floor = 1 },
+	{ kind = "units", at = [ 16.05, -27.15 ], size = [ 1.05, 1 ], floor = 1 },
+	{ kind = "units", at = [ -39.23, 13.15 ], size = [ 1.05, 1 ], floor = 1 },
+	{ kind = "units", at = [ 45.87, 14.85 ], size = [ 1.05, 1 ], floor = 1 },
+	{ kind = "units", at = [ 13.15, 46.48 ], size = [ 1, 1.05 ], floor = 1 },
+]
+
+# 1 つずつの箱。crate（高さ 1.7m の木箱）・low_wall（しゃがむと隠れられる低い壁）・chimney（煙突）・unit（屋根の上の室外機）
+box = [
+	{ kind = "crate", at = [ -30.4, -48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -18.64, -48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -17.95, -35.75 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -7.9, -38.43 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 3.2, -35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 9.49, -48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 7.75, -44.33 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 20.1, -45.82 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 21.75, -36.88 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 30.22, -35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 40.53, -48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 46.01, -35.75 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -37.73, -34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -45.28, -21.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -35.75, -24.05 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ -23.29, -34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -12.19, -34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -8.64, -21.75 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -6.1, -29.42 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ -4.16, -21.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -6.25, -26.96 ], size = [ 1, 0.12 ] },
+	{ kind = "low_wall", at = [ 20.25, -30.34 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 7.9, -23.32 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 7.75, -25.83 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 35.9, -31.37 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 43.85, -21.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 40.89, -21.75 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -48.1, -17.06 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -42.42, -20.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -41.1, -7.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -34.1, -18.15 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ -24.44, -7.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -21.75, -11.94 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 25.16, -20.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 21.75, -11.04 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 32.72, -7.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 31.74, -20.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ 35.9, -12.28 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -35.75, 5.09 ], size = [ 1, 0.12 ] },
+	{ kind = "low_wall", at = [ -30.51, 6.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -21.9, 4.64 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 21.9, 4.64 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 21.75, 1.72 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 28.72, 6.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 29.69, -6.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ 34.1, 4.78 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 31, 6.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ 48.1, -3.37 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 38.71, -6.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -35.9, 15.44 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -45.84, 20.25 ], size = [ 0.12, 1 ] },
+	{ kind = "low_wall", at = [ -25.88, 7.75 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ 30.85, 20.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 23.22, 20.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ 48.1, 9.69 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 43.35, 20.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -35.9, 31.14 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -37.24, 34.25 ], size = [ 0.12, 1 ] },
+	{ kind = "crate", at = [ -34.1, 23.96 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ -23.31, 34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -6.1, 25.19 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -6.25, 22.72 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 6.1, 28.91 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 6.1, 32.32 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 14.85, 34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 21.9, 25.55 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 27.93, 34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 34.25, 31.11 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 35.9, 23.71 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ -43.01, 48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -30.26, 48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -34.25, 36.65 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ -13.39, 35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -16.76, 48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ -20.25, 46.89 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 6.1, 38.14 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 9.18, 35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 18.09, 35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 31.4, 48.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 21.75, 43.57 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 38.07, 35.9 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 32.81, -34.1 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 21.9, -23.18 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 21.9, -25.81 ], size = [ 0.7, 1.2 ] },
+	{ kind = "crate", at = [ 30.8, -27.07 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ 34.25, -29.4 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ -12.95, 25.2 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ -20.1, 32.11 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -9.42, 34.25 ], size = [ 0.12, 1 ] },
+	{ kind = "low_wall", at = [ -16.65, 28.81 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ -17.32, -18.85 ], size = [ 1.2, 0.7 ] },
+	{ kind = "crate", at = [ 17.33, -11.15 ], size = [ 1.2, 0.7 ] },
+	{ kind = "low_wall", at = [ 11, -15.87 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ -11.15, 16.84 ], size = [ 0.7, 1.2 ] },
+	{ kind = "low_wall", at = [ -11, 13.01 ], size = [ 1, 0.12 ] },
+	{ kind = "crate", at = [ 11.15, 16.44 ], size = [ 0.7, 1.2 ] },
+	{ kind = "chimney", at = [ -30.52, -44.74 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -31.1, -41.74 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -18.16, -42.41 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "chimney", at = [ -10.53, -40.84 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -11.42, -46.29 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 2.7, -44.52 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -0.97, -42.02 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 10.82, -41.69 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 10.57, -45.21 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 16.9, -44.97 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ 16.67, -38.99 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ 26.46, -41.72 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ 23.56, -46.27 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ 31.14, -38.98 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 31.34, -41.33 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 41.25, -46.46 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 44.41, -46.06 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -42.08, -31.57 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -39.37, -31.77 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -45.99, -26.57 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -43.01, -25.94 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -31.6, -26.39 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -31.39, -31.05 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -23.81, -24.68 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -24.13, -30.72 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -14.65, -30.1 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -13.16, -23.45 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -0.75, -31.39 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 3.18, -32.17 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 0.66, -25.38 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ -2.59, -25.22 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ 10.43, -31.08 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 17.46, -28.88 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 17.76, -23.5 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 14.07, -23.93 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 39.2, -31.88 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 42.89, -31.02 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 43.21, -24.81 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 38.38, -23.69 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -41.27, -17.53 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -46.23, -17.62 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -38.48, -12.99 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ -42.12, -11.78 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ -31.41, -12.62 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -29.03, -17.75 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -23.88, -15.98 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -24.79, -12.85 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 23.8, -11.64 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 24.15, -15.67 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 29.63, -17.13 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 30.74, -13.88 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 43.32, -17.85 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 39.36, -18.33 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 46.09, -10.47 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ 40.09, -10.44 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ -42.31, 3.15 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -38.36, -4.13 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -31.72, 3.49 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "chimney", at = [ -28.13, 3.64 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "chimney", at = [ 38.23, 1.48 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 39.51, 4.45 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -37.65, 9.75 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -45.96, 9.54 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -43.77, 16.35 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -40.54, 16.79 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -24.52, 12.5 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ -32.43, 13.08 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ -31.22, 17.3 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -23.84, 18.26 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 25.2, 14.59 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 31.5, 11.95 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 43.19, 13.05 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 39.23, 12.57 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 40.92, 17.73 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 38.65, 17.41 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -41.8, 31.75 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -45.51, 26.09 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -27.74, 25.95 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ -30.01, 23.54 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ -27.21, 31.23 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -29.59, 31.45 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 14.88, 28.25 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 13.27, 25.72 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 31.37, 23.63 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 28.35, 24.48 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 29.34, 32.41 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ 32.38, 32.27 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ 43.13, 31.38 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 41.05, 26.99 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -46.01, 40.7 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ -44.48, 38.2 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ -39.03, 43.73 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -38.25, 45.87 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -24.32, 37.67 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -29.72, 45.66 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -10.34, 37.81 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -13.64, 39.12 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -15.51, 45.14 ], size = [ 0.9, 0.9 ], floor = 3 },
+	{ kind = "unit", at = [ -10.03, 46.33 ], size = [ 0.8, 0.8 ], floor = 3 },
+	{ kind = "chimney", at = [ -2.74, 42.95 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -3.36, 39.41 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 10.4, 39.93 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 10.82, 46.51 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 17.4, 43.29 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 17.27, 45.73 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 23.51, 38.34 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 24, 42.23 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 38.95, 38.5 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "chimney", at = [ 42.64, 44.48 ], size = [ 0.9, 0.9 ], floor = 2 },
+	{ kind = "unit", at = [ 40.11, 43.59 ], size = [ 0.8, 0.8 ], floor = 2 },
+	{ kind = "chimney", at = [ 24.51, -32.52 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 29.46, -32.35 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 29.4, -23.49 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 26.12, -23.52 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 23.6, -27.51 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "chimney", at = [ -10.74, 23.58 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -14.82, 23.49 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -16.76, 32.35 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -10.06, 32.35 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -18.37, 26.81 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "chimney", at = [ -9.61, 29.83 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -9.54, 26.73 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -16.02, -14.08 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -16.18, -17.12 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 15.57, -14.45 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 12.84, -12.87 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ -15.72, 14.86 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ -13.46, 13.15 ], size = [ 0.8, 0.8 ], floor = 1 },
+	{ kind = "chimney", at = [ 17.27, 13.41 ], size = [ 0.9, 0.9 ], floor = 1 },
+	{ kind = "unit", at = [ 13.34, 15.72 ], size = [ 0.8, 0.8 ], floor = 1 },
+]
+
+# 広場の屋台。台の陰は、しゃがむと隠れられる
+stall = [
+	{ at = [ -5, -14 ], along = "x", cloth = "cloth_red" },
+	{ at = [ 5, -14 ], along = "x", cloth = "cloth_white" },
+	{ at = [ -5, -18.5 ], along = "x", cloth = "cloth_yellow" },
+	{ at = [ 5.5, -18.5 ], along = "x", cloth = "cloth_red" },
+	{ at = [ -5, 14 ], along = "x", cloth = "cloth_yellow" },
+	{ at = [ 5, 14 ], along = "x", cloth = "cloth_red" },
+	{ at = [ -5.5, 18.5 ], along = "x", cloth = "cloth_white" },
+	{ at = [ 5, 18.5 ], along = "x", cloth = "cloth_yellow" },
+	{ at = [ -14, -5 ], along = "z", cloth = "cloth_white" },
+	{ at = [ -14, 5 ], along = "z", cloth = "cloth_red" },
+	{ at = [ -18.5, 0 ], along = "z", cloth = "cloth_yellow" },
+	{ at = [ 14, -5 ], along = "z", cloth = "cloth_yellow" },
+	{ at = [ 14, 5 ], along = "z", cloth = "cloth_white" },
+	{ at = [ 18, 1.5 ], along = "z", cloth = "cloth_red" },
+]
+
+# 落ちている空き缶。触れると鳴り、拾って投げられる
+can = [
+	{ at = [ -35.71, -27.54 ] },
+	{ at = [ -21.03, -38.5 ] },
+	{ at = [ -20.7, -13.9 ] },
+	{ at = [ -6.11, -27.71 ] },
+	{ at = [ -6.39, -39.25 ] },
+	{ at = [ 6.87, -31.12 ] },
+	{ at = [ 21.86, -28.15 ] },
+	{ at = [ 20.36, -15.49 ] },
+	{ at = [ 34.67, -12.75 ] },
+	{ at = [ -11.45, -9.91 ] },
+	{ at = [ 10.99, -4.1 ] },
+	{ at = [ 2.8, 10.15 ] },
+	{ at = [ -10.45, 5.48 ] },
+	{ at = [ 2.43, -0.81 ] },
+	{ at = [ -20.26, 7.3 ] },
+	{ at = [ 19.14, -3.76 ] },
+	{ at = [ 7.29, 27.54 ] },
+	{ at = [ 6.2, 43.74 ] },
+	{ at = [ -7.15, 26.51 ] },
+	{ at = [ -20.59, 28.31 ] },
+	{ at = [ -35.58, 26.63 ] },
+	{ at = [ -35.09, 6.62 ] },
+	{ at = [ 21.4, 27.77 ] },
+	{ at = [ 34.64, 13.95 ] },
+	{ at = [ -3.5, -7.2 ], floor = 1 },
+	{ at = [ 4.5, -7.2 ], floor = 1 },
+	{ at = [ 7.3, -4 ], floor = 1 },
+	{ at = [ 48.85, -31.97 ] },
+	{ at = [ 48.06, -10.83 ] },
+	{ at = [ 35.9, -21.21 ] },
+	{ at = [ -48.46, 31.06 ] },
+	{ at = [ -49.33, 12.32 ] },
+	{ at = [ -35.03, 20.69 ] },
+	{ at = [ 16.5, 48.5 ] },
+	{ at = [ -3.64, 49.22 ] },
+	{ at = [ 6.39, 35.35 ] },
+	{ at = [ -20.59, -36.68 ] },
+	{ at = [ 20.52, -37.6 ] },
+]
+
+# 窓辺の棚の植木鉢。触れると落ちて割れる。facing は壁の向き
+pot = [
+	{ at = [ -33.9, -41.19 ], facing = "west" },
+	{ at = [ -15.69, -47.9 ], facing = "south" },
+	{ at = [ -9.84, -36.1 ], facing = "north" },
+	{ at = [ 8.1, -46.65 ], facing = "west" },
+	{ at = [ 27.42, -47.9 ], facing = "south" },
+	{ at = [ -15.07, -33.9 ], facing = "south" },
+	{ at = [ -2.66, -33.9 ], facing = "south" },
+	{ at = [ 47.9, -32.73 ], facing = "east" },
+	{ at = [ 46.21, -22.1 ], facing = "north" },
+	{ at = [ -37.23, -8.1 ], facing = "north" },
+	{ at = [ -33.9, -12.39 ], facing = "west" },
+	{ at = [ 29.18, -19.9 ], facing = "south" },
+	{ at = [ -22.1, -4.88 ], facing = "east" },
+	{ at = [ 47.9, 3.84 ], facing = "east" },
+	{ at = [ -32.85, 8.1 ], facing = "south" },
+	{ at = [ 47.9, 13.1 ], facing = "east" },
+	{ at = [ 37.38, 19.9 ], facing = "north" },
+	{ at = [ -22.1, 29.07 ], facing = "east" },
+]
+
+# 落ちている道具。stone（石）・firework（ネズミ花火）・smoke（煙玉）・umbrella（傘）
+pickup = [
+	{ kind = "stone", at = [ -28.63, -43.24 ], floor = 1 },
+	{ kind = "stone", at = [ -26.65, -14.65 ], floor = 1 },
+	{ kind = "stone", at = [ 2.39, -26.5 ], floor = 3 },
+	{ kind = "stone", at = [ 24.01, -40.83 ], floor = 1 },
+	{ kind = "stone", at = [ 41.42, -15.12 ], floor = 1 },
+	{ kind = "stone", at = [ 33.45, -0.05 ], floor = 1 },
+	{ kind = "stone", at = [ -32.36, -0.54 ], floor = 1 },
+	{ kind = "stone", at = [ -28.57, 16.08 ], floor = 2 },
+	{ kind = "stone", at = [ 28.72, 14.32 ], floor = 2 },
+	{ kind = "stone", at = [ 14.47, 27.33 ], floor = 1 },
+	{ kind = "stone", at = [ -14.52, 40.88 ], floor = 1 },
+	{ kind = "stone", at = [ -34.79, -12.78 ] },
+	{ kind = "stone", at = [ 9.94, -7.55 ] },
+	{ kind = "stone", at = [ -9.75, 8.67 ] },
+	{ kind = "stone", at = [ 34.66, 27.66 ] },
+	{ kind = "stone", at = [ -20.32, 33.65 ] },
+	{ kind = "firework", at = [ 25.62, -41.14 ], floor = 1 },
+	{ kind = "firework", at = [ -15.33, 40.98 ], floor = 1 },
+	{ kind = "firework", at = [ -34.55, 9.42 ] },
+	{ kind = "smoke", at = [ 42.21, -15.45 ], floor = 1 },
+	{ kind = "smoke", at = [ -32.55, 0.36 ], floor = 1 },
+	{ kind = "smoke", at = [ 15.33, 27.4 ], floor = 1 },
+	{ kind = "smoke", at = [ -48.23, -5.45 ] },
+	{ kind = "umbrella", at = [ 2.14, -24.33 ], floor = 3 },
+	{ kind = "umbrella", at = [ 29.35, 16.57 ], floor = 2 },
+	{ kind = "umbrella", at = [ -29.39, 16.26 ], floor = 2 },
+]
+
+# --- 町に何があったかを伝える物。ひとまとまりごとに書く。ここだけは、高さも m で書く（[ x, 高さ, z ]） ---
+# block : 箱（y は [ 下, 上 ]）・strip : 傾けられる板。width と skin があれば布、無ければ骨・prop : 置いてあるだけの物・light : 光
+
+# だれかが、傘から始めて、だんだん大きな翼を作り、外壁を越えようとした跡（西の 3 階と、外壁のてっぺんの手前）
+[[group]]
+name = "屋上の作業場"
+block = [
+	{ rect = [ -47.65, -10.95, -47.29, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -47.23, -10.95, -46.87, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -46.81, -10.95, -46.45, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -46.39, -10.95, -46.03, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -45.97, -10.95, -45.61, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -45.55, -10.95, -45.19, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -45.13, -10.95, -44.77, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -44.71, -10.95, -44.35, -9.65 ], y = [ 9.6, 9.635 ], paint = "doorway" },
+	{ rect = [ -40.52, -9.17, -40.08, -8.73 ], y = [ 9.6, 10.1 ], paint = "cover", solid = true },
+	{ rect = [ -42.42, -9.17, -41.98, -8.73 ], y = [ 9.6, 10.22 ], paint = "cover", solid = true },
+	{ rect = [ -44.03, -9.18, -43.67, -8.82 ], y = [ 9.6, 10.32 ], paint = "cover", solid = true },
+	{ rect = [ -44.03, -11.78, -43.67, -11.42 ], y = [ 9.6, 10.32 ], paint = "cover", solid = true },
+	{ rect = [ -47.6, -14.2, -46.1, -13.6 ], y = [ 9.6, 10.4 ], paint = "cover", solid = true },
+	{ rect = [ -47.6, -13.4, -46.9, -11.7 ], y = [ 9.6, 9.65 ], paint = "cover", skin = "cardboard" },
+	{ rect = [ -49.77, -10.9, -49.755, -10.3 ], y = [ 18.6, 20.7 ], paint = "cover", skin = "cloth_white" },
+]
+strip = [
+	{ from = [ -42.2, 10.3, -8.95 ], to = [ -41.32, 10.55, -8.95 ], width = 0.55, skin = "cloth_white" },
+	{ from = [ -42.2, 10.3, -8.95 ], to = [ -42.95, 9.96, -8.95 ], width = 0.55, skin = "cloth_yellow" },
+	{ from = [ -42.2, 10.32, -8.95 ], to = [ -41.32, 10.57, -8.95 ] },
+	{ from = [ -47.4, 10.44, -13.9 ], to = [ -46.9, 10.44, -13.9 ], width = 0.4, skin = "cloth_red" },
+	{ from = [ -47.35, 10.5, -13.9 ], to = [ -46.95, 10.5, -13.9 ], width = 0.36, skin = "cloth_yellow" },
+	{ from = [ -46.8, 10.44, -14.05 ], to = [ -46.2, 10.44, -13.7 ] },
+	{ from = [ -47.25, 9.69, -13 ], to = [ -47.25, 9.69, -11.8 ], width = 0.62, skin = "cloth_white" },
+	{ from = [ -49.52, 20.9, -10.3 ], to = [ -49.52, 21.9, -7.7 ], width = 0.85, skin = "cloth_red" },
+	{ from = [ -49.52, 20.9, -10.3 ], to = [ -49.52, 19.5, -12.2 ], width = 0.85, skin = "cloth_yellow" },
+	{ from = [ -49.11, 20.92, -10.3 ], to = [ -49.11, 21.92, -7.7 ] },
+	{ from = [ -49.11, 20.92, -10.3 ], to = [ -49.11, 19.52, -12.2 ] },
+]
+prop = [
+	{ kind = "open_umbrella", at = [ -40.3, 10.1, -8.95 ] },
+	{ kind = "can", at = [ -46.7, 9.635, -12.73 ], yaw = 38.6 },
+	{ kind = "can", at = [ -46.55, 9.635, -12.56 ], yaw = 115.9 },
+	{ kind = "can", at = [ -46.62, 9.635, -12.9 ], yaw = 79.8 },
+]
+pickup = [
+	{ kind = "umbrella", at = [ -45.6, 9.6, -13.5 ] },
+]
+
+# 取り上げた物が、種類ごとに同じ間隔で並ぶ（南東の中庭）
+[[group]]
+name = "門番の詰め所"
+block = [
+	{ rect = [ 24.87, -27.8, 25.37, -25.5 ], y = [ 0, 0.12 ], paint = "iron", solid = true },
+	{ rect = [ 24.88, -27.79, 25.36, -25.51 ], y = [ 0.51, 0.55 ], paint = "iron", solid = true },
+	{ rect = [ 24.88, -27.79, 25.36, -25.51 ], y = [ 0.96, 1 ], paint = "iron", solid = true },
+	{ rect = [ 24.88, -27.79, 25.36, -25.51 ], y = [ 1.41, 1.45 ], paint = "iron", solid = true },
+	{ rect = [ 25.31, -27.84, 25.39, -27.8 ], y = [ 0, 1.6 ], paint = "iron" },
+	{ rect = [ 25.31, -25.5, 25.39, -25.46 ], y = [ 0, 1.6 ], paint = "iron" },
+	{ rect = [ 25.7, -24.95, 28.2, -24.9 ], y = [ 1.95, 2 ], paint = "iron" },
+	{ rect = [ 30.5, -30.9, 31.15, -29.1 ], y = [ 0, 1.8 ], paint = "cover", solid = true, visible = false },
+	{ rect = [ 30.72, -25.45, 31.12, -24.95 ], y = [ 0, 0.08 ], paint = "iron", solid = true },
+	{ rect = [ 30.98, -25.3, 31.1, -25.1 ], y = [ 0.08, 2 ], paint = "iron" },
+	{ rect = [ 30.93, -25.26, 30.99, -25.14 ], y = [ 0.6, 0.72 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 30.93, -25.26, 30.99, -25.14 ], y = [ 1.1, 1.22 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 30.93, -25.26, 30.99, -25.14 ], y = [ 1.6, 1.72 ], paint = "cover", skin = "lamp" },
+]
+strip = [
+	{ from = [ 24.97, 0.58, -27.55 ], to = [ 25.27, 0.58, -27.55 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.625, -27.55 ], to = [ 25.27, 0.625, -27.55 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.67, -27.55 ], to = [ 25.27, 0.67, -27.55 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.58, -27.19 ], to = [ 25.27, 0.58, -27.19 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.625, -27.19 ], to = [ 25.27, 0.625, -27.19 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.67, -27.19 ], to = [ 25.27, 0.67, -27.19 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.58, -26.83 ], to = [ 25.27, 0.58, -26.83 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 24.97, 0.625, -26.83 ], to = [ 25.27, 0.625, -26.83 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 24.97, 0.67, -26.83 ], to = [ 25.27, 0.67, -26.83 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 24.97, 0.58, -26.47 ], to = [ 25.27, 0.58, -26.47 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.625, -26.47 ], to = [ 25.27, 0.625, -26.47 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.67, -26.47 ], to = [ 25.27, 0.67, -26.47 ], width = 0.26, skin = "cloth_red" },
+	{ from = [ 24.97, 0.58, -26.11 ], to = [ 25.27, 0.58, -26.11 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.625, -26.11 ], to = [ 25.27, 0.625, -26.11 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.67, -26.11 ], to = [ 25.27, 0.67, -26.11 ], width = 0.26, skin = "cloth_white" },
+	{ from = [ 24.97, 0.58, -25.75 ], to = [ 25.27, 0.58, -25.75 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 24.97, 0.625, -25.75 ], to = [ 25.27, 0.625, -25.75 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 24.97, 0.67, -25.75 ], to = [ 25.27, 0.67, -25.75 ], width = 0.26, skin = "cloth_yellow" },
+	{ from = [ 30.35, 0.08, -29.6 ], to = [ 31, 2.3, -29.6 ], width = 0.9, skin = "cloth_yellow" },
+	{ from = [ 30.25, 0.08, -30.5 ], to = [ 30.95, 2, -30.5 ], width = 0.8, skin = "cloth_red" },
+	{ from = [ 30.32, 0.08, -29.12 ], to = [ 31, 2.4, -29.12 ] },
+]
+prop = [
+	{ kind = "pot", at = [ 25.12, 0.12, -27.55 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -27.55 ], yaw = 90 },
+	{ kind = "slingshot", at = [ 25.12, 1.56, -27.55 ], yaw = 90 },
+	{ kind = "pot", at = [ 25.12, 0.12, -27.19 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -27.19 ], yaw = 90 },
+	{ kind = "firework", at = [ 25.12, 1.56, -27.19 ], yaw = 90 },
+	{ kind = "pot", at = [ 25.12, 0.12, -26.83 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -26.83 ], yaw = 90 },
+	{ kind = "slingshot", at = [ 25.12, 1.56, -26.83 ], yaw = 90 },
+	{ kind = "pot", at = [ 25.12, 0.12, -26.47 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -26.47 ], yaw = 90 },
+	{ kind = "firework", at = [ 25.12, 1.56, -26.47 ], yaw = 90 },
+	{ kind = "pot", at = [ 25.12, 0.12, -26.11 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -26.11 ], yaw = 90 },
+	{ kind = "slingshot", at = [ 25.12, 1.56, -26.11 ], yaw = 90 },
+	{ kind = "pot", at = [ 25.12, 0.12, -25.75 ] },
+	{ kind = "can", at = [ 25.12, 1.035, -25.75 ], yaw = 90 },
+	{ kind = "firework", at = [ 25.12, 1.56, -25.75 ], yaw = 90 },
+	{ kind = "closed_umbrella", at = [ 25.95, 1, -25.05 ] },
+	{ kind = "closed_umbrella", at = [ 26.35, 1, -25.05 ] },
+	{ kind = "closed_umbrella", at = [ 26.75, 1, -25.05 ] },
+	{ kind = "closed_umbrella", at = [ 27.15, 1, -25.05 ] },
+	{ kind = "closed_umbrella", at = [ 27.55, 1, -25.05 ] },
+	{ kind = "closed_umbrella", at = [ 27.95, 1, -25.05 ] },
+]
+light = [
+	{ at = [ 30.95, 0.66, -25.2 ], color = [ 1, 0.62, 0.22 ], radius = 0.4 },
+	{ at = [ 30.95, 1.16, -25.2 ], color = [ 1, 0.62, 0.22 ], radius = 0.4 },
+	{ at = [ 30.95, 1.66, -25.2 ], color = [ 1, 0.62, 0.22 ], radius = 0.4 },
+]
+pickup = [
+	{ kind = "smoke", at = [ 25.85, 0, -27.3 ] },
+	{ kind = "firework", at = [ 25.85, 0, -26.5 ] },
+	{ kind = "umbrella", at = [ 26.4, 0, -25.6 ] },
+]
+
+# 品物の台から電線が延びて、灯がともっている。盗むと消える
+[[group]]
+name = "塔の品物の部屋の灯"
+block = [
+	{ rect = [ -1.825, -0.325, -1.775, -0.275 ], y = [ 10.5, 10.74 ], paint = "iron" },
+	{ rect = [ -1.825, 0.275, -1.775, 0.325 ], y = [ 10.5, 10.74 ], paint = "iron" },
+	{ rect = [ -1.225, -0.325, -1.175, -0.275 ], y = [ 10.5, 10.74 ], paint = "iron" },
+	{ rect = [ -1.225, 0.275, -1.175, 0.325 ], y = [ 10.5, 10.74 ], paint = "iron" },
+	{ rect = [ -1.518, 0.35, -1.482, 3.15 ], y = [ 9.6, 9.63 ], paint = "iron" },
+	{ rect = [ -1.518, 3.12, -1.482, 3.149 ], y = [ 9.6, 11.9 ], paint = "iron" },
+	{ rect = [ -3, 3.12, 1.6, 3.149 ], y = [ 11.9, 11.93 ], paint = "iron" },
+	{ rect = [ -2.59, 3.01, -2.49, 3.11 ], y = [ 11.74, 11.87 ], paint = "cover", skin = "lamp" },
+	{ rect = [ -1.67, 3.01, -1.57, 3.11 ], y = [ 11.74, 11.87 ], paint = "cover", skin = "lamp" },
+	{ rect = [ -0.75, 3.01, -0.65, 3.11 ], y = [ 11.74, 11.87 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 0.17, 3.01, 0.27, 3.11 ], y = [ 11.74, 11.87 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 1.09, 3.01, 1.19, 3.11 ], y = [ 11.74, 11.87 ], paint = "cover", skin = "lamp" },
+]
+light = [
+	{ at = [ -2.54, 11.8, 3.06 ], color = [ 1, 0.78, 0.25 ], radius = 0.55, is_fed_by_item = true },
+	{ at = [ -1.62, 11.8, 3.06 ], color = [ 1, 0.78, 0.25 ], radius = 0.55, is_fed_by_item = true },
+	{ at = [ -0.7, 11.8, 3.06 ], color = [ 1, 0.78, 0.25 ], radius = 0.55, is_fed_by_item = true },
+	{ at = [ 0.22, 11.8, 3.06 ], color = [ 1, 0.78, 0.25 ], radius = 0.55, is_fed_by_item = true },
+	{ at = [ 1.14, 11.8, 3.06 ], color = [ 1, 0.78, 0.25 ], radius = 0.55, is_fed_by_item = true },
+]
+
+# 2 人分の寝床と、明かりを取り上げられた空の台（北の 1 階の屋根）
+[[group]]
+name = "屋根の上の住まい"
+block = [
+	{ rect = [ 27.2, 43.55, 30.9, 43.6 ], y = [ 3.2, 5.32 ], paint = "cover", skin = "tin", solid = true },
+	{ rect = [ 27.2, 41.6, 27.25, 43.55 ], y = [ 3.2, 5.32 ], paint = "cover", skin = "tin", solid = true },
+	{ rect = [ 27.1, 41.1, 31, 43.7 ], y = [ 5.32, 5.37 ], paint = "cover", skin = "tin", solid = true },
+	{ rect = [ 27.22, 41.15, 27.28, 41.21 ], y = [ 3.2, 5.32 ], paint = "iron", solid = true },
+	{ rect = [ 30.82, 41.15, 30.88, 41.21 ], y = [ 3.2, 5.32 ], paint = "iron", solid = true },
+	{ rect = [ 27.4, 41.7, 28.12, 43.4 ], y = [ 3.2, 3.26 ], paint = "cover", skin = "cardboard" },
+	{ rect = [ 28.3, 41.7, 29.02, 43.4 ], y = [ 3.2, 3.26 ], paint = "cover", skin = "cardboard" },
+	{ rect = [ 29.2, 42.8, 29.9, 43.4 ], y = [ 3.2, 3.56 ], paint = "cover", solid = true },
+	{ rect = [ 30.1, 42.75, 30.8, 43.45 ], y = [ 3.2, 4.1 ], paint = "cover", solid = true },
+	{ rect = [ 30.125, 42.775, 30.175, 42.825 ], y = [ 4.1, 4.34 ], paint = "iron" },
+	{ rect = [ 30.125, 43.375, 30.175, 43.425 ], y = [ 4.1, 4.34 ], paint = "iron" },
+	{ rect = [ 30.725, 42.775, 30.775, 42.825 ], y = [ 4.1, 4.34 ], paint = "iron" },
+	{ rect = [ 30.725, 43.375, 30.775, 43.425 ], y = [ 4.1, 4.34 ], paint = "iron" },
+	{ rect = [ 30.432, 43.52, 30.468, 43.549 ], y = [ 3.2, 5.15 ], paint = "iron" },
+	{ rect = [ 27.5, 43.52, 30.7, 43.549 ], y = [ 5.15, 5.18 ], paint = "iron" },
+	{ rect = [ 27.85, 43.41, 27.95, 43.51 ], y = [ 4.99, 5.12 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 28.65, 43.41, 28.75, 43.51 ], y = [ 4.99, 5.12 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 29.45, 43.41, 29.55, 43.51 ], y = [ 4.99, 5.12 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 30.25, 43.41, 30.35, 43.51 ], y = [ 4.99, 5.12 ], paint = "cover", skin = "lamp" },
+	{ rect = [ 26.42, 40.67, 26.48, 40.73 ], y = [ 3.2, 5.2 ], paint = "iron" },
+	{ rect = [ 26.42, 43.87, 26.48, 43.93 ], y = [ 3.2, 5.2 ], paint = "iron" },
+	{ rect = [ 26.438, 40.7, 26.462, 43.9 ], y = [ 5.15, 5.175 ], paint = "iron" },
+	{ rect = [ 26.432, 40.85, 26.468, 41.45 ], y = [ 4.35, 5.17 ], paint = "cover", skin = "cloth_white" },
+	{ rect = [ 26.432, 41.6, 26.468, 42.62 ], y = [ 5, 5.17 ], paint = "cover", skin = "cloth_red" },
+	{ rect = [ 26.432, 41.6, 26.468, 41.73 ], y = [ 3.95, 5 ], paint = "cover", skin = "cloth_red" },
+	{ rect = [ 26.432, 42.49, 26.468, 42.62 ], y = [ 4.15, 5 ], paint = "cover", skin = "cloth_red" },
+	{ rect = [ 26.432, 42.75, 26.468, 43.77 ], y = [ 5, 5.17 ], paint = "cover", skin = "cloth_yellow" },
+	{ rect = [ 26.432, 42.75, 26.468, 42.88 ], y = [ 3.95, 5 ], paint = "cover", skin = "cloth_yellow" },
+	{ rect = [ 26.432, 43.64, 26.468, 43.77 ], y = [ 4.15, 5 ], paint = "cover", skin = "cloth_yellow" },
+]
+strip = [
+	{ from = [ 27.76, 3.3, 43.1 ], to = [ 27.76, 3.3, 41.85 ], width = 0.62, skin = "cloth_white" },
+	{ from = [ 28.42, 3.29, 43.1 ], to = [ 28.9, 3.29, 43.1 ], width = 0.36, skin = "cloth_white" },
+	{ from = [ 28.42, 3.335, 43.1 ], to = [ 28.9, 3.335, 43.1 ], width = 0.36, skin = "cloth_white" },
+	{ from = [ 28.42, 3.38, 43.1 ], to = [ 28.9, 3.38, 43.1 ], width = 0.36, skin = "cloth_white" },
+]
+prop = [
+	{ kind = "can", at = [ 29.38, 3.595, 43.02 ], yaw = 22.9 },
+	{ kind = "can", at = [ 29.7, 3.595, 43.15 ], yaw = 68.8 },
+	{ kind = "pot", at = [ 30.62, 3.2, 41.45 ] },
+	{ kind = "pot", at = [ 30.62, 3.2, 41.85 ] },
+	{ kind = "pot", at = [ 30.62, 3.2, 42.25 ] },
+]
+pickup = [
+	{ kind = "smoke", at = [ 29.2, 3.2, 41.9 ] },
+]

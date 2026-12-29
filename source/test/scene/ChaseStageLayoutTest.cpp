@@ -1,6 +1,9 @@
 #include "pch.h"
 
+#include <filesystem>
+#include <Scene/ChaseHideoutInterior.h>
 #include <Scene/ChaseStageLayout.h>
+#include <Scene/ChaseStageLayoutLarge.h>
 #include <blue_sky/ai/JumpArc.h>
 
 #include <algorithm>
@@ -179,7 +182,8 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 	for ( const float roof : { 3.f, 3.5f, 4.3f, 4.6f } ) { EXPECT_GT( l.spawn.y, roof + 5.f ); }
 
 	// 目の高さから、敵の体（高さ 1.3m）までの間に、箱が無いか
-	const float eye[ 3 ] = { l.spawn.x, l.spawn.y + 1.5f, l.spawn.z };
+	// 開始の屋上の、中央の側の縁に立ったときの目
+	const float eye[ 3 ] = { -5.88f, l.spawn.y + 1.5f, 3.88f };
 	auto is_seen = [&] ( float x, float y, float z )
 	{
 		const float to[ 3 ] = { x, y, z };
@@ -202,13 +206,13 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 	};
 
 	// 巡回の道の 4 辺（品物の建物のまわり）を、辺ごとに数える
-	ASSERT_EQ( l.patrol.size(), 6u );
+	ASSERT_EQ( l.enemies[ 0 ].patrol.size(), 6u );
 	const std::pair< std::size_t, std::size_t > sides[] = { { 0, 1 }, { 1, 3 }, { 3, 4 }, { 4, 0 } };    // 東・北・西・南
 	int all = 0, seen = 0;
 	for ( const auto& [ from, to ] : sides )
 	{
-		const auto& a = l.patrol[ from ];
-		const auto& b = l.patrol[ to ];
+		const auto& a = l.enemies[ 0 ].patrol[ from ];
+		const auto& b = l.enemies[ 0 ].patrol[ to ];
 		int part = 0;
 		for ( int k = 0; k < 80; ++k )
 		{
@@ -220,7 +224,7 @@ TEST( ChaseStageLayout, 開始の展望塔はどの屋根より高く_敵の巡�
 		seen += part;
 	}
 	EXPECT_GT( seen, all * 7 / 10 );
-	for ( const auto& p : l.sentry_posts ) { EXPECT_TRUE( is_seen( p.position.x, p.position.y + 1.3f, p.position.z ) ) << p.position.x << ", " << p.position.z; }
+	for ( const auto& p : l.enemies[ 1 ].posts ) { EXPECT_TRUE( is_seen( p.position.x, p.position.y + 1.3f, p.position.z ) ) << p.position.x << ", " << p.position.z; }
 	std::cout << "展望塔から見える巡回の道 : " << seen * 100 / all << " %\n";
 }
 
@@ -472,11 +476,11 @@ TEST( ChaseStageLayout, 高い屋根へは板か階段でしか上がれない )
 TEST( ChaseStageLayout, 屋根の見張りは_屋根の上だけを歩き_持ち場ごとに違う方を見る )
 {
 	const auto l = make_layout();
-	ASSERT_GE( l.sentry_posts.size(), 2u );
+	ASSERT_GE( l.enemies[ 1 ].posts.size(), 2u );
 	bool looks_west = false, looks_south = false;
-	for ( const auto& p : l.sentry_posts )
+	for ( const auto& p : l.enemies[ 1 ].posts )
 	{
-		EXPECT_TRUE( l.sentry_area.contains( p.position.x, p.position.z ) );
+		EXPECT_TRUE( l.enemies[ 1 ].area.contains( p.position.x, p.position.z ) );
 		EXPECT_TRUE( std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.position.x, p.position.z ) && std::abs( b.top - p.position.y ) < 0.05f; } ) );
 		if ( p.stay > 0.f && std::sin( p.yaw ) < -0.8f ) { looks_west = true; }
 		if ( p.stay > 0.f && std::cos( p.yaw ) < -0.8f ) { looks_south = true; }
@@ -580,4 +584,97 @@ TEST( ChaseStageLayout, 敵が跳ぶ道と飛び降りる道は_途中で壁や�
 		if ( c.kind == Climb::Kind::Drop ) { EXPECT_GE( distances[ WalkGrid::index( c.low.x, c.low.z ) ], 0.f ) << c.low.x << ", " << c.low.z; }
 	}
 	EXPECT_GE( jumps, 8 );
+}
+
+TEST( ChaseStageLayout, 空き缶と植木鉢は_床や棚に載っていて_触れずに品物から_3_つの門へ行ける )
+{
+	auto l = make_closed_outside();
+	ASSERT_FALSE( l.cans.empty() );
+	ASSERT_FALSE( l.pots.empty() );
+
+	auto is_supported = [&] ( const Point& p )
+	{
+		if ( p.y < 0.01f ) { return true; }
+		return std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.rect.contains( p.x, p.z ) && std::abs( b.top - p.y ) < 0.01f; } );
+	};
+	auto is_buried = [&] ( const Point& p ) { return std::any_of( l.blocks.begin(), l.blocks.end(), [&] ( const Block& b ) { return b.is_solid && b.rect.contains( p.x, p.z, 0.1f ) && b.bottom < p.y + 0.2f && b.top > p.y + 0.05f; } ); };
+
+	for ( const auto& p : l.cans ) { EXPECT_TRUE( is_supported( p ) && ! is_buried( p ) ) << "空き缶 " << p.x << ", " << p.z; }
+	for ( const auto& p : l.pots )
+	{
+		EXPECT_TRUE( is_supported( p.position ) && ! is_buried( p.position ) ) << "植木鉢 " << p.position.x << ", " << p.position.z;
+		EXPECT_NEAR( std::hypot( p.fall_x, p.fall_z ), 1.f, 0.01f );
+	}
+
+	// 立って歩いても触れない広さだけ避ける
+	auto avoid = [&] ( float x, float z ) { l.blocks.push_back( { { x - 0.42f, z - 0.42f, x + 0.42f, z + 0.42f }, 0.f, 0.1f, Paint::Cover } ); };
+	for ( const auto& p : l.cans ) { avoid( p.x, p.z ); }
+	for ( const auto& p : l.pots ) { if ( p.position.y < 1.6f ) { avoid( p.position.x, p.position.z ); } }
+	const auto d = WalkGrid( l, nullptr, false, 0.01f ).distances_from( item_x, item_z );
+	for ( const auto& gate : l.gates ) { EXPECT_GT( gate_distance( d, gate ), 0.f ); }
+}
+
+TEST( ChaseStageLayout, 隠れ場所の中からは_すき間のほかは外が見えない )
+{
+	const auto l = make_layout();
+	for ( const auto& h : l.hideouts )
+	{
+		const auto parts = make_interior( h );
+		if ( h.kind == HideoutKind::Tin ) { EXPECT_TRUE( parts.empty() ) << "外から見えている板の裏に、そのまま入る"; continue; }
+		const float up = h.kind == HideoutKind::Car ? 0.9f : 0.35f;    // 車は、外から見える窓の高さまで見える
+		const auto slit = get_slit( h );
+		const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f;
+
+		// 目から pitch の向きへ進んで、どれかに当たるか
+		auto is_blocked = [&] ( float yaw, float pitch )
+		{
+			for ( float d = 0.05f; d < 2.f; d += 0.004f )
+			{
+				const float px = x + std::sin( yaw ) * std::cos( pitch ) * d, pz = z + std::cos( yaw ) * std::cos( pitch ) * d, py = h.eye_height + std::sin( pitch ) * d;
+				if ( py < 0.f ) { return true; }
+				for ( const auto& p : parts ) { if ( p.rect.contains( px, pz, 0.003f ) && py > p.bottom - 0.003f && py < p.top + 0.003f ) { return true; } }
+			}
+			return false;
+		};
+
+		EXPECT_LT( slit.bottom, h.eye_height );
+		EXPECT_GT( slit.top, h.eye_height );
+		int open = 0;
+		for ( int i = 0; i < 24; ++i )
+		{
+			const float yaw = 6.2831853f * static_cast< float >( i ) / 24.f;
+			EXPECT_TRUE( is_blocked( yaw, up ) ) << h.name << " 上 " << i;
+			EXPECT_TRUE( is_blocked( yaw, -0.6f ) ) << h.name << " 下 " << i;
+			open += ! is_blocked( yaw, h.has_lid ? -0.08f : 0.f );    // ふたのある所は、水平より少し下だけが見える
+		}
+		EXPECT_GE( open, 12 ) << h.name << " : すき間から、まわりが見える";
+	}
+}
+
+TEST( ChaseStageLayout, トタン板の陰は_板で前がさえぎられ_板の間と脇から外が見える )
+{
+	for ( const auto& l : { make_layout(), make_large_layout( load_stage_file( ( std::filesystem::path( __FILE__ ).parent_path() / "../.." / LARGE_STAGE_FILE ).string() ) ) } )
+	{
+		int count = 0;
+		for ( const auto& h : l.hideouts )
+		{
+			if ( h.kind != HideoutKind::Tin ) { continue; }
+			++count;
+			const float x = ( h.rect.min_x + h.rect.max_x ) * 0.5f, z = ( h.rect.min_z + h.rect.max_z ) * 0.5f, y = h.floor + h.eye_height;
+			int blocked = 0;
+			for ( int i = 0; i < 72; ++i )
+			{
+				const float yaw = 6.2831853f * static_cast< float >( i ) / 72.f;
+				bool hits = false;
+				for ( float d = 0.05f; d < 0.8f; d += 0.01f )
+				{
+					for ( const auto& b : l.blocks ) { hits = hits || ( b.paint == Paint::Hideout && b.skin == Skin::Tin && y > b.bottom && y < b.top && b.rect.contains( x + std::sin( yaw ) * d, z + std::cos( yaw ) * d ) ); }
+				}
+				blocked += hits;
+			}
+			EXPECT_GE( blocked, 14 ) << x << ", " << z;
+			EXPECT_LE( blocked, 56 ) << x << ", " << z;
+		}
+		EXPECT_GE( count, 1 );
+	}
 }

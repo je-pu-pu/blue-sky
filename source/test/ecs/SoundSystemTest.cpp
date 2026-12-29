@@ -124,3 +124,27 @@ TEST( SoundSystemTest, 決めた大きさで鳴らせる_位置を動かすだ�
 	EXPECT_FLOAT_EQ( f.sounds.get_sound( "a" )->get_volume(), 0.25f );
 	EXPECT_TRUE( f.is_playing( "b" ) );
 }
+
+TEST( SoundSystemTest, 鳴っている間だけこもりを当て_鳴り終わったら忘れる )
+{
+	SoundFixture f;
+	auto& s = f.create();
+	s.muffles.push_back( { "a" } );
+	s.muffles.back().amount = 0.6f;
+	s.requests.push_back( { Action::PLAY, "a" } );
+	f.manager.update();
+	EXPECT_FLOAT_EQ( FakeSoundBuffer::last_muffle, 0.6f );
+	ASSERT_EQ( s.muffles.size(), 1u );
+
+	s.muffles.back().amount = 0.2f;
+	f.manager.update();
+	EXPECT_FLOAT_EQ( FakeSoundBuffer::last_muffle, 0.2f ) << "頼みごとが無くても、当て続ける";
+
+	s.requests.push_back( { Action::STOP, "a" } );
+	f.manager.update();
+	EXPECT_TRUE( s.muffles.empty() );
+
+	s.requests.push_back( { Action::PLAY, "a" } );
+	f.manager.update();
+	EXPECT_FLOAT_EQ( FakeSoundBuffer::last_muffle, 0.f ) << "前のこもりを引きずらない";
+}

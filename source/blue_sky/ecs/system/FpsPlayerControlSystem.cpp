@@ -107,9 +107,9 @@ void FpsPlayerControlSystem::update_entity( ComponentTuple& component_tuple ) co
 		Vector current_velocity = physics_manager->get_rigid_body_linear_velocity( rigid_body->handle );
 
 		Vector new_velocity(
-			move_dir.x(),
+			move_dir.x() + fps_player->push.x(),
 			current_velocity.y(), // Y 軸は物理エンジンに任せる
-			move_dir.z()
+			move_dir.z() + fps_player->push.z()
 		);
 
 		physics_manager->set_rigid_body_linear_velocity( rigid_body->handle, new_velocity );

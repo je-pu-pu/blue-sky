@@ -20,6 +20,7 @@ struct VoiceComponent : public core::ecs::Component
 	string_t line;						///< 最後に言った言葉（"found" など）
 	float talk_timer = 6.f;				///< 次の独り言までの時間の割合（0 で言う。間の長さは状態で変わる）
 	int   talk_count = 0;
+	bool  is_humming = false;			///< 体の動力のうなりを鳴らしているか
 
 	string_t get_sound_name( const string_t& name ) const { return name + "-" + std::to_string( index ); }
 };

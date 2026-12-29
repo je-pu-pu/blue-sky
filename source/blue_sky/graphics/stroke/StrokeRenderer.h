@@ -114,8 +114,19 @@ private:
 
 	const StrokeMesh& get_stroke_mesh( const Mesh*, const Vector& size );
 
+	/// 区画の判定に使う値（区画は 1 フレームに何万回も調べるので、物体ごと・フレームごとに 1 回だけ求めておく）
+	struct CellView
+	{
+		Vector origin, axis_x, axis_y, axis_z;	///< 物体の座標 → ビュー空間（行列の行）
+		float_t scale = 1.f;					///< 物体の倍率
+		float_t px = 1.f, py = 1.f;				///< 射影の横・縦の倍率
+		float_t margin = 1.f;					///< 画面をこの倍率に広げて調べる
+		float_t reach_x = 1.f, reach_y = 1.f;	///< 画面の左右・上下の面の、向きの長さ
+		float_t width_scale = 1.f;				///< 筆の幅 → 太さの段
+	};
+
 	/// 区画を描くか（視野の外・今の距離で使わない太さなら false）。needs_split には、近くて筆を分ける必要があるかを返す
-	bool is_cell_visible( const StrokeCell&, const Matrix& world_view, float_t scale, bool& needs_split ) const;
+	bool is_cell_visible( const StrokeCell&, const CellView& view, bool& needs_split ) const;
 
 public:
 	explicit StrokeRenderer( GraphicsManager* );

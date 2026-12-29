@@ -51,6 +51,7 @@ void PerceptionSystem::perceive( ComponentTuple& tuple ) const
 	auto* physics = physics_manager_;
 
 	float best_dist = FLT_MAX;
+	bool  is_best_minor = true;
 
 	for ( const auto& target : targets_ )
 	{
@@ -60,8 +61,8 @@ void PerceptionSystem::perceive( ComponentTuple& tuple ) const
 		const Vector to = tpos - eye;
 		const float dist = to.length();
 
-		// 既に検知した対象より近くなければ採らないので、レイを飛ばさない
-		if ( dist >= best_dist )
+		// 既に検知した対象より近くなければ採らないので、レイを飛ばさない（優先しない物は、近くてもほかの対象に譲る）
+		if ( perceivable.is_minor != is_best_minor ? perceivable.is_minor : dist >= best_dist )
 		{
 			continue;
 		}
@@ -108,6 +109,8 @@ void PerceptionSystem::perceive( ComponentTuple& tuple ) const
 		if ( detected )
 		{
 			best_dist = dist;
+			is_best_minor = perceivable.is_minor;
+			perception->target_id = target.id;
 			perception->target_visible     = true;
 			perception->last_seen_position = tpos;
 			perception->has_last_seen      = true;

@@ -31,6 +31,9 @@ void play_at_volume( core::ecs::Entity* entity, const char_t* name, float volume
 /// 鳴っている音の位置を動かす（歩きながら話す声 など。毎フレーム頼む）
 void move( core::ecs::Entity* entity, const char_t* name, const core::math::Vector& position );
 
+/// 鳴り続ける音を、位置と大きさを変えながら保つ（毎フレーム頼む。鳴っていなければ鳴らしはじめる）
+void keep( core::ecs::Entity* entity, const char_t* name, const core::math::Vector& position, float volume );
+
 /// 止める
 void stop( core::ecs::Entity* entity, const char_t* name );
 

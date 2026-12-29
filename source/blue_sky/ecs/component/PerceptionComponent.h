@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/ecs/Component.h>
+#include <core/ecs/type.h>
 #include <core/math/Vector.h>
 #include <blue_sky/ai/EnemyPerception.h>
 
@@ -32,6 +33,9 @@ struct PerceptionComponent : public core::ecs::Component
 
 	/// このフレーム、対象が見えているか（錐内かつ遮蔽なし）
 	bool target_visible = false;
+
+	/// このフレームに気づいた対象（target_visible のとき）
+	core::ecs::EntityId target_id = 0;
 
 	/// 最後に対象を見た位置
 	core::math::Vector last_seen_position;

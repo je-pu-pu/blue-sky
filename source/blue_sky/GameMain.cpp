@@ -105,7 +105,8 @@ GameMain::GameMain( App& app )
 		get_app()->get_height(),
 		get_config()->get( "graphics.multisample.count", 4 ), 
 		get_config()->get( "graphics.multisample.quality", 2 ),
-		dev_options_.is_low_power_gpu
+		dev_options_.is_low_power_gpu,
+		dev_options_.is_direct_3d_debug_enabled
 	) );
 
 	direct_3d_->get_effect()->load( "media/shader/main.fx" );

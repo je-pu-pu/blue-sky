@@ -1,7 +1,5 @@
 #include "StageVisualSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
-
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
 #include <core/math/Quaternion.h>
@@ -35,7 +33,7 @@ void StageVisualSystem::update()
 	{
 		float& shift = run.gate_shift[ i ];
 		shift = std::clamp( shift + ( run.gate_closed[ i ] ? dt / 0.35f : - dt / 0.6f ), 0.f, 1.f );
-		const float up = shift > 0.f ? ( 1.f - shift * shift ) * chase_stage::outer_height : -1000.f;
+		const float up = shift > 0.f ? ( 1.f - shift * shift ) * stage.gate_door_heights[ i ] : -1000.f;
 		chase::find_transform( game, stage.gate_doors[ i ] )->transform.set_position( stage.gate_door_positions[ i ] + Vector( 0.f, up, 0.f ) );
 	}
 

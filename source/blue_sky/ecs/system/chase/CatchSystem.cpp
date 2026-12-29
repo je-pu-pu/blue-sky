@@ -20,7 +20,7 @@ void CatchSystem::update()
 
 	for ( const auto& enemy : enemies )
 	{
-		if ( enemy.alert.state != ai::AlertState::Alarmed || ! can_catch( game, enemy ) ) { continue; }
+		if ( enemy.perception.downed || enemy.alert.state != ai::AlertState::Alarmed || ! can_catch( game, enemy ) ) { continue; }
 
 		run.attacker = enemy.index;
 		chase::fail_run( game );

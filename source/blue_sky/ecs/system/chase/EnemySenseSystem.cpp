@@ -38,6 +38,11 @@ void EnemySenseSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	enemy.pursuit.is_roof_seen = false;
 	if ( enemy.perception.downed ) { return; }
 
+	// 警戒している間は、どのロボットも同じ割合で遠くまで見る。倒れた仲間を見つけた後は、調べ終えても、しばらく続く
+	const bool is_alert = enemy.alert.state == ai::AlertState::Searching || enemy.alert.state == ai::AlertState::Alarmed;
+	if ( ! is_alert ) { enemy.pursuit.wary_timer = ( std::max )( 0.f, enemy.pursuit.wary_timer - dt ); }
+	enemy.perception.cone.view_distance = enemy.pursuit.view_distance * ( is_alert || enemy.pursuit.is_wary() ? enemy.pursuit.alert_view_rate : 1.f );
+
 	see_ground( game, enemy );
 	see_roof( game, enemy );
 }
@@ -110,6 +115,7 @@ void EnemySenseSystem::find_downed_enemy( chase::Game& game, chase::Enemy& enemy
 		other.pursuit.is_body_found = true;
 		debug_log( "[追いかけっこ] 倒れている仲間に気づいた" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 		chase::investigate( enemy, body );
+		enemy.pursuit.wary_timer = enemy.pursuit.wary_time;
 	}
 }
 

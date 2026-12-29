@@ -136,7 +136,7 @@ void RobotBodySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) con
 		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", core::Color( 1.25f * p, 0.13f * p + ( is_aimed ? 0.35f : 0.f ), 0.10f * p, 1.f ) ); }
 	}
 
-	const Vector lamp = robot::get_lamp_color( state );
+	const Vector lamp = robot::get_lamp_color( state, enemy.pursuit.is_wary() );
 	constexpr std::size_t lamp_parts[] = { 1, 5, 6 };
 	for ( std::size_t i = 0; i < 3; ++i )
 	{

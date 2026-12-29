@@ -83,7 +83,7 @@ void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) co
 	}
 	if ( enemy.pursuit.prev_state > 0 && state == 0 && ! enemy.perception.downed )
 	{
-		chase::say( game, enemy, enemy.pursuit.was_chasing ? "giveup" : "mistake" );    // 追った後なら「いない…戻ろう」、あやしんだだけなら「気のせいか」
+		chase::say( game, enemy, enemy.pursuit.was_chasing ? "giveup" : enemy.pursuit.is_wary() ? "where" : "mistake" );    // 追った後なら「いない…戻ろう」、倒れた仲間を見た後なら「どこだ」、あやしんだだけなら「気のせいか」
 		enemy.pursuit.was_chasing = enemy.pursuit.has_called_out = false;
 		debug_log( "[追いかけっこ] 敵があきらめて、巡回に戻った" + string_t( enemy.is_lookout() ? "（見張り）" : "" ) );
 	}
@@ -122,7 +122,7 @@ void EnemyVoiceSystem::talk( chase::Game& game, chase::Enemy& enemy ) const
 	if ( enemy.perception.downed ) { enemy.voice.talk_timer = 3.f; return; }
 
 	// 間は、落ち着いているほど長い。もう 1 体がしゃべっている間は待つ
-	const float interval = state == ai::AlertState::Alarmed ? 3.6f : state == ai::AlertState::Searching ? 4.2f : state == ai::AlertState::Suspicious ? 6.f : 15.f;
+	const float interval = state == ai::AlertState::Alarmed ? 3.6f : state == ai::AlertState::Searching ? 4.2f : state == ai::AlertState::Suspicious || enemy.pursuit.is_wary() ? 6.f : 15.f;
 	enemy.voice.talk_timer -= time_manager_->get_delta_time() / interval;
 	if ( enemy.voice.talk_timer > 0.f || run.quiet_timer > 0.f || enemy.gun.is_aiming ) { return; }
 
@@ -132,7 +132,7 @@ void EnemyVoiceSystem::talk( chase::Game& game, chase::Enemy& enemy ) const
 	case ai::AlertState::Alarmed:    chase::say( game, enemy, is_second ? "escape" : "wait" ); break;
 	case ai::AlertState::Searching:  chase::say( game, enemy, is_second ? "comeout" : "where" ); break;
 	case ai::AlertState::Suspicious: chase::say( game, enemy, "what" ); break;
-	default:                         chase::say( game, enemy, is_second ? "calm-2" : "calm-1" ); break;
+	default:                         chase::say( game, enemy, enemy.pursuit.is_wary() ? ( is_second ? "comeout" : "where" ) : is_second ? "calm-2" : "calm-1" ); break;
 	}
 }
 

@@ -24,6 +24,9 @@ struct PursuitComponent : public core::ecs::Component
 	float chase_speed = 4.3f;						///< 追う速さ (m/s)
 	float catch_radius = 1.3f;						///< 手が届く距離 (m)
 	float reach_time = 0.55f;						///< 手が届いてから、つかむまでの時間 (s)
+	float view_distance = 18.f;						///< ふだん見える距離 (m)
+	float alert_view_rate = 1.f;					///< 警戒している間、見える距離が何倍になるか
+	float wary_time = 0.f;							///< 倒れた仲間を見つけた後、調べ終えても警戒し続ける時間 (s)。0 なら、すぐ忘れる
 
 	core::math::Vector home;						///< やり直しで戻す位置
 	std::vector< core::math::Vector > route;		///< ふだん歩いて回る所（見張りなら空）
@@ -43,6 +46,9 @@ struct PursuitComponent : public core::ecs::Component
 
 	/// ついさっき（time 秒以内に）、相手の姿を見たか。音を聞いただけなら false
 	bool has_just_seen( float time ) const { return since_detected < time && has_sensed && cause_sound.empty(); }
+
+	float wary_timer = 0.f;							///< 警戒し続ける残り時間 (s)。倒れた仲間を見つけると始まり、探し終えてから減る
+	bool is_wary() const { return wary_timer > 0.f; }
 
 	// 倒れている間
 	bool  is_body_found = false;					///< 倒れているのを、もう 1 体に気づかれた（気づくのは、倒れるたびに 1 回だけ）

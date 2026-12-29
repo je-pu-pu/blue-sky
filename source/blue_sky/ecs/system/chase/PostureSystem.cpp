@@ -82,7 +82,8 @@ void PostureSystem::update_crouch( chase::Game& game ) const
 		const bool is_calm = enemy.alert.state == ai::AlertState::Unaware || enemy.alert.state == ai::AlertState::Suspicious;
 		const bool is_sensed = enemy.pursuit.has_sensed && enemy.pursuit.since_detected < 0.1f;
 		timer = ! is_calm ? 0.f : is_sensed ? timer + dt : ( std::max )( 0.f, timer - dt * 0.5f );    // 隠れても、すぐに出れば続きから
-		if ( is_calm && timer < chase_run::get_notice_time( distance, enemy.is_gatekeeper() ) )
+		const float notice_time = chase_run::get_notice_time( distance, enemy.is_gatekeeper() ) * ( enemy.pursuit.is_wary() ? chase_run::wary_notice_rate : 1.f );
+		if ( is_calm && timer < notice_time )
 		{
 			enemy.alert.gain_per_sec = ( std::min )( enemy.alert.gain_per_sec, ( std::max )( 0.f, chase_run::notice_level - enemy.alert.awareness ) / ( std::max )( 0.001f, dt ) );
 		}

@@ -230,6 +230,7 @@
     <ClCompile Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\EscapeSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\FallViewSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FocusGlowSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FocusOutlineSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FocusSystem.cpp" />
@@ -681,6 +682,7 @@
     <ClInclude Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\EscapeSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\FallViewSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FocusGlowSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FocusOutlineSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FocusSystem.h" />

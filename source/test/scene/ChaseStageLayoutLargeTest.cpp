@@ -408,16 +408,14 @@ TEST( ChaseStageLayoutLarge, 色の違う箱の面が同じ位置で重ならな
 	EXPECT_EQ( count, 0 );
 }
 
-TEST( ChaseStageLayoutLarge, 仕掛けは_踏まずに品物へ行けて_北の門だけは必ず触れる )
+TEST( ChaseStageLayoutLarge, 仕掛けは_踏まずに品物へも3つの門へも行ける )
 {
 	const auto& l = layout();
 	std::vector< Rect > ground;
 	for ( const auto& t : l.traps ) { if ( t.bottom < 1.f ) { ground.push_back( t.rect ); } }
 	LargeWalk walk( l, ground, 0.2f );
 	walk.walk_from( 10.2f, 0.f, 0.f );
-	EXPECT_LT( gate_distance( walk, l.gates[ 0 ] ), 0.f );
-	EXPECT_GT( gate_distance( walk, l.gates[ 1 ] ), 0.f );
-	EXPECT_GT( gate_distance( walk, l.gates[ 2 ] ), 0.f );
+	for ( const auto& g : l.gates ) { EXPECT_GT( gate_distance( walk, g ), 0.f ); }
 	EXPECT_GT( walk.distance( item_x, item_floor, item_z ), 0.f );
 }
 
@@ -638,6 +636,25 @@ TEST( ChaseStageLayoutLarge, 落ちている道具は_取れる床にあり_種�
 		EXPECT_LT( d, 2.5f );
 		EXPECT_GT( ( dx * std::sin( l->spawn_yaw ) + dz * std::cos( l->spawn_yaw ) ) / d, std::cos( 0.2f ) );
 		EXPECT_LT( std::abs( std::atan2( l->spawn.y + 1.5f - stone.y, d ) - l->spawn_pitch ), 0.45f );
+	}
+}
+
+TEST( ChaseStageLayoutLarge, 屋上の作業場と門番の詰め所へは_歩いて行けて_道具がある )
+{
+	const auto& l = layout();
+	LargeWalk walk( l );
+	walk.walk_from( 10.2f, 0.f, 0.f );
+	for ( const Rect& place : { Rect{ -47.7f, -14.3f, -43.f, -8.3f }, Rect{ 24.9f, -31.1f, 31.1f, -24.9f } } )
+	{
+		int count = 0;
+		for ( const auto& p : l.pickups )
+		{
+			if ( ! place.contains( p.position.x, p.position.z ) ) { continue; }
+			++count;
+			EXPECT_GT( walk.distance( p.position.x, p.position.y, p.position.z ), 0.f ) << p.position.x << ", " << p.position.z;
+		}
+		EXPECT_GE( count, 1 );
+		EXPECT_GE( std::count_if( l.props.begin(), l.props.end(), [&] ( const Prop& p ) { return place.contains( p.position.x, p.position.z, 5.f ); } ), 4 );
 	}
 }
 

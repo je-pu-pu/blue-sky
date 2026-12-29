@@ -35,9 +35,7 @@ void SentrySystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
 	const auto state = enemy.alert.state;
 	const float dt = time_manager_->get_delta_time();
 
-	// ふだんは 14m 先まで。警戒している間は遠くまで見る
 	const bool is_alert = state == ai::AlertState::Searching || state == ai::AlertState::Alarmed;
-	enemy.perception.cone.view_distance = is_alert ? 20.f : 14.f;
 	enemy.perception.cone.horizontal_half_fov = enemy.sentry->distracted_timer > 0.f ? 0.7854f : enemy.sentry->view_half_angle;
 
 	if ( enemy.is_gatekeeper() ) { keep_attention( enemy, dt ); }

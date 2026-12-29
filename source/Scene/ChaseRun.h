@@ -56,6 +56,7 @@ constexpr float notice_time_near = 0.8f;    ///< 3m より近い
 constexpr float notice_time_far  = 1.6f;    ///< 12m より遠い
 constexpr float notice_time_gate = 0.2f;    ///< 門番の 3m より近い（目の前は通さない。遠くからなら、ほかのロボットと同じ）
 constexpr float notice_level     = 0.5f;    ///< 猶予の間に、気づきが溜まる限り（探しに来るより手前）
+constexpr float wary_notice_rate = 0.5f;    ///< 倒れた仲間を見つけて警戒している敵は、猶予が半分になる
 constexpr float get_notice_time( float distance, bool is_gatekeeper )
 {
 	const float near_time = is_gatekeeper ? notice_time_gate : notice_time_near;

@@ -457,10 +457,6 @@ inline Layout make_large_layout()
 		beams( { -door + 0.02f, -r + 0.02f, door - 0.02f, -r + 0.07f }, y0 );
 		l.traps.push_back( { { -r + 0.5f, -1.2f, -r + 1.1f, 0.35f }, y0 + 0.25f, "西の入口の床スイッチ", y0 - 0.5f } );    // 北側に寄れば踏まない
 		l.trap_marks.push_back( { { -r + 0.5f, -1.2f, -r + 1.1f, 0.35f }, y0, y0 + 0.05f, Paint::Trap, false, false } );
-		l.traps.push_back( { { 5.2f, half - 1.6f, 8.8f, half }, 2.4f, "北の門のセンサー" } );
-		beams( { 5.2f, half - 1.6f, 8.8f, half - 1.55f }, 0.f );
-		beams( { 5.2f, half - 1.55f, 5.25f, half - 0.02f }, 0.f );
-		beams( { 8.75f, half - 1.55f, 8.8f, half - 0.02f }, 0.f );
 	}
 
 	// --- 高い道 ---
@@ -1143,6 +1139,79 @@ inline Layout make_large_layout()
 	for ( const auto& [ cx, cz, level ] : { std::array{ 25.f, -42.f, 1.f }, { -14.f, 42.f, 1.f }, { -35.f, 8.f, 0.f }, { 42.f, 28.f, 0.f } } ) { pickup( cx, cz, level * storey, Pickup::Kind::Firework ); }
 	for ( const auto& [ cx, cz, level ] : { std::array{ 42.f, -14.f, 1.f }, { -31.f, 1.f, 1.f }, { 14.f, 28.f, 1.f }, { -48.5f, -7.f, 0.f } } ) { pickup( cx, cz, level * storey, Pickup::Kind::Smoke ); }
 	for ( const auto& [ cx, cz, level ] : { std::array{ 2.f, -25.f, 3.f }, { 28.f, 15.f, 2.f }, { -28.f, 17.f, 2.f } } ) { pickup( cx, cz, level * storey, Pickup::Kind::Umbrella ); }
+
+	// --- 町に何があったかを伝える物。読まなくても進めるが、寄り道すると道具もある。置く物は、ほかの物が決まった後に足す ---
+	auto deco = [&] ( const Rect& r, float bottom, float top, Paint paint, Skin skin = Skin::Auto, bool is_solid = false ) { l.blocks.push_back( { r, bottom, top, paint, is_solid, is_solid && bottom < 0.05f, skin } ); };
+	auto panel = [&] ( const Point& from, const Point& to, float width, Skin cloth ) { l.rails.push_back( { from, to, width, 0.02f, 0.f, Paint::Cover, cloth } ); };    // 骨に張った布
+	auto spar = [&] ( const Point& from, const Point& to ) { l.rails.push_back( { from, to, 0.05f, 0.05f, 0.04f } ); };
+
+	// 屋上の作業場（西の 3 階。開始の塔から見える）: だれかが、傘から始めて、だんだん大きな翼を作り、外壁を越えようとした。
+	// 台は、傘 → 小さい翼 → 空。いちばん大きな翼は、外壁のてっぺんの手前に引っかかっている
+	{
+		const float y = item_floor, wall = -half + 0.03f;
+		for ( float px = -47.65f; px < -44.3f; px += 0.42f ) { deco( { px, -10.95f, px + 0.36f, -9.65f }, y, y + 0.035f, Paint::Doorway ); }    // 縁へ向かう、助走の板
+
+		deco( Builder::around( -40.3f, -8.95f, 0.22f ), y, y + 0.5f, Paint::Cover, Skin::Auto, true );
+		l.props.push_back( { { -40.3f, y + 0.5f, -8.95f }, Prop::Kind::OpenUmbrella } );
+
+		deco( Builder::around( -42.2f, -8.95f, 0.22f ), y, y + 0.62f, Paint::Cover, Skin::Auto, true );
+		panel( { -42.2f, y + 0.70f, -8.95f }, { -41.32f, y + 0.95f, -8.95f }, 0.55f, Skin::ClothWhite );
+		panel( { -42.2f, y + 0.70f, -8.95f }, { -42.95f, y + 0.36f, -8.95f }, 0.55f, Skin::ClothYellow );    // 片方が折れている
+		spar( { -42.2f, y + 0.72f, -8.95f }, { -41.32f, y + 0.97f, -8.95f } );
+
+		for ( const float pz : { -9.0f, -11.6f } ) { deco( Builder::around( -43.85f, pz, 0.18f ), y, y + 0.72f, Paint::Cover, Skin::Auto, true ); }    // 2 つ並んだ、空の台
+
+		deco( { -47.6f, -14.2f, -46.1f, -13.6f }, y, y + 0.8f, Paint::Cover, Skin::Auto, true );                                                    // 作業台と、余った布
+		panel( { -47.4f, y + 0.84f, -13.9f }, { -46.9f, y + 0.84f, -13.9f }, 0.4f, Skin::ClothRed );
+		panel( { -47.35f, y + 0.90f, -13.9f }, { -46.95f, y + 0.90f, -13.9f }, 0.36f, Skin::ClothYellow );
+		spar( { -46.8f, y + 0.84f, -14.05f }, { -46.2f, y + 0.84f, -13.7f } );
+		deco( { -47.6f, -13.4f, -46.9f, -11.7f }, y, y + 0.05f, Paint::Cover, Skin::Cardboard );                                                   // 寝床
+		panel( { -47.25f, y + 0.09f, -13.0f }, { -47.25f, y + 0.09f, -11.8f }, 0.62f, Skin::ClothWhite );
+		for ( const float px : { -46.7f, -46.55f, -46.62f } ) { l.props.push_back( { { px, y + 0.035f, -12.9f + 0.17f * static_cast< float >( l.props.size() % 3 ) }, Prop::Kind::Can, px * 9.f } ); }
+		l.pickups.push_back( { { -45.6f, y, -13.5f }, Pickup::Kind::Umbrella } );
+
+		// 外壁に引っかかった翼。町の布を縫い合わせてある
+		panel( { wall + 0.45f, 20.9f, -10.3f }, { wall + 0.45f, 21.9f, -7.7f }, 0.85f, Skin::ClothRed );
+		panel( { wall + 0.45f, 20.9f, -10.3f }, { wall + 0.45f, 19.5f, -12.2f }, 0.85f, Skin::ClothYellow );
+		spar( { wall + 0.86f, 20.92f, -10.3f }, { wall + 0.86f, 21.92f, -7.7f } );
+		spar( { wall + 0.86f, 20.92f, -10.3f }, { wall + 0.86f, 19.52f, -12.2f } );
+		deco( { wall + 0.2f, -10.9f, wall + 0.215f, -10.3f }, 18.6f, 20.7f, Paint::Cover, Skin::ClothWhite );
+	}
+
+	// 門番の詰め所（南東の中庭）: 取り上げた物が、種類ごとに、きっちり同じ間隔で並ぶ。並べたのはロボット
+	{
+		constexpr float x0 = 24.87f;
+		deco( { x0, -27.8f, x0 + 0.5f, -25.5f }, 0.f, 0.12f, Paint::Iron, Skin::Auto, true );                                                      // 棚
+		for ( const float y : { 0.55f, 1.0f, 1.45f } ) { deco( { x0 + 0.01f, -27.79f, x0 + 0.49f, -25.51f }, y - 0.04f, y, Paint::Iron, Skin::Auto, true ); }
+		for ( const float z0 : { -27.84f, -25.5f } ) { deco( { x0 + 0.44f, z0, x0 + 0.52f, z0 + 0.04f }, 0.f, 1.6f, Paint::Iron ); }
+		constexpr Skin shelf_cloths[] = { Skin::ClothRed, Skin::ClothWhite, Skin::ClothYellow };
+		for ( int i = 0; i < 6; ++i )
+		{
+			const float at = -27.55f + 0.36f * static_cast< float >( i );
+			l.props.push_back( { { x0 + 0.25f, 0.12f, at }, Prop::Kind::Pot } );
+			for ( int n = 0; n < 3; ++n ) { panel( { x0 + 0.1f, 0.58f + 0.045f * static_cast< float >( n ), at }, { x0 + 0.4f, 0.58f + 0.045f * static_cast< float >( n ), at }, 0.26f, shelf_cloths[ i % 3 ] ); }
+			l.props.push_back( { { x0 + 0.25f, 1.035f, at }, Prop::Kind::Can, 1.5708f } );
+			l.props.push_back( { { x0 + 0.25f, 1.56f, at }, i % 2 ? Prop::Kind::Firework : Prop::Kind::Slingshot, 1.5708f } );
+		}
+
+		deco( { 25.7f, -24.95f, 28.2f, -24.90f }, 1.95f, 2.0f, Paint::Iron );                                                                     // 横棒に掛けた傘
+		for ( int i = 0; i < 6; ++i ) { l.props.push_back( { { 25.95f + 0.4f * static_cast< float >( i ), 1.0f, -25.05f }, Prop::Kind::ClosedUmbrella } ); }
+
+		// 屋上で見た物と同じ翼 : 折って、壁に立てかけてある
+		panel( { 30.35f, 0.08f, -29.6f }, { 31.0f, 2.3f, -29.6f }, 0.9f, Skin::ClothYellow );
+		panel( { 30.25f, 0.08f, -30.5f }, { 30.95f, 2.0f, -30.5f }, 0.8f, Skin::ClothRed );
+		spar( { 30.32f, 0.08f, -29.12f }, { 31.0f, 2.4f, -29.12f } );
+		l.blocks.push_back( { { 30.5f, -30.9f, 31.15f, -29.1f }, 0.f, 1.8f, Paint::Cover, true, true, Skin::Auto, false } );
+
+		// 門番が力をためる柱
+		deco( { 30.72f, -25.45f, 31.12f, -24.95f }, 0.f, 0.08f, Paint::Iron, Skin::Auto, true );
+		deco( { 30.98f, -25.3f, 31.1f, -25.1f }, 0.08f, 2.0f, Paint::Iron );
+		for ( const float y : { 0.6f, 1.1f, 1.6f } ) { deco( { 30.93f, -25.26f, 30.99f, -25.14f }, y, y + 0.12f, Paint::Cover, Skin::Lamp ); }
+
+		l.pickups.push_back( { { 25.85f, 0.f, -27.3f }, Pickup::Kind::Smoke } );
+		l.pickups.push_back( { { 25.85f, 0.f, -26.5f }, Pickup::Kind::Firework } );
+		l.pickups.push_back( { { 26.4f, 0.f, -25.6f }, Pickup::Kind::Umbrella } );
+	}
 
 	return l;
 }

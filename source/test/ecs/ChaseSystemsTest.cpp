@@ -48,6 +48,7 @@
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>
 #include <blue_sky/ecs/system/chase/ToolSystem.h>
 #include <blue_sky/ecs/system/chase/FallDamageSystem.h>
+#include <blue_sky/ecs/system/chase/FallViewSystem.h>
 #include <blue_sky/ecs/system/chase/PlayerSpeedSystem.h>
 #include <blue_sky/ecs/system/chase/PostureSystem.h>
 #include <blue_sky/ecs/system/chase/NoisePropSystem.h>
@@ -1040,6 +1041,63 @@ TEST( ChaseSystemsTest, 隠れる所を_足音で気づかれただけなら_見
 		chase::begin_hiding( g, 0 );
 		EXPECT_EQ( ! is_heard, g.player.hiding.is_seen );
 	}
+}
+
+TEST( ChaseSystemsTest, 倒れた仲間を見つけると_調べ終えた後もしばらく警戒し_遠くまで見える )
+{
+	ChaseFixture f;
+	f.manager.add_system< EnemySenseSystem >( 1, & f.physics, & f.time );
+	auto* body = f.create( Vector( 0.f, 0.f, 4.f ) );
+	body->add_component< PerceptionComponent >()->downed = true;
+	body->add_component< AlertComponent >();
+	body->add_component< PatrolComponent >();
+	body->add_component< PursuitComponent >();
+	body->add_component< FootingComponent >();
+	body->add_component< GunComponent >();
+	body->add_component< VoiceComponent >()->index = 1;
+	body->add_component< RobotBodyComponent >();
+	body->add_component< SoundComponent >();
+	f.game().stage.enemies.push_back( ChaseFixture::get_id( body ) );
+
+	auto g = f.game();
+	auto& enemy = g.enemies[ 0 ];
+	enemy.pursuit.view_distance = 14.f;
+	enemy.pursuit.alert_view_rate = 1.5f;
+	enemy.pursuit.wary_time = 5.f;
+	f.run( 1 );
+	EXPECT_EQ( enemy.alert.state, AlertState::Searching );
+	EXPECT_TRUE( enemy.pursuit.is_wary() );
+	EXPECT_TRUE( g.enemies[ 1 ].pursuit.is_body_found );
+
+	f.run( 1, 60 * 8 );
+	EXPECT_TRUE( enemy.pursuit.is_wary() ) << "調べている間は減らない";
+	enemy.alert.state = AlertState::Unaware;
+	f.run( 1, 60 * 4 );
+	EXPECT_FLOAT_EQ( enemy.perception.cone.view_distance, 21.f );
+	f.run( 1, 60 * 2 );
+	EXPECT_FALSE( enemy.pursuit.is_wary() );
+	EXPECT_EQ( enemy.alert.state, AlertState::Unaware ) << "同じ仲間には、もう気づかない";
+	EXPECT_FLOAT_EQ( enemy.perception.cone.view_distance, 14.f );
+}
+
+TEST( ChaseSystemsTest, 速く落ちるほど_風の音がして視野が広がり_着地するとおさまる )
+{
+	ChaseFixture f;
+	f.manager.add_system< FallViewSystem >( 1, & f.time );
+	auto g = f.game();
+	auto& player = g.player;
+	auto step = [&] ( float speed ) { player.camera.fov = 90.f; player.fps.is_grounded = speed <= 0.f; player.fps.fall_speed = speed; f.run( 1 ); return player.camera.fov; };
+
+	EXPECT_FLOAT_EQ( step( 3.f ), 90.f ) << "跳んだだけ・傘を開いている";
+	EXPECT_FALSE( ChaseFixture::has_sound( player.entity, "fall-wind" ) );
+	const float slow = step( 8.f ), fast = step( 16.f );
+	EXPECT_GT( slow, 91.f );
+	EXPECT_GT( fast, slow + 5.f );
+	EXPECT_LT( fast, 120.f );
+	EXPECT_TRUE( ChaseFixture::has_sound( player.entity, "fall-wind" ) );
+	for ( int i = 0; i < 30; ++i ) { step( 0.f ); }
+	EXPECT_FLOAT_EQ( step( 0.f ), 90.f );
+	EXPECT_EQ( player.entity->get_component< SoundComponent >()->requests.back().action, SoundComponent::Action::STOP );
 }
 
 TEST( ChaseSystemsTest, 見つめられている間に隠れれば_見られたことにしない )

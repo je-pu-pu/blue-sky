@@ -83,6 +83,8 @@ struct Rail
 {
 	Point low, high;        ///< 両端の、上の面の真ん中
 	float width, thickness, over;    ///< over : 両端から延ばす長さ
+	Paint paint = Paint::Iron;
+	Skin skin = Skin::Auto;
 };
 
 /// 屋根の見張りが立つ所。順に回り、着いたら yaw を中心にゆっくり見回す
@@ -126,6 +128,17 @@ struct Pickup
 
 	Point position;    ///< y は床の高さ
 	Kind kind = Kind::Stone;
+};
+
+/// 置いてあるだけの物（拾えず、当たりも無い）。町に何があったかを伝える
+struct Prop
+{
+	enum class Kind { ClosedUmbrella, OpenUmbrella, Pot, Can, Slingshot, Firework };
+
+	Point position;    ///< 模型の原点
+	Kind kind;
+	float yaw = 0.f, pitch = 0.f;
+	float scale = 1.f;
 };
 
 /// 敵が屋根へ上がり下りする道の両端
@@ -211,6 +224,7 @@ struct Layout
 	std::vector< Pot > pots;
 	std::vector< Block > obstacles;     ///< blocks のうち、陰にはなるが中へは入れない障害物（数えるため）
 	std::vector< Pickup > pickups;      ///< 落ちている道具
+	std::vector< Prop > props;          ///< 置いてあるだけの物
 	std::vector< Beam > iron_floors;    ///< 鉄の橋（足音が変わる）
 
 	Rect crawl_hole{};                  ///< しゃがまないと通れない穴（敵は通れない）

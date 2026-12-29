@@ -915,6 +915,17 @@ def make_gust():
     write_sound("chase-gust", out * fade * step(t, 0, 0.06), 0.8)
 
 
+def make_fall_wind():
+    """落ちている間の、耳もとの風 : 低いうなりと、細かくばたつく高い音。2 秒で継ぎ目なく繰り返す（大きさは、速さに合わせてゲームが変える）"""
+    seconds = 2.0
+    t = t_(seconds)
+    w = 2 * np.pi / seconds
+    flutter = 0.7 + 0.2 * np.sin(w * 11 * t + 1) + 0.1 * np.sin(w * 27 * t)
+    out = loop_noise(seconds, 491, 70, 420) * (0.85 + 0.15 * np.sin(w * 3 * t)) + loop_noise(seconds, 492, 500, 2400) * flutter * 0.7
+    out += loop_noise(seconds, 493, 820, 1050) * 0.25
+    write_sound("chase-fall-wind", out, 0.75, True)
+
+
 def make_wind():
     """背景 : 青空の下の、静かな裏通り。壁の間を抜ける風と、遠い町のうなり。24 秒で継ぎ目なく繰り返す"""
     seconds = 24.0
@@ -1513,5 +1524,5 @@ if __name__ == "__main__":
                  make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_gear, make_umbrella):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
-                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):
+                 make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_fall_wind, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):
         make()

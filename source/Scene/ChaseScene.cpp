@@ -40,6 +40,7 @@
 #include <blue_sky/ecs/system/chase/EnemyVoiceSystem.h>
 #include <blue_sky/ecs/system/chase/EscapeSystem.h>
 #include <blue_sky/ecs/system/chase/FallDamageSystem.h>
+#include <blue_sky/ecs/system/chase/FallViewSystem.h>
 #include <blue_sky/ecs/system/chase/FocusGlowSystem.h>
 #include <blue_sky/ecs/system/chase/FocusOutlineSystem.h>
 #include <blue_sky/ecs/system/chase/FocusSystem.h>
@@ -248,6 +249,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	create_beams( layout );
 	create_hideout_interiors( layout );
 	create_noise_props( layout );
+	create_props( layout );
 	create_bells_and_ziplines( layout );
 	build_navmesh( layout );
 
@@ -279,6 +281,7 @@ void ChaseScene::load_sounds()
 	}
 	sm->load( "creak",       "chase-creak" );       // 板の上を歩いた
 	sm->load( "gust",        "chase-gust" );        // 高い渡り道に、横から吹く風
+	sm->load( "fall-wind",   "chase-fall-wind" );   // 落ちている間の、耳もとの風
 	sm->load( "jump",        "chase-jump" );
 	sm->load( "land",        "chase-land" );
 	sm->load( "hit",         "chase-hurt" );        // 高い所から落ちて、けがをした
@@ -365,6 +368,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::PostureSystem >( phase::POSTURE, physics, time );
 	manager->add_system< ecs::BalanceSystem >( phase::BALANCE, time );
 	manager->add_system< ecs::BinocularsSystem >( phase::BINOCULARS, time );
+	manager->add_system< ecs::FallViewSystem >( phase::FALL_VIEW, time );
 	manager->add_system< ecs::PlayerViewSystem >( phase::PLAYER_VIEW, time );
 	manager->add_system< ecs::ZiplineSystem >( phase::ZIPLINE, time );
 	manager->add_system< ecs::ClimbSystem >( phase::CLIMB, physics, time );
@@ -585,7 +589,7 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		const bool along_x = std::abs( p.high.x - p.low.x ) > std::abs( p.high.z - p.low.z );
 		spawn_beam( p.low, p.high, along_x ? p.rect.max_z - p.rect.min_z : p.rect.max_x - p.rect.min_x, 0.09f, 0.3f, chase_stage::Paint::Doorway );
 	}
-	for ( const auto& r : layout.rails ) { spawn_beam( r.low, r.high, r.width, r.thickness, r.over, chase_stage::Paint::Iron ); }
+	for ( const auto& r : layout.rails ) { spawn_beam( r.low, r.high, r.width, r.thickness, r.over, r.paint, r.skin ); }
 
 	for ( const auto& b : layout.trap_marks )
 	{
@@ -821,6 +825,35 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 	}
 }
 
+void ChaseScene::create_props( const chase_stage::Layout& layout )
+{
+	namespace size = ecs::noise_prop;
+	using Kind = chase_stage::Prop::Kind;
+	for ( const auto& p : layout.props )
+	{
+		auto add = [&] ( const char* model, const char* texture, const Vector& scale )
+		{
+			auto* transform = spawn_round_model( model, texture, scale * p.scale )->get_component< TransformComponent >();
+			core::math::Quaternion q;
+			q.set_yaw_pitch_roll( p.yaw, p.pitch, 0.f );
+			transform->transform.set_rotation( q );
+			transform->transform.set_position( to_vector( p.position ) );
+		};
+		switch ( p.kind )
+		{
+		case Kind::ClosedUmbrella:
+		case Kind::OpenUmbrella:
+			add( "chase-umbrella-canopy", "umbrella", p.kind == Kind::OpenUmbrella ? Vector( 1.f, 1.f, 1.f ) : Vector( 0.09f, 1.f, 0.09f ) );
+			add( "chase-umbrella-shaft", "umbrella", Vector( 1.f, 1.f, 1.f ) );
+			break;
+		case Kind::Pot:       add( "chase-pot", "pot", Vector( size::pot_radius * 2.f, size::pot_height, size::pot_radius * 2.f ) ); break;
+		case Kind::Can:       add( "chase-can", "can", Vector( size::can_length, size::can_radius * 2.f, size::can_radius * 2.f ) ); break;
+		case Kind::Slingshot: add( "chase-slingshot", "sling-wood", Vector( 0.3f, 0.3f, 0.3f ) ); break;
+		case Kind::Firework:  add( "chase-rat-firework", "rat-firework", Vector( 0.34f, 0.34f, 0.34f ) ); break;
+		}
+	}
+}
+
 void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 {
 	for ( const auto& p : layout.bells )
@@ -894,6 +927,9 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 		pursuit->catch_radius = 2.8f;    // 腕が長く、すぐにつかむ。見られたまま脇を走り抜けることはできない
 		pursuit->reach_time = 0.25f;
 	}
+	pursuit->view_distance = is_sentry ? 14.f : 18.f;
+	if ( is_sentry || kind_ == StageKind::Large ) { pursuit->alert_view_rate = 20.f / 14.f; }
+	if ( kind_ == StageKind::Large ) { pursuit->wary_time = 40.f; }
 	for ( const auto& p : plan.patrol ) { pursuit->route.push_back( to_vector( p ) ); }
 	patrol->waypoints = pursuit->route;
 	e->add_component< ecs::FootingComponent >()->prev_position = start;
@@ -1052,14 +1088,14 @@ ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vecto
 	return { e, handle, surface.color };
 }
 
-void ChaseScene::spawn_beam( const chase_stage::Point& from, const chase_stage::Point& to_point, float width, float thickness, float over, chase_stage::Paint paint )
+void ChaseScene::spawn_beam( const chase_stage::Point& from, const chase_stage::Point& to_point, float width, float thickness, float over, chase_stage::Paint paint, chase_stage::Skin skin )
 {
 	const Vector low( from.x, from.y, from.z ), high( to_point.x, to_point.y, to_point.z );
 	const Vector to = high - low;
 	const float  run = std::hypot( to.x(), to.z() );
 	const float  yaw = std::atan2( to.x(), to.z() ), pitch = - std::atan2( to.y(), run );
 
-	auto* e = spawn_surface_box( Vector( 0.f, 0.f, 0.f ), Vector( width * 0.5f, thickness * 0.5f, to.length() * 0.5f + over ), paint, chase_stage::Skin::Auto, false, true ).entity;
+	auto* e = spawn_surface_box( Vector( 0.f, 0.f, 0.f ), Vector( width * 0.5f, thickness * 0.5f, to.length() * 0.5f + over ), paint, skin, false, true ).entity;
 	auto* transform = e->get_component< TransformComponent >();
 	core::math::Quaternion q;
 	q.set_yaw_pitch_roll( yaw, pitch, 0.f );

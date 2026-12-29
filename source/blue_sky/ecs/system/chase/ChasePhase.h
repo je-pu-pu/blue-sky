@@ -26,6 +26,7 @@ enum Priority : int
 	POSTURE,
 	BALANCE,				///< 覗き込みの傾き（POSTURE）に、揺れを足す
 	BINOCULARS,
+	FALL_VIEW,				///< 視野（BINOCULARS）と傾き（POSTURE・BALANCE）に、落ちる勢いを足す
 	PLAYER_VIEW,
 	ZIPLINE,				///< 足音の後に、滑る音で書き換える
 	GATE,					///< ここまでに頼まれた、門の開け閉めを行う（物理の前）

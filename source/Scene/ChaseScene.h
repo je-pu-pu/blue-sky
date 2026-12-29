@@ -68,6 +68,7 @@ private:
 	void create_ground( const chase_stage::Layout& layout );
 	void create_hideout_interiors( const chase_stage::Layout& layout );	///< 隠れ場所の、中から見た形
 	void create_noise_props( const chase_stage::Layout& layout );	///< 触れると音が鳴る空き缶と植木鉢、拾える石
+	void create_props( const chase_stage::Layout& layout );			///< 置いてあるだけの物
 	void create_bells_and_ziplines( const chase_stage::Layout& layout );
 	core::ecs::Entity* spawn_round_model( const char* model, const char* texture, const core::math::Vector& scale, core::graphics::ShaderHandle* shader = nullptr );	///< 丸い物（モデルの UV でテクスチャを貼る）
 	void create_blocks( const chase_stage::Layout& layout );
@@ -80,7 +81,7 @@ private:
 
 	Box spawn_box( const core::math::Vector& center, const core::math::Vector& half, const core::Color& color, bool is_solid );
 	Box spawn_surface_box( const core::math::Vector& center, const core::math::Vector& half, chase_stage::Paint paint, chase_stage::Skin skin, bool is_solid, bool is_shared = false );    ///< 模様を貼った箱。is_shared : 同じ模様の箱でモデルとシェーダーを使い回す（1 つだけ色を変えることはできない）
-	void spawn_beam( const chase_stage::Point& from, const chase_stage::Point& to, float width, float thickness, float over, chase_stage::Paint paint );    ///< 2 点を結ぶ、傾いた細長い箱（板・手すり）
+	void spawn_beam( const chase_stage::Point& from, const chase_stage::Point& to, float width, float thickness, float over, chase_stage::Paint paint, chase_stage::Skin skin = chase_stage::Skin::Auto );    ///< 2 点を結ぶ、傾いた細長い箱（板・手すり）
 	core::graphics::ShaderHandle set_shader( core::ecs::Entity& entity, core::graphics::Shader* shader, const char* model = "box-1x1x1" );    ///< 箱のモデルを複製して、shader で描く
 	core::graphics::Shader* clone_painted_shader( const char* side, const char* top ) const;    ///< 1 面に 1 枚の絵を貼るシェーダー
 	void set_glow( core::ecs::Entity& entity, std::size_t object, core::graphics::ShaderHandle shader, const core::Color& color );    ///< 働きかけられる物として、見ているときに光らせる

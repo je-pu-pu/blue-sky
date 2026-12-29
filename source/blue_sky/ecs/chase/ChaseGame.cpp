@@ -199,6 +199,7 @@ void neutralize( Enemy& enemy )
 
 	// もう 1 体が、倒れているのに気づくのは EnemySenseSystem
 	enemy.perception.downed = true;
+	enemy.pursuit.wary_timer = 0.f;
 	enemy.alert.awareness = 0.f;
 	enemy.alert.state = ai::AlertState::Unaware;
 }
@@ -236,7 +237,7 @@ void raise_alarm( Game& game, const string_t& cause, const Vector& position )
 
 	if ( run.is_alarm_raised ) { return; }
 
-	// 警報は 1 回だけ。鳴った後は仕掛けが切れるので、北の門も通れるようになる
+	// 警報は 1 回だけ。鳴った後は仕掛けが切れる
 	run.is_alarm_raised = true;
 	run.alarm_cause = cause;
 	debug_log( "[追いかけっこ] 警報 : " + cause );
@@ -421,7 +422,8 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	run.rewind.clear();
 	run.is_replaying = false;
 	player.posture.roof_noise_radius = 0.f;
-	player.view.timer = 0.f;
+	player.view.timer = player.view.fall_rush = 0.f;
+	sound_request::stop( player.entity, "fall-wind" );
 	player.hiding.shutter = 0.f;
 	player.tool.hint_timer = player.tool.sling_zoom = player.tool.arm_strain = 0.f;
 	run.steal_timer = 0.f;
@@ -467,7 +469,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	{
 		enemy.alert.awareness    = 0.f;
 		enemy.pursuit.has_sensed = enemy.pursuit.has_called_out = false;
-		enemy.pursuit.notice_timer = 0.f;
+		enemy.pursuit.notice_timer = enemy.pursuit.wary_timer = 0.f;
 		enemy.alert.state        = ai::AlertState::Unaware;
 		enemy.alert.search_timer = 0.f;
 		enemy.footing.prev_position = enemy.pursuit.home;

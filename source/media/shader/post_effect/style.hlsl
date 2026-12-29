@@ -405,6 +405,21 @@ struct StyleSurface
 	float Seed;				// 面の向きごとの番号（筆の向きを面ごとに変える）
 };
 
+/**
+ * 空の箱の、どの面に筆を置くか（面の外向きの法線）
+ *
+ * 面の境目は、まっすぐだと継ぎ目に見えるので、向きごとに決まった量だけ揺らして、入り組んだ形にする
+ */
+float3 style_sky_face( float3 direction )
+{
+	const float3 d = normalize( direction );
+	const float2 q = float2( d.x - d.z, d.y ) * 9.f + ( d.x + d.z ) * 5.f;
+	const float3 shake = float3( style_value_noise( q ), style_value_noise( q + 17.3f ), style_value_noise( q + 41.9f ) ) - 0.5f;
+	const float3 a = abs( d ) * ( 1.f + shake * 0.35f );
+
+	return a.x > a.y && a.x > a.z ? float3( sign( d.x ), 0.f, 0.f ) : ( a.y > a.z ? float3( 0.f, sign( d.y ), 0.f ) : float3( 0.f, 0.f, sign( d.z ) ) );
+}
+
 StyleSurface style_surface_at( float2 px )
 {
 	StyleSurface s;
@@ -417,11 +432,14 @@ StyleSurface style_surface_at( float2 px )
 
 	const float3 ray = float3( ndc.x / Projection._11, ndc.y / Projection._22, 1.f );
 
+	float3 sky_face = 0.f;
+
 	if ( is_sky )
 	{
 		// 空の箱の面の上に置く（奥行きを同じにすると、面を斜めに見る所で筆の中心が画素ごとにずれ、色が崩れる）
-		const float3 a = abs( mul( (float3x3)View, ray ) );
-		depth = 50.f / max( a.x, max( a.y, a.z ) );
+		const float3 direction = mul( (float3x3)View, ray );
+		sky_face = style_sky_face( direction );
+		depth = 50.f / abs( dot( direction, sky_face ) );
 	}
 
 	s.ViewPosition = ray * depth;
@@ -434,8 +452,7 @@ StyleSurface style_surface_at( float2 px )
 
 	if ( is_sky )
 	{
-		const float3 a = abs( world );
-		n = a.x > a.y && a.x > a.z ? float3( sign( world.x ), 0.f, 0.f ) : ( a.y > a.z ? float3( 0.f, sign( world.y ), 0.f ) : float3( 0.f, 0.f, sign( world.z ) ) );
+		n = sky_face;
 	}
 
 	// 16 ビットの法線の誤差で座標が揺れないように、向きを粗く丸める
@@ -444,7 +461,7 @@ StyleSurface style_surface_at( float2 px )
 	s.U = abs( n.y ) > 0.9f ? float3( 1.f, 0.f, 0.f ) : normalize( cross( float3( 0.f, 1.f, 0.f ), n ) );
 	s.V = cross( n, s.U );
 	s.Uv = float2( dot( world, s.U ), dot( world, s.V ) );
-	s.Seed = style_hash12( round( n.xz * 24.f ) + round( n.y * 24.f ) * 3.1f + 50.f );
+	s.Seed = is_sky ? 0.85f : style_hash12( round( n.xz * 24.f ) + round( n.y * 24.f ) * 3.1f + 50.f );		// 空は、箱のどの面でも筆の向きを揃える
 
 	return s;
 }

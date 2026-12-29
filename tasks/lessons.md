@@ -6,6 +6,14 @@
 - 設計上の判断ミスや整合性の注意点も記録する
 - 同じ失敗を繰り返さないための知見をまとめる
 
+## git checkout が未追跡(gitignore)の大型依存を壊す（boost 1.90 ヘッダ消失事故）
+
+- **事故**: `develop`（boost を追跡・1.75）へ `git checkout` した際、ディスク上の**未追跡(gitignore)の boost 1.90 ヘッダ**が develop の追跡版 1.75 で上書きされ、続くマージで 1.75 が削除されて **boost が壊れた**（`lexical_cast.hpp`/`version.hpp` 欠損 → C1083 でビルド不能）。git は 1.90 を一度も追跡していないので **git からは復元不可**。
+- **原因**: 同じパスを「あるブランチでは追跡／別ブランチでは gitignore」にしていると、ブランチ切替で追跡側の内容が未追跡側を上書き・削除する。x64 化で boost を 1.75→1.90 にして `git rm --cached` した経緯で、develop(旧)だけ 1.75 を追跡し続けていたのが地雷。
+- **復旧**: 1.90 は再取得のみ。`tools/x64-deps/build_oss_libs.sh` の URL からヘッダを再配置して回復:
+  `curl -sL https://archives.boost.io/release/1.90.0/source/boost_1_90_0.7z` → 7z で `boost_1_90_0/boost` を展開 → `source/lib/include/boost` へ robocopy（libs は無事なのでヘッダのみでよい）。
+- **教訓**: (1) 追跡→未追跡へ移す時は**全ブランチで追跡解除**して食い違いを残さない。(2) 大型の未追跡依存があるツリーで別系列ブランチへ checkout する前に**再取得手段**（build_oss_libs.sh 等）を確認。(3) develop=Win32 / feature=x64 のように**依存の追跡方針がブランチで違う**横断 checkout は要注意。
+
 ## MSDF フォントレンダリング
 
 - テキスト色が二乗される問題: シェーダーで色を乗算する際、既にリニア空間の色をさらにガンマ補正してしまっていた

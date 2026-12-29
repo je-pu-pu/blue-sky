@@ -77,7 +77,14 @@ extern/common, game, win  ← 基盤層
 - 規模の前提 : Entity は最終的に **1 万を超える**想定で設計する（効率の点検と計測は `doc/ECS移行計画.md` の 6 章。ベンチマークは `test/ecs`）
 - 本編の物体の部品とシステムは `source/blue_sky/ecs/component/`・`system/`（プレイヤー・敵・風船・スイッチ・目標地点への移動・当たり・描画のデータなど）。core 側は `source/core/ecs/component/`・`system/`
 - **物体を作る** : `blue_sky/ObjectFactory.h`（種類名から作る `create_object( "medal" )`・名前で引く・種類で探す）。Lua とステージからは `GameObjectRef`（EntityId を包む値）で触る
-- **本編の更新の順** : `blue_sky/ObjectUpdater.h` が本編のシステムを決まった順で動かす（`EntityManager::update()` では動かさないシステムがある。理由は計画書の段階 1・2）。当たりの決まりは `blue_sky/ecs/ContactRules.h`
+- **System の書き方** : 毎フレームの処理は System の `update()` に入れ、外から System の関数を呼んで仕事を頼まない（System どうしも呼び合わない）。決めたことは計画書の 7 章
+  - 頼みごとは部品に書き、担当の System が次の `update()` で行う（例: `SwitchComponent::requests`・`RobotBehaviorComponent::is_shutdown_requested`・`ParticleEffectComponent` を付ければ効果が出て `fade_time` を入れれば薄れて消える）
+  - コンポーネントはデータだけ（`std::function` や、処理を持つオブジェクトへのポインターを持たない）。System は物の種類ごとではなく働きごとに作り、ゲームの状態を持たない（持ってよいのはサービスへの参照・作業用の一覧・描画の資源）
+  - 音は `sound_request::play( entity, "名前" )` で頼む（`SoundComponent` に書き、`SoundSystem` が鳴らす）。スイッチで起きるステージの動きは `StageActionComponent` に書かれ、シーンが行う
+  - 値を読むだけなら部品を直接読む（`find( id )->get_component< T >()`）
+  - 1 つの物への操作（置く・跳ぶ・拾う など）は、部品を包む小さな窓口に置く : `ecs::EntityObject`・`PlayerObject`・`PlayerInventoryObject`・`move_to_target::`
+- **本編の更新の順** : 段階の番号 `blue_sky/ecs/SystemPhase.h` を System の優先度にする。シーンは `ObjectUpdater`（`EntityManager::update( 最初, 最後 )` を段階の名前で呼ぶだけ）で、物理・カメラ・ゴールの判定を挟みながら段階を進める。当たりの決まりは `blue_sky/ecs/ContactRules.h`
+- **System の `update()` で動かない例外** : `ObjectRenderDataSystem`（描く一覧・カリング・定数の書き込み）は描く側の持ち物で、影とカメラの範囲が決まった後に GraphicsManager が呼ぶ
 
 **使用例:**
 ```cpp
@@ -144,7 +151,7 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
   - **Direct3D 11 を知ってよいのは、組み立ての根（`GameMain`）と描画の実装（`core/graphics/Direct3D11/`・`blue_sky/graphics/Direct3D11/`）と実装を直接試すテストだけ**。ゲーム（Scene・blue_sky）も core の抽象（core/graphics の Direct3D11 の外・core/ecs など）も、Direct3D 11 のヘッダ・型（`ID3D11*`・`DXGI_*`・`direct_3d_11::`）を使わない。破ると `test/graphics/Direct3DBoundaryTest` が失敗する（例外の場所はそのテストの表）
   - 必要なものは抽象の窓口で使う : 定数バッファは `core::graphics::ConstantBufferTyped`・`ConstantBufferWithData`（ゲームの定数バッファの型）、毎フレーム書き換える頂点は `GraphicsManager::create_dynamic_vertex_buffer`（`core::graphics::VertexBuffer`）、テクスチャの読み戻し・保存・CPU から書くテクスチャは `GraphicsManager` の `read_texture_rgba8`・`save_texture_png`・`save_texture_raw`・`create_texture`・`update_texture`、デバッグ表示の線は `core::graphics::DebugDraw`（シーンは `get_debug_draw()`）、VR は抽象の `OculusRift`
 - **描画の部品**は作り手の GraphicsManager から受け取る。シェーダーは `create_shader< T >( ... )` / `create_named_shader< T >( name, ... )` がコンストラクタの先頭に GraphicsManager を渡す（clone は引き継ぐ）。`Model::create_shader( GraphicsManager* )`・Line・MeshBuffer・Sprite も作り手が渡す
-- **ゲームの物体のシステム**は `GameObjectContext`（物理・音・経過時間・delta_time）を ObjectFactory・ObjectUpdater から受け取る
+- **ゲームの物体のシステム**は `GameObjectContext`（物理・音・経過時間・delta_time）を ObjectFactory から受け取る（テストの偽物は `test/ecs/ManualContext.h`）
 - **新しく書くロジック**も、依存を引数・コンストラクタで受け取る（例: `Scene/OptionsController`）。シングルトンに触れないのでテストで動かせる
 - テストでは偽物を引数で渡す。update を呼ばないなら nullptr でよい（例: `test/ecs/EnemyAiSceneEcsTest.cpp`）
 
@@ -188,7 +195,11 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
 - ゲームは二重に起動できない（ミューテックス）。利用者が手でゲームを使っている間は自動の起動を止める
 - 閉じるときは `CloseMainWindow` で閉じる（ログは `source/log/blue-sky.log`、落ちたときは `source/log/crash.log`）
 - シーンを替えて戻る確かめ : `BLUE_SKY_DEBUG_SCENE_SEQUENCE=stage_select,game_play:1-1,title` のように「シーン[:ステージ]」を並べると、150 フレームごとに順にベースシーンを置き換える
-- フレームの時間 : `BLUE_SKY_DEBUG_FRAME_TIME=300,1500` のように「最初,最後」のフレームを渡すと、その間の仕事の時間（update の始まり〜present の前）とフレームの間隔の中央値・平均・95%・最小・最大を最後のフレームで `[FrameTime]` として debug_log に出す（本編は `BLUE_SKY_START_SCENE=game_play`・`BLUE_SKY_START_STAGE=1-2` などと一緒に。ハンドルの作り替えの前後の数字は doc/ハンドルの設計.md の 5 章）
+- フレームの時間 : `BLUE_SKY_DEBUG_FRAME_TIME=300,1500` のように「最初,最後」のフレームを渡すと、その間の仕事の時間（update の始まり〜present の前）とフレームの間隔の中央値・平均・95%・最小・最大を最後のフレームで `[FrameTime]` として debug_log に出す（GPU の時間も出る）（本編は `BLUE_SKY_START_SCENE=game_play`・`BLUE_SKY_START_STAGE=1-2` などと一緒に。ハンドルの作り替えの前後の数字は doc/ハンドルの設計.md の 5 章）
+- 弱い GPU で確かめる : `BLUE_SKY_DEBUG_GPU=low` で省電力の GPU（CPU 内蔵など）を使う。使った GPU はログの「← 描画に使う」で分かる
+- 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`、筆で塗る `paint`・`focus`、筆を 1 本ずつ描く `stroke`・`stroke_lag`・水彩の版の `stroke_watercolor`）を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
+
+- 2012 年の canvas-3d の再現 : `BLUE_SKY_START_SCENE=canvas_3d`・`BLUE_SKY_START_STAGE=blue-sky-building-12`（`media/canvas_3d` の名前。後ろに `:run1`・`:run2` で筆の走りすぎ）。F7 で調整の窓
 
 ## Python ツール / 検証ハーネス (tools/)
 

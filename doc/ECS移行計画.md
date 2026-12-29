@@ -605,3 +605,61 @@ Debug:
 - スキンメッシュ（プレイヤー・敵・少女）は今までどおり 1 個ずつ描く。影の段では、スキンメッシュを探すために全部の描く対象を回している（3 万個で Release 0.27 ms・Debug 1.8 ms の多く。推測）
 - 速度のパス（DebugScene だけ）は 1 個ずつのまま。debug シーンの画面はまとめる／まとめないで差 0
 - 次の重い所は描く流れではなく、風船の System・物理（Bullet）・定数（world 行列とカリング）。D（並べ替え）は B で要らなくなった（まとめの中でパスを当てるのは 1 回）。E 物理の刻みの上限・眠っている剛体の AABB の作り直しは残り
+
+## 7. System を関数で呼ぶのをやめた（2026-12-29）
+
+利用者の指摘 : 「システムに対して関数を呼んでいるが、ECS の使い方として適切か」。それまでは `get_system< SwitchSystem >()->do_switch( id )` のように、System を「物を操作する関数の置き場」としても使っていた。これをやめた。
+
+決めたこと :
+
+1. 毎フレームの処理は、その System の `update()` に入れる。順は優先度（`blue_sky/ecs/SystemPhase.h`）だけで決める。`EntityManager::update( 最初, 最後 )` を足し、シーンが物理・カメラ・ゴールの判定を段階の間に挟めるようにした
+2. 頼みごとは部品に書く。担当の System が `update()` で行う
+
+| 頼みごと | 以前 | 今 |
+|---|---|---|
+| スイッチを切り替える・壊す | `SwitchSystem::do_switch`・`do_break` | `SwitchComponent::requests` に足す |
+| 敵を止める | 当たりの中で `RobotBehaviorSystem` を呼ぶ | `RobotBehaviorComponent::is_shutdown_requested` |
+| 目標へ動かす | `MoveToTargetSystem::set_target_*` | `TargetLocationComponent`・`TargetDirectionComponent` を付ける（`move_to_target::`） |
+| プレイヤーを操作する | `PlayerInputSystem::update_player( id, View )` の戻り値 | `PlayerControlComponent` の `view` に書き、`result` を読む |
+| 粒子の効果を出す・消す | `ParticleEffectSystem::emit`・`stop` | `ParticleEffectComponent` を付ける・`fade_time` を入れる |
+
+3. 読むだけなら部品を直接読む
+4. 1 つの物への計算は、部品を包む小さな窓口（`EntityObject`・`PlayerObject`・`PlayerInventoryObject`）に置く。System どうしは呼び合わない
+5. System でないもの（当たりの組の一覧・部品を引くだけの問い合わせ）は System の形をやめた : `CollisionEventSystem` → `ContactEventList`・`CollisionQuery`（動かすのは `ContactSystem`）、`PlayerInventorySystem` → `PlayerInventoryObject`
+
+残した例外 : `ObjectRenderDataSystem`。影とカメラの範囲が決まった後、描く流れの途中で GraphicsManager が呼ぶ。毎フレームの更新ではなく描く側の一覧なので、`update()` には入れない（アニメーションを進める部分だけ `ObjectAnimationSystem` に分けた）。
+
+変わった振る舞い（どれも 1 フレーム以内）: 敵が石などで止まるのは当たった次の更新から。スイッチは当たりを全部起こした後にまとめて切り替わる。
+
+### 7.1 コンポーネントはデータだけ、System は状態を持たない（2026-12-29）
+
+利用者の指摘 : 「動くかどうかではなく、原則に反する書き方が残っているかで決める」「風船専用の音の System がある理由は」「System は処理だけを持つべきではないか」。
+
+決めたこと :
+
+1. コンポーネントはデータだけ。関数（`std::function`）も、処理を持つオブジェクトへのポインターも持たない。値を書く・一覧に足すのはよい
+2. System は物の種類ごとではなく、働きごとに作る（風船の音の System ではなく、音の System）
+3. System はゲームの状態を持たない（ゲームの状態はコンポーネントに書く）。持ってよいのは、受け取ったサービス（物理・音・時間・描画）への参照、毎回作り直す作業用の一覧、コンポーネントから作り直せる対象の一覧、描画の資源と設定
+4. 物体の汎用の窓口（`EntityObject`）に、音のような個別の働きを足さない。頼み方は働きごとの小さな関数に置く（`sound_request::`・`move_to_target::`）
+
+| 直した所 | 以前 | 今 |
+|---|---|---|
+| 音 | 各 System・窓口・当たりの決まりが `SoundManager` を受け取り、その場で鳴らす（約 50 か所） | `sound_request::play( entity, 名前 )` が `SoundComponent::requests` に書き、`SoundSystem`（段階 `SOUND`）が鳴らす |
+| スイッチのイベント | `SwitchComponent` が `std::function` の表を持ち、`SwitchSystem` が呼ぶ | `StageActionComponent` が動き（`stage::Action`）を持つ。`SwitchSystem` が `requests` に写し、シーンが行う |
+| 目標へ動かす | `TargetMoverComponent::mover`（処理を持つ `TargetMover` へのポインター） | 印だけ。`MoveToTargetSystem` が位置・剛体・向きのコンポーネントを動かす |
+| 敵が見えるか | `RobotBehaviorSystem::is_target_visible` を外から呼べた | 非公開 |
+| 粒子の形の種 | `ParticleEffectSystem` が数えて持つ | Entity の番号から決める |
+
+変わった振る舞い : スイッチの動きがほかのスイッチを切り替えるとき、切り替わるのは次のフレーム（以前は同じフレーム）。
+
+追いかけっこのステージ（`enemy_ai_test_chase`）も、`EnemyAiTestScene` から分けて `Scene/ChaseScene` にし、処理を System に移した（同じ日）:
+
+- `ChaseScene` は組み立て（物を置く・コンポーネントを付ける・System を並べる）だけ。毎フレームの処理は `blue_sky/ecs/system/chase/` の System、順は `ChasePhase.h`
+- 状態は `blue_sky/ecs/component/chase/` のコンポーネント。1 つしか無い物（1 回の進み具合・ステージの場所の一覧）も、`ChaseRunComponent`・`ChaseStageComponent` を 1 つの Entity に付ける
+- 複数の System が同じことをする操作（警報を鳴らす・声を出す・1 回を終える など）は、`blue_sky/ecs/chase/ChaseGame.h` の普通の関数に置く。関数はコンポーネントに書くだけで、System を呼ばない
+- 作り替えの前後は、同じ乱数・同じ入力で 12 通り（各 3,300 フレーム）を操縦し、位置・体力・敵の状態・鳴らした音などを比べて確かめた
+
+まだ残っている、原則に合わない所（次に直す候補）:
+
+- `EntityObject::restart`・`kill`・`arrive_at_target_location` : 少女・敵・風船・プレイヤーの決まりを、汎用の窓口が種類ごとに分けて行う
+- `EntityManager` が描く System だけを分けて動かす（`is_render_system`）。段階の番号で分けられる

@@ -207,6 +207,11 @@ std::unique_ptr< core::graphics::VertexBuffer > GraphicsManager::create_dynamic_
 	return std::make_unique< core::graphics::direct_3d_11::VertexBuffer >( direct_3d_, vertex_size, vertex_count );
 }
 
+std::unique_ptr< core::graphics::VertexBuffer > GraphicsManager::create_static_vertex_buffer( size_t vertex_size, size_t vertex_count, const void* vertices )
+{
+	return std::make_unique< core::graphics::direct_3d_11::VertexBuffer >( direct_3d_, vertex_size, vertex_count, vertices );
+}
+
 std::unique_ptr< GraphicsManager::Texture > GraphicsManager::create_texture( PixelFormat format, uint_t width, uint_t height )
 {
 	return std::make_unique< core::graphics::direct_3d_11::Texture >( direct_3d_, format, width, height, false );

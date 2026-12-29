@@ -33,7 +33,10 @@ public:
 	 *
 	 * 形（点・線など）・入力レイアウト・シェーダーは、呼ぶ側が先に決めておく
 	 */
-	virtual void draw( size_t vertex_count ) const = 0;
+	virtual void draw( size_t vertex_count ) const { draw_range( 0, vertex_count ); }
+
+	/// first 個目から vertex_count 個の頂点を描く（ほかは draw と同じ）
+	virtual void draw_range( size_t first, size_t vertex_count ) const = 0;
 
 }; // class VertexBuffer
 

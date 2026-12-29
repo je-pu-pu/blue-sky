@@ -18,11 +18,24 @@ struct FpsPlayerComponent : public core::ecs::Component
 	/// 視点の X 軸回転角度 (radian) [-PI/2, PI/2]
 	float pitch = 0.f;
 
+	/// 視点の傾き (radian)。正で左へ傾く。覗き込む動きなどに使う
+	float roll = 0.f;
+
+	/// マウスで視点を回す速さの割合（双眼鏡をのぞいている間は、倍率に合わせて遅くする）
+	float look_rate = 1.f;
+
 	/// 移動速度 (m/s)
 	float move_speed = 5.f;
 
 	/// ダッシュ時の移動速度倍率
 	float sprint_multiplier = 2.f;
+
+	/// 走れるか（しゃがんでいる間などは false にする）
+	bool can_sprint = true;
+
+	/// 走るかをゲーム側が決めるとき true（is_sprinting に入れる）。false なら、走るボタン（R2）を押している間走る
+	bool controls_sprint = false;
+	bool is_sprinting = false;
 
 	/// 目の高さ (カプセルの中心からのオフセット)
 	float eye_height = 0.5f;

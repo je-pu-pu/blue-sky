@@ -1,8 +1,11 @@
 #include "MoveToTargetSystem.h"
 
+#include <GameObject/GameObjectContext.h>
+
 #include <blue_sky/ecs/component/TargetLocationComponent.h>
 #include <blue_sky/ecs/component/TargetDirectionComponent.h>
 #include <blue_sky/ecs/EntityObject.h>
+#include <blue_sky/ecs/MoveToTarget.h>
 #include <blue_sky/DebugLog.h>
 
 #include <core/ecs/EntityManager.h>
@@ -72,34 +75,23 @@ ComponentType* MoveToTargetSystem::find_component( core::ecs::EntityId id ) cons
 	return entity ? entity->get_component< ComponentType >() : nullptr;
 }
 
-TargetMover* MoveToTargetSystem::resolve_mover( core::ecs::EntityId id, std::optional< EntityObject >& storage ) const
+std::optional< EntityObject > MoveToTargetSystem::find_object( core::ecs::EntityId id ) const
 {
-	auto* mover_component = find_component< TargetMoverComponent >( id );
-
-	if ( ! mover_component )
+	if ( ! find_component< TargetMoverComponent >( id ) )
 	{
-		return nullptr;
+		return std::nullopt;
 	}
 
-	if ( mover_component->mover )
-	{
-		return mover_component->mover;
-	}
+	const EntityObject object( get_entity_manager()->find( id ) );
 
-	// ActiveObject を持たない物体は、部品を直接動かす（位置の正が無ければ動かせない）
-	storage.emplace( get_entity_manager()->find( id ) );
-
-	return storage->is_valid() ? & * storage : nullptr;
+	return object.is_valid() ? std::optional< EntityObject >( object ) : std::nullopt;
 }
 
-bool MoveToTargetSystem::is_target_location_reached( float_t distance, float_t speed, float_t delta_time )
+void MoveToTargetSystem::update()
 {
-	return distance < ( std::max )( 0.1f, speed * delta_time );
-}
+	const float_t delta_time = context_->get_delta_time();
 
-void MoveToTargetSystem::update_targets( float_t delta_time )
-{
-	// 目標を持つものだけを回す。知らせた先で物体が加わる・消える・目標が付け外しされることがあるので、
+	// 目標を持つものだけを回す。着くと目標の部品が外れて一覧が変わるので、
 	// 番号の一覧を写してから回し、部品は 1 つずつ引き直す
 	if ( target_id_list_.size() == 0 )
 	{
@@ -129,10 +121,9 @@ void MoveToTargetSystem::update_target_location( core::ecs::EntityId id, float_t
 		return;
 	}
 
-	std::optional< EntityObject > entity_object;
-	TargetMover* mover = resolve_mover( id, entity_object );
+	std::optional< EntityObject > object = find_object( id );
 
-	if ( ! mover )
+	if ( ! object )
 	{
 		return;
 	}
@@ -140,21 +131,20 @@ void MoveToTargetSystem::update_target_location( core::ecs::EntityId id, float_t
 	const core::Vector location = target->location;
 	const float_t speed = target->speed;
 
-	if ( ! is_target_location_reached( ( location - mover->get_target_mover_location() ).length(), speed, delta_time ) )
+	if ( ! move_to_target::is_location_reached( ( location - object->get_location() ).length(), speed, delta_time ) )
 	{
-		mover->move_toward_target_location( location, speed );
+		object->update_velocity_by_target_location( location, speed );
 		return;
 	}
 
 	// 目標の位置に合わせて止める
 	// （以前は 0.1 未満に入ったときだけ着いたことにしていて、速いとき・フレームが長いときは目標の周りを行ったり来たりして着かないことがあった。
 	// 着いた後も最後の速度が残り、着いたときの処理を持たない物体（壁・プレイヤー）は動き続けていた）
-	mover->stop_at_target_location( location );
+	object->stop_at_target_location( location );
 
-	// 知らせる前に外す（知らせた先で新しい目標を設定しても消えないように。以前は知らせた後に消していた）
 	get_entity_manager()->remove_component< TargetLocationComponent >( get_entity_manager()->find( id ) );
 
-	mover->notify_arrive_at_target_location();
+	object->arrive_at_target_location();
 
 	debug_log( "[Object] 目標地点に着きました ( " + std::to_string( location.x() ) + ", " + std::to_string( location.y() ) + ", " + std::to_string( location.z() ) + " )" );
 }
@@ -168,108 +158,29 @@ void MoveToTargetSystem::update_target_direction( core::ecs::EntityId id )
 		return;
 	}
 
-	std::optional< EntityObject > entity_object;
-	TargetMover* mover = resolve_mover( id, entity_object );
+	std::optional< EntityObject > object = find_object( id );
 
-	if ( ! mover )
+	if ( ! object )
 	{
 		return;
 	}
 
 	if ( ! direction->is_entity_target )
 	{
-		mover->chase_target_direction_degree( direction->degree, direction->speed );
+		object->chase_direction_degree( direction->degree, direction->speed );
 		return;
 	}
 
-	std::optional< EntityObject > target_entity_object;
-	TargetMover* target_mover = resolve_mover( direction->target_entity, target_entity_object );
+	const std::optional< EntityObject > target = find_object( direction->target_entity );
 
-	if ( ! target_mover )
+	if ( ! target )
 	{
 		// 向く先の物体が消えた。目標を捨てる（以前は消えた物体を指したままになり得た）
 		get_entity_manager()->remove_component< TargetDirectionComponent >( get_entity_manager()->find( id ) );
 		return;
 	}
 
-	mover->chase_target_direction_to( target_mover->get_target_mover_location(), direction->speed );
-}
-
-bool MoveToTargetSystem::set_target_location( core::ecs::EntityId id, const core::Vector& location, float_t speed )
-{
-	if ( ! find_component< TargetMoverComponent >( id ) )
-	{
-		return false;
-	}
-
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
-	auto* target = entity->get_component< TargetLocationComponent >();
-
-	if ( ! target )
-	{
-		target = entity->add_component< TargetLocationComponent >();
-	}
-
-	target->location = location;
-	target->speed = speed;
-
-	return true;
-}
-
-bool MoveToTargetSystem::set_target_direction( core::ecs::EntityId id, float_t degree, float_t speed )
-{
-	if ( ! find_component< TargetMoverComponent >( id ) )
-	{
-		return false;
-	}
-
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
-	auto* direction = entity->get_component< TargetDirectionComponent >();
-
-	if ( ! direction )
-	{
-		direction = entity->add_component< TargetDirectionComponent >();
-	}
-
-	direction->is_entity_target = false;
-	direction->degree = degree;
-	direction->speed = speed;
-
-	return true;
-}
-
-bool MoveToTargetSystem::set_target_direction_entity( core::ecs::EntityId id, core::ecs::EntityId target_id, float_t speed )
-{
-	if ( ! find_component< TargetMoverComponent >( id ) )
-	{
-		return false;
-	}
-
-	core::ecs::Entity* entity = get_entity_manager()->find( id );
-	auto* direction = entity->get_component< TargetDirectionComponent >();
-
-	if ( ! direction )
-	{
-		direction = entity->add_component< TargetDirectionComponent >();
-	}
-
-	direction->is_entity_target = true;
-	direction->target_entity = target_id;
-	direction->speed = speed;
-
-	return true;
-}
-
-void MoveToTargetSystem::clear_targets()
-{
-	for ( const auto id : std::vector< core::ecs::EntityId >( get_target_ids() ) )
-	{
-		if ( core::ecs::Entity* entity = get_entity_manager()->find( id ) )
-		{
-			entity->remove_component< TargetLocationComponent >();
-			entity->remove_component< TargetDirectionComponent >();
-		}
-	}
+	object->chase_direction_to( target->get_location(), direction->speed );
 }
 
 } // namespace blue_sky::ecs

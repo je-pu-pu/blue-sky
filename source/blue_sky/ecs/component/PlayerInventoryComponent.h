@@ -12,7 +12,7 @@ namespace blue_sky::ecs
  * プレイヤーの持ち物（ロケット・傘・石・望遠鏡の数、選んでいる持ち物、持っている石、メダル）
  *
  * 以前は Player のメンバ変数で、段階 6 で一度 PlayerBehaviorComponent にまとめてから切り出した。
- * 拾う・選ぶ・使う（減らす）は PlayerInventorySystem。行動（PlayerBehaviorSystem）は、ロケットで飛ぶ・石を投げるときに減らすよう頼み、
+ * 拾う・選ぶ・使う（減らす）は PlayerInventoryObject。行動（PlayerBehaviorSystem）は、ロケットで飛ぶ・石を投げるときに減らすよう頼み、
  * 走れるか（石が 3 個未満）・望遠鏡をやめる（選ぶのを戻す）ときに読み書きする
  */
 struct PlayerInventoryComponent : public core::ecs::Component

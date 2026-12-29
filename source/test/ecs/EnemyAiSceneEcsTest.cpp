@@ -19,7 +19,6 @@
 
 #include <core/ecs/system/PhysicsSystem.h>
 #include <blue_sky/ecs/system/FpsPlayerControlSystem.h>
-#include <blue_sky/ecs/system/TargetRegistrySystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 #include <blue_sky/ecs/system/AlertSystem.h>
 #include <blue_sky/ecs/system/PatrolSystem.h>
@@ -54,29 +53,14 @@ TEST( EnemyAiSceneEcsTest, Stage2_PatrolAlone )
 	em->clear();
 }
 
-// 段階3: TargetRegistrySystem 単独（update() をオーバーライドしている System）。
-TEST( EnemyAiSceneEcsTest, Stage3_TargetRegistryAlone )
-{
-	core::ecs::EntityManager entity_manager;	// テストごとに作る（以前はシングルトンを共有していた）
-	auto em = & entity_manager;
-	em->clear();
-	em->add_system< blue_sky::ecs::TargetRegistrySystem >( 20 );
-	auto* e = em->create_entity();
-	e->add_component< core::ecs::TransformComponent >();
-	e->add_component< blue_sky::ecs::PerceivableComponent >();
-	EXPECT_EQ( 1u, em->get_system< blue_sky::ecs::TargetRegistrySystem >()->debug_entity_count() );
-	em->clear();
-}
-
-// 段階4: 全 System 追加後に実体生成（シーンと同じ）。
-TEST( EnemyAiSceneEcsTest, Stage4_AllSystems )
+// 段階3: 全 System 追加後に実体生成（シーンと同じ）。
+TEST( EnemyAiSceneEcsTest, Stage3_AllSystems )
 {
 	core::ecs::EntityManager entity_manager;	// テストごとに作る（以前はシングルトンを共有していた）
 	auto em = & entity_manager;
 	em->clear();
 	em->add_system< core::ecs::PhysicsSystem >( 5, nullptr );
 	em->add_system< blue_sky::ecs::FpsPlayerControlSystem >( 10, nullptr, nullptr );
-	em->add_system< blue_sky::ecs::TargetRegistrySystem >( 20 );
 	em->add_system< blue_sky::ecs::PerceptionSystem >( 30, nullptr );
 	em->add_system< blue_sky::ecs::AlertSystem >( 40, nullptr );
 	em->add_system< blue_sky::ecs::PatrolSystem >( 50, nullptr );

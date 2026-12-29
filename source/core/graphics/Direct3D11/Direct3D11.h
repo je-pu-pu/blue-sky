@@ -64,6 +64,7 @@ private:
 
 	DXGI_SWAP_CHAIN_DESC		swap_chain_desc_;		///< 画面の大きさ・形式と、画面への描画の MSAA（スワップチェーン自体は MSAA なし）
 	UINT						swap_chain_buffer_count_ = 1;	///< スワップチェーンのバッファの枚数
+	bool						is_occluded_ = false;			///< 前の Present で、画面が隠れていた（DXGI_STATUS_OCCLUDED。ロック中・最小化中など）
 
 	std::unique_ptr< BackBufferTexture >	back_buffer_texture_;		///< バックバッファへの描画用テクスチャ
 
@@ -92,13 +93,13 @@ private:
 
 	void setup_default_viewport();
 
-	void select_adapter( IDXGIFactory1* );
+	void select_adapter( IDXGIFactory1*, bool is_low_power );
 	void log_all_adapter_desc( IDXGIFactory1* );
 	void log_adapter_desc( int, const DXGI_ADAPTER_DESC1&, bool );
 	void log_feature_level();
 
 public:
-	Direct3D11( HWND, int, int, int = 0, int = 0 );
+	Direct3D11( HWND, int, int, int = 0, int = 0, bool is_low_power_gpu = false );
 	~Direct3D11();
 
 	// 以前あった get_instance()（隠れた大域アクセス）は削除した。使う側は作り手から Direct3D11* を受け取る
@@ -217,6 +218,7 @@ public:
 	/// 展開した画像からテクスチャを作る（ミップなし・UNORM）
 	[[nodiscard]] Texture* create_texture_from_image( const DecodedImage& image, const char* name_for_error );
 
+	void bind_texture_to_vs( uint_t, const Texture* );
 	void bind_texture_to_ds( uint_t, const Texture* );
 	void bind_texture_to_ps( uint_t, const Texture* );
 

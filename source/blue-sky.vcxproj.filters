@@ -1,6 +1,111 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\system\StyleRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EscapeSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\ChaseScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\TrapSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ToolSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\StageVisualSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\SentrySystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\RobotLightSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\RobotBodySystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\PostureSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerViewSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\InteractSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\HidingSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\HealthTimerSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\HealthSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\GunSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\GateSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\FocusSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\FocusOutlineSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\FocusGlowSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemySenseSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemySearchSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyPursuitSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootingSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ChaseRunSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ChaseInputSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\ChaseHudSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\CatchSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\BinocularsSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\chase\ChaseGame.cpp">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\dev\DebugConsole.cpp">
       <Filter>blue_sky\dev</Filter>
     </ClCompile>
@@ -17,9 +122,6 @@
       <Filter>blue_sky\dev</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\PhysicsSyncSystem.cpp">
-      <Filter>blue_sky\ecs\system</Filter>
-    </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\CollisionEventSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
     <ClCompile Include="core\graphics\Direct3D11\EffectStateDesc.cpp">
@@ -123,6 +225,9 @@
     </ClCompile>
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Scene\CanvasTestScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\Canvas3DScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\EndingScene.cpp">
@@ -305,6 +410,24 @@
     <ClCompile Include="blue_sky\stage\StageBuilder.cpp">
       <Filter>blue_sky\stage</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeBuilder.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HumanTouch.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\BrushTile.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\HandCamera.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\stroke\StrokeRenderer.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\graphics\StyleLab.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\stage\StageLook.cpp">
       <Filter>blue_sky\stage</Filter>
     </ClCompile>
@@ -321,6 +444,24 @@
       <Filter>blue_sky\ecs</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\EntityObject.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\PlayerObject.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\PlayerInventoryObject.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\MoveToTarget.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\SoundRequest.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\CollisionQuery.cpp">
+      <Filter>blue_sky\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\ContactEventList.cpp">
       <Filter>blue_sky\ecs</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\TranslationSystem.cpp">
@@ -459,6 +600,21 @@
     <ClCompile Include="blue_sky\ecs\system\BalloonHoldSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ContactSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\SoundSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ObjectAnimationSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ParticleEffectSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\ParticleEffectRenderSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\GirlSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
@@ -477,11 +633,179 @@
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp">
       <Filter>blue_sky\ecs</Filter>
     </ClCompile>
-    <ClCompile Include="blue_sky\ecs\system\PlayerInventorySystem.cpp">
-      <Filter>blue_sky\ecs\system</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\component\StyleForegroundComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\StyleObjects.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\StyleRenderSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\ScreenFilter.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EscapeSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\NavMeshBoxes.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\ChaseScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\TrapSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ToolSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\StageVisualSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\SentrySystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\RobotLightSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\RobotBodySystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\PostureSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerViewSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\InteractSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\HidingSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\HealthTimerSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\HealthSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\GunSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\GateSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\FocusSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\FocusOutlineSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\FocusGlowSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemySenseSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemySearchSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyPursuitSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootingSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChaseRunSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChaseInputSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChaseHudSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\CatchSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\BinocularsSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\VoiceComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ViewMoveComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ToolComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\SentryComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\RobotBodyComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\PursuitComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\PostureComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\HidingComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\HealthComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\GunComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\GlowComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\FootingComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\FocusComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseStageComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseRunComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseInputComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\RobotLook.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\ChaseGame.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
     <ClInclude Include="core\graphics\DebugDraw.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
@@ -508,9 +832,6 @@
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\CollisionTraitsComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\CollisionEventSystem.h">
-      <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="core\physics\EntityTag.h">
       <Filter>core\physics</Filter>
@@ -564,6 +885,9 @@
       <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\KeyLatch.h">
+      <Filter>blue_sky</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\BeatTracker.h">
       <Filter>blue_sky</Filter>
     </ClInclude>
     <ClInclude Include="Scene\InputRouting.h">
@@ -688,6 +1012,9 @@
     </ClInclude>
     <ClInclude Include="resource.h" />
     <ClInclude Include="Scene\CanvasTestScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\Canvas3DScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\EndingScene.h">
@@ -1092,6 +1419,27 @@
     <ClInclude Include="blue_sky\ecs\EntityObject.h">
       <Filter>blue_sky\ecs</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\PlayerObject.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\PlayerInventoryObject.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\MoveToTarget.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\SoundRequest.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\CollisionQuery.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\ContactEventList.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\SystemPhase.h">
+      <Filter>blue_sky\ecs</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\TranslationSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
@@ -1161,6 +1509,12 @@
     <ClInclude Include="blue_sky\graphics\shader\UnicolorShader.h">
       <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\BoxSurfaceShader.h">
+      <Filter>blue_sky\graphics\shader</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\ParticleEffectShader.h">
+      <Filter>blue_sky\graphics\shader</Filter>
+    </ClInclude>
     <ClInclude Include="Scene\TransformTestScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -1181,6 +1535,33 @@
     </ClInclude>
     <ClInclude Include="core\ecs\component\ModelComponent.h">
       <Filter>core\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeBuilder.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HumanTouch.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\BrushTile.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\HandCamera.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\stroke\StrokeRenderer.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\ObjectLayer.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\StyleLab.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\post_effect\StyleShader.h">
+      <Filter>blue_sky\graphics\shader\post_effect</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\shader\NormalDepthShader.h">
+      <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\graphics\shader\post_effect\HandDrawingShader.h">
       <Filter>blue_sky\graphics\shader\post_effect</Filter>
@@ -1206,6 +1587,7 @@
     <ClInclude Include="core\math\DirectXMath\Quaternion.h" />
     <ClInclude Include="blue_sky\graphics\shader\PointSpriteShader.h" />
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
+    <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\VertexBuffer.h" />
     <ClInclude Include="core\graphics\BufferType.h" />
     <ClInclude Include="core\sound\DirectSound\DirectSound.h">
@@ -1337,6 +1719,21 @@
     <ClInclude Include="blue_sky\ecs\system\BalloonHoldSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ContactSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\SoundSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ObjectAnimationSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ParticleEffectSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ParticleEffectRenderSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\FlickerComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
     </ClInclude>
@@ -1353,6 +1750,15 @@
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerInputComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\PlayerControlComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\StageActionComponent.h">
+      <Filter>blue_sky\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\SoundComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerBehaviorComponent.h">
@@ -1372,9 +1778,6 @@
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\ecs\system\PlayerInventorySystem.h">
-      <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1551,6 +1954,15 @@
     </None>
   </ItemGroup>
   <ItemGroup>
+    <Filter Include="blue_sky\ecs\system\chase">
+      <UniqueIdentifier>{0e5ff731-c7dd-43c5-beb8-b5d9d6f35014}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="blue_sky\ecs\component\chase">
+      <UniqueIdentifier>{793b2b5a-6879-4d6c-a12d-2415408a1d1b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="blue_sky\ecs\chase">
+      <UniqueIdentifier>{fb72d72c-edec-424b-83b5-bb2b052cbd19}</UniqueIdentifier>
+    </Filter>
     <Filter Include="blue_sky\dev">
       <UniqueIdentifier>{83d0482a-65cc-4d38-bd04-c4bf1f8f08d3}</UniqueIdentifier>
     </Filter>

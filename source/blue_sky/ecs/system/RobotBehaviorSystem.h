@@ -8,19 +8,17 @@
 #include <optional>
 #include <vector>
 
-namespace core::sound { class SoundManager; }
-namespace core::physics { class PhysicsManager; }
-
 namespace blue_sky
 {
-	namespace graphics { class ResourceLoader; }
+	struct GameObjectContext;
+	namespace graphics { class ResourceResolver; }
 }
 
 namespace blue_sky::ecs
 {
 
 /**
- * 敵（RobotBehaviorComponent）を動かす（以前の Robot::update・restart・action・shutdown・on_collide_with( Player* )・on_collide_with_stone）
+ * 敵（RobotBehaviorComponent）を動かす（以前の Robot::update・shutdown）
  *
  * 状態の移り変わりは RobotBehaviorComponent の説明のとおり。動かし方（速度・向き・アニメーション・音・テクスチャ）は以前の Robot と同じ値。
  *
@@ -33,73 +31,36 @@ namespace blue_sky::ecs
  * - 動かし方 : PatrolSystem は位置（Transform）を直接動かす。本編の敵は剛体の速度で動く（重力・壁に当たる）
  * 物理の世界は 1 つにした（決定 1。本編も PhysicsManager）が、見え方・警戒・動かし方の違いは残るので寄せていない。
  *
- * EntityManager::update() では動かさない（本編のシーンは呼ばない）。ActiveObjectManager::update が物体の update の直後に update_robots を呼ぶ
+ * 使う側は部品に書いて頼む : 追う相手は target_id、状態（ステージ・スクリプトのアクション）は mode、当たって止まるのは is_shutdown_requested
  */
 class RobotBehaviorSystem : public core::ecs::System< RobotBehaviorComponent, core::ecs::TransformComponent >
 {
+	/// 相手を目で見られるか（距離ごとの視野・遮るもの）
+	bool is_target_visible( core::ecs::EntityId id ) const;
+
 public:
 	using Mode = RobotBehaviorComponent::Mode;
 	using Look = RobotBehaviorComponent::Look;
 
 private:
-	const core::physics::PhysicsManager*	physics_;			///< 見えるかのレイを飛ばす世界（nullptr ならレイを飛ばさず、遮るものは無いとみなす。テスト）
-	graphics::ResourceLoader*			resources_;			///< 見た目のテクスチャを読む・モデルとテクスチャを引く先（nullptr ならテクスチャを設定しない。テスト）
-	core::sound::SoundManager*			sound_manager_;		///< 音を鳴らす先（nullptr なら鳴らさない。テスト）
-	std::vector< core::ecs::EntityId >	id_list_;			///< 作った順に回すための作業用の一覧（毎フレーム作り直す。中身は使い回す）
+	const GameObjectContext*			context_;		///< 物理（見えるかのレイ。nullptr なら遮るものは無いとみなす）・音・時間
+	const graphics::ResourceResolver*	resources_;		///< モデルとテクスチャを引く先（nullptr ならテクスチャを設定しない。テスト）
+	std::vector< core::ecs::EntityId >	id_list_;		///< 作った順に回すための作業用の一覧（中身は使い回す）
 
-	RobotBehaviorComponent* find_robot( core::ecs::EntityId id ) const;
-
-	/// 追う相手（いない・消えた・位置を持たないなら無い）。位置・速度・前・剛体は相手の部品から読む（以前はプレイヤーが実装する窓口 ChaseTarget）
+	/// 追う相手（いない・消えた・位置を持たないなら無い）。位置・速度・前・剛体は相手の部品から読む
 	std::optional< EntityObject > find_target( const RobotBehaviorComponent& robot ) const;
 
-	/// 今の見た目のテクスチャをモデルのシェーダーに設定する（以前の Robot::update の最後。モデルは敵どうしで共有しているので、最後に動かした敵の見た目になる。以前と同じ）
+	void update_robot( core::ecs::Entity& entity, RobotBehaviorComponent& robot );
+	void shutdown( EntityObject& object, RobotBehaviorComponent& robot );
+
+	/// 今の見た目のテクスチャをモデルのシェーダーに設定する（モデルは敵どうしで共有しているので、最後に動かした敵の見た目になる。以前と同じ）
 	void apply_look( core::ecs::Entity& entity, const RobotBehaviorComponent& robot ) const;
 
 public:
-	RobotBehaviorSystem( const core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, core::sound::SoundManager* sound_manager );
+	RobotBehaviorSystem( const GameObjectContext* context, const graphics::ResourceResolver* resources );
 
-	void update() override { }		///< 何もしない（上の説明のとおり）
-
-	/// 全部の敵を動かす（作った順 = Entity の番号の順。以前は物体の一覧の順）
-	void update_robots( float_t delta_time, float_t scene_elapsed_time );
-
-	/// 1 体の敵を動かす（敵でなければ何もしない）
-	void update_robot( core::ecs::EntityId id, float_t delta_time, float_t scene_elapsed_time );
-
-	/// 見た目ごとのテクスチャを名前で引いて持たせる（"robot"・"robot-warn"・"robot-error"・"robot-tender"。以前の Robot のコンストラクタ）
-	void load_textures( core::ecs::EntityId id );
-
-	/// 追う相手を決める（以前の Robot::set_player。相手は位置・向き・剛体の部品を持つ物体。プレイヤー）
-	void set_target( core::ecs::EntityId id, core::ecs::EntityId target_id );
-
-	/// やり直す（以前の Robot::restart の、ActiveObject::restart の後の所。EntityObject::restart が呼ぶ）
-	static void restart( core::ecs::Entity& entity );
-
-	/**
-	 * 固有のアクション（以前の Robot::action。"rotation"・"patrol"・"float"）
-	 *
-	 * @return 敵のアクションとして受け付けたら true（敵でない・知らないアクションなら false）
-	 */
-	bool action( core::ecs::EntityId id, const string_t& action );
-
-	/// 止める（以前の Robot::shutdown）
-	void shutdown( core::ecs::EntityId id );
-
-	/// 相手（プレイヤー）に当たった : 立つ・回る間なら止まる（以前の Robot::on_collide_with( Player* )）
-	void on_touched_by_target( core::ecs::EntityId id );
-
-	/**
-	 * 石に当たった : 立つ・回る間に、こちらへ飛んでくる石なら止まる（以前の Robot::on_collide_with_stone。石は拾わない）
-	 *
-	 * @param is_stone_coming 石の速度がこちらへ近づく向きか（GameObject::is_moving_to）
-	 */
-	void on_hit_by_stone( core::ecs::EntityId id, bool is_stone_coming );
-
-	/// 今の状態（敵でなければ無い）
-	std::optional< Mode > get_mode( core::ecs::EntityId id ) const;
-
-	/// 相手を目で見られるか（以前の Robot::calculate_target_visible。距離ごとの視野・遮るもの）
-	bool is_target_visible( core::ecs::EntityId id ) const;
+	/// 全部の敵を動かす（作った順 = Entity の番号の順）
+	void update() override;
 };
 
 } // namespace blue_sky::ecs

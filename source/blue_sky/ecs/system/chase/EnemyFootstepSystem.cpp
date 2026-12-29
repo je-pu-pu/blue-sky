@@ -1,0 +1,42 @@
+#include "EnemyFootstepSystem.h"
+
+#include <blue_sky/ecs/SoundRequest.h>
+
+#include <core/TimeManager.h>
+#include <core/ecs/Entity.h>
+#include <core/ecs/EntityManager.h>
+
+#include <algorithm>
+
+namespace blue_sky::ecs
+{
+
+using core::math::Vector;
+
+void EnemyFootstepSystem::update()
+{
+	auto found = chase::find_game( * get_entity_manager() );
+	if ( ! found || ! found->is_playing() ) { return; }
+	auto& game = * found;
+	auto& enemies = game.enemies;
+
+	for ( auto& enemy : enemies ) { update_enemy( enemy ); }
+}
+
+void EnemyFootstepSystem::update_enemy( chase::Enemy& enemy ) const
+{
+	const float dt = time_manager_->get_delta_time();
+	const Vector pos = enemy.footing.position;
+	const float walked = enemy.patrol.is_airborne() ? 0.f : ( pos - enemy.footing.prev_position ).length();
+	enemy.footing.step_distance += walked;
+	enemy.footing.walked += walked;
+	enemy.footing.walk_speed += ( ( std::min )( 1.f, walked / ( std::max )( 0.001f, dt ) / 2.f ) - enemy.footing.walk_speed ) * ( std::min )( 1.f, dt * 6.f );
+	enemy.footing.prev_position = pos;
+	if ( enemy.footing.step_distance >= 1.4f )
+	{
+		enemy.footing.step_distance = 0.f;
+		sound_request::play_at( enemy.entity, enemy.voice.get_sound_name( ++enemy.footing.step_count % 2 ? "step1" : "step2" ).c_str(), pos );
+	}
+}
+
+} // namespace blue_sky::ecs

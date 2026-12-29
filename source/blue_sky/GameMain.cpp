@@ -23,6 +23,7 @@
 
 #include <core/ecs/EntityManager.h>
 #include <core/graphics/Direct3D11/Direct3D11.h>
+#include <core/graphics/Direct3D11/GpuTimer.h>
 #include <core/graphics/Direct3D11/BulletDebugDraw.h>
 #include <core/graphics/Direct3D11/Effect.h>
 #include <core/graphics/Shader.h>
@@ -103,7 +104,8 @@ GameMain::GameMain( App& app )
 		get_app()->get_width(),
 		get_app()->get_height(),
 		get_config()->get( "graphics.multisample.count", 4 ), 
-		get_config()->get( "graphics.multisample.quality", 2 )
+		get_config()->get( "graphics.multisample.quality", 2 ),
+		dev_options_.is_low_power_gpu
 	) );
 
 	direct_3d_->get_effect()->load( "media/shader/main.fx" );
@@ -148,7 +150,11 @@ GameMain::GameMain( App& app )
 
 	ImGuiIO& io = ImGui::GetIO();
 	// io.Fonts->AddFontFromFileTTF( "media/font/uzura.ttf", 22 );
-	io.Fonts->AddFontFromFileTTF( "media/font/rounded-mplus-1p-regular.ttf", 28 );
+
+	// 日本語の字形も読む（渡さないと英数字だけになり、日本語の項目が「?」で出る）。字が多いので、横に細かく作るのはやめて絵を小さくする
+	ImFontConfig font_config;
+	font_config.OversampleH = 1;
+	io.Fonts->AddFontFromFileTTF( "media/font/rounded-mplus-1p-regular.ttf", 28, & font_config, io.Fonts->GetGlyphRangesJapanese() );
 
 
 	// DirectInput のマウスは、Raw Input を登録できなかったときだけ作る。
@@ -219,8 +225,8 @@ GameMain::GameMain( App& app )
 	game_object_context_.scene_elapsed_time = [this] { const Scene* s = scene_stack_ ? scene_stack_->get_base_scene() : nullptr; return s ? s->get_total_elapsed_time() : 0.f; };
 	game_object_context_.delta_time = [this] { return time_manager_.get_delta_time(); };
 
-	object_updater_ = std::make_unique< ObjectUpdater >( physics_manager_.get(), & game_object_context_, entity_manager_.get() );
-	object_factory_ = std::make_unique< ObjectFactory >( entity_manager_.get(), physics_manager_.get(), graphics_manager_.get(), sound_manager_.get() );
+	object_updater_ = std::make_unique< ObjectUpdater >( entity_manager_.get() );
+	object_factory_ = std::make_unique< ObjectFactory >( entity_manager_.get(), physics_manager_.get(), graphics_manager_.get(), & game_object_context_ );
 
 	// ゲーム全体で使える Lua の関数（以前はここより前、物体を作る部品より先に登録し、関数が呼ばれるたびに GameMain から引いていた）
 	ScriptBindings::bind( * script_manager_, { graphics_manager_.get(), sound_manager_.get(), object_factory_.get(), bullet_debug_draw_.get(), fader_.get(), [this] ( const SceneRequest& r ) { request_scene( r ); } } );
@@ -756,6 +762,18 @@ void GameMain::create_dev_tools()
 
 	hooks.request_scene = [this] ( const SceneRequest& r ) { request_scene( r ); };
 	hooks.current_scene_name = [this] { return get_current_scene() ? get_current_scene()->get_name() : string_t(); };
+
+	hooks.begin_gpu_time = [this]
+	{
+		if ( ! gpu_timer_ )
+		{
+			gpu_timer_ = std::make_unique< core::graphics::direct_3d_11::GpuTimer >( direct_3d_.get() );
+		}
+
+		gpu_timer_->begin();
+	};
+	hooks.end_gpu_time = [this] { gpu_timer_->end(); };
+	hooks.take_gpu_times = [this] { return gpu_timer_ ? gpu_timer_->take() : std::vector< double >(); };
 
 	dev_tools_ = std::make_unique< dev::DevTools >( dev_options_, std::move( hooks ) );
 }

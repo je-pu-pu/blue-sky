@@ -36,4 +36,10 @@ void set_angular_factor( core::physics::RigidBody& body, const core::Vector& fac
 void set_kinematic( core::physics::RigidBody& body, bool is_kinematic );
 void set_no_contact_response( core::physics::RigidBody& body, bool is_no_contact_response );
 
+/// 剛体の位置と回転から、物体の位置（足元）と回転を返す（剛体の中心は足元から height_offset だけ上にある）
+core::Transform read_transform( const core::physics::RigidBody& body, float_t height_offset );
+
+/// 物体の位置（足元）と回転を剛体へ送る（補間用の位置も同じにする）
+void write_transform( core::physics::RigidBody& body, float_t height_offset, const core::Transform& transform );
+
 } // namespace blue_sky::ecs::object_body

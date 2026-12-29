@@ -1,0 +1,112 @@
+/**
+ * 箱にテクスチャを貼るシェーダー（陰影つき・影なし）
+ *
+ * モデルの UV は使わず、箱の向きと大きさから貼り方を決めるので、どんな大きさの箱でも模様が伸びない。
+ * 横の面には t0、上と下の面には t1 を貼る。
+ */
+cbuffer BoxSurfaceConstantBuffer : register( b10 )
+{
+	float4 BoxSurfaceColor;		// テクスチャに掛ける色
+	float BoxSurfaceTile;		// 模様 1 枚の大きさ (m)
+	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚
+	float BoxSurfaceGrime;		// 地面に近い所の暗さ (0..1)
+	float BoxSurfacePadding;
+};
+
+Texture2D box_side_texture : register( t0 );
+Texture2D box_top_texture  : register( t1 );
+
+struct BOX_SURFACE_PS_INPUT
+{
+	float4 Position : SV_POSITION;
+	float2 TexCoord : TEXCOORD0;
+	float3 Light    : COLOR0;
+	float2 Height   : TEXCOORD1;	// x : 世界での高さ (m)　y : 上下の面なら 1
+};
+
+BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
+{
+	BOX_SURFACE_PS_INPUT output;
+	output.Position = common_wvp_pos( input.Position );
+
+	const float3 world = common_mul_world( input.Position, World ).xyz;
+	const float3 size  = float3( length( World[ 0 ].xyz ), length( World[ 1 ].xyz ), length( World[ 2 ].xyz ) );
+
+	// box-1x1x1 は底面の中心が原点なので、角から測り直す
+	const float3 local = ( input.Position.xyz + float3( 0.5f, 0.f, 0.5f ) ) * size;
+	const float3 p = BoxSurfaceFit < 0.5f ? world : local;
+	const float3 n = input.Normal;
+	const float3 a = abs( n );
+
+	float2 uv;
+	float2 extent;
+
+	if ( a.y > 0.5f )
+	{
+		uv = float2( p.x, -p.z );
+		extent = size.xz;
+	}
+	else if ( a.x > 0.5f )
+	{
+		uv = float2( n.x > 0.f ? p.z : -p.z, -p.y );
+		extent = size.zy;
+	}
+	else
+	{
+		uv = float2( n.z > 0.f ? -p.x : p.x, -p.y );
+		extent = size.xy;
+	}
+
+	if ( BoxSurfaceFit > 1.5f )
+	{
+		uv /= extent;
+	}
+	else if ( BoxSurfaceFit > 0.5f )
+	{
+		uv *= max( float2( 1.f, 1.f ), round( extent / BoxSurfaceTile ) ) / extent;
+	}
+	else
+	{
+		uv /= BoxSurfaceTile;
+	}
+
+	// 日なたは温かく、日陰は空の色を映して青くする
+	const float d = saturate( dot( -Light.xyz, common_w_norm( n ) ) * 0.5f + 0.5f );
+
+	output.TexCoord = uv;
+	output.Light = lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), d );
+	output.Height = float2( world.y, a.y > 0.5f ? 1.f : 0.f );
+
+	return output;
+}
+
+float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
+{
+	const float3 side = box_side_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
+	const float3 top  = box_top_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
+	const float  is_top = step( 0.5f, input.Height.y );
+
+	float3 color = lerp( side, top, is_top ) * BoxSurfaceColor.rgb * input.Light;
+
+	// 壁の足元にたまった汚れと暗がり
+	color *= 1.f - BoxSurfaceGrime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );
+
+	return float4( color, 1.f );
+}
+
+technique11 box_surface
+{
+	pass main
+    {
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( WriteDepth, 0xFFFFFFFF );
+
+        SetVertexShader( CompileShader( vs_4_0, vs_box_surface() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_box_surface() ) );
+
+		RASTERIZERSTATE = Default;
+    }
+}

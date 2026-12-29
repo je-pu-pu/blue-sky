@@ -1,4 +1,5 @@
 #include "EnemyAiTestScene.h"
+#include "NavMeshBoxes.h"
 #include <blue_sky/Fader.h>
 #include <core/graphics/DebugDraw.h>
 
@@ -25,12 +26,10 @@
 #include <core/ecs/system/RenderSystem.h>
 #include <core/ecs/system/PhysicsSystem.h>
 #include <blue_sky/ecs/system/FpsPlayerControlSystem.h>
-#include <blue_sky/ecs/system/TargetRegistrySystem.h>
 #include <blue_sky/ecs/system/PerceptionSystem.h>
 #include <blue_sky/ecs/system/AlertSystem.h>
 #include <blue_sky/ecs/system/PatrolSystem.h>
 #include <blue_sky/ecs/system/AlarmPropagationSystem.h>
-#include <blue_sky/ecs/system/SmokeRegistrySystem.h>
 
 #include <blue_sky/ai/EnemyPerception.h>
 
@@ -121,11 +120,9 @@ EnemyAiTestScene::EnemyAiTestScene( GameMain& game_main, StageKind kind )
 		}
 	}
 
-	// System を追加（実行順が重要: 対象収集 → 知覚 → 警戒 → 移動 → 物理 → 描画）
+	// System を追加（実行順が重要: 知覚 → 警戒 → 移動 → 物理 → 描画）
 	get_entity_manager()->add_system< core::ecs::PhysicsSystem >( 5, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::FpsPlayerControlSystem >( 10, get_input(), get_physics_manager(), get_time_manager() );
-	get_entity_manager()->add_system< blue_sky::ecs::TargetRegistrySystem >( 20 );
-	get_entity_manager()->add_system< blue_sky::ecs::SmokeRegistrySystem >( 25 );
 	get_entity_manager()->add_system< blue_sky::ecs::PerceptionSystem >( 30, get_physics_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlertSystem >( 40, get_time_manager() );
 	get_entity_manager()->add_system< blue_sky::ecs::AlarmPropagationSystem >( 45 );
@@ -728,48 +725,10 @@ void EnemyAiTestScene::add_bridge( const Vector& a, const Vector& b, float width
 
 void EnemyAiTestScene::build_navmesh()
 {
-	// 歩行ジオメトリを三角形で組む: 地面の広い矩形 ＋ 建物ボックス（障害物）
-	std::vector< float > verts;
-	std::vector< int >   tris;
-
-	auto add_vertex = [&]( float x, float y, float z ) -> int
-	{
-		const int idx = static_cast< int >( verts.size() / 3 );
-		verts.push_back( x ); verts.push_back( y ); verts.push_back( z );
-		return idx;
-	};
-	auto add_tri = [&]( int a, int b, int c )
-	{
-		tris.push_back( a ); tris.push_back( b ); tris.push_back( c );
-	};
-
-	// 地面（-half..half, y=0）。上向き法線になる巻き順。範囲はステージの広さに合わせる。
-	{
-		const float g = nav_ground_half_;
-		const int v0 = add_vertex( -g, 0.f, -g );
-		const int v1 = add_vertex(  g, 0.f, -g );
-		const int v2 = add_vertex(  g, 0.f,  g );
-		const int v3 = add_vertex( -g, 0.f,  g );
-		add_tri( v0, v2, v1 );
-		add_tri( v0, v3, v2 );
-	}
-
-	// 建物（障害物）: 各接地位置に 4×5×4 のボックスを地面から立てる → 足元が navmesh の穴になる
-	auto add_box = [&]( float cx, float cz, float hx, float hz, float top )
-	{
-		const float x0 = cx - hx, x1 = cx + hx, z0 = cz - hz, z1 = cz + hz, y0 = 0.05f, y1 = top;
-		const int b0 = add_vertex( x0, y0, z0 ), b1 = add_vertex( x1, y0, z0 ), b2 = add_vertex( x1, y0, z1 ), b3 = add_vertex( x0, y0, z1 );
-		const int t0 = add_vertex( x0, y1, z0 ), t1 = add_vertex( x1, y1, z0 ), t2 = add_vertex( x1, y1, z1 ), t3 = add_vertex( x0, y1, z1 );
-		add_tri( b0, t0, t1 ); add_tri( b0, t1, b1 );  // 側面 -Z
-		add_tri( b1, t1, t2 ); add_tri( b1, t2, b2 );  // 側面 +X
-		add_tri( b2, t2, t3 ); add_tri( b2, t3, b3 );  // 側面 +Z
-		add_tri( b3, t3, t0 ); add_tri( b3, t0, b0 );  // 側面 -X
-		add_tri( t0, t2, t1 ); add_tri( t0, t3, t2 );  // 上面 +Y
-	};
-	for ( const auto& o : obstacles_ )
-	{
-		add_box( o.center.x(), o.center.z(), o.half.x(), o.half.z(), o.center.y() + o.half.y() );
-	}
+	// 地面の広い矩形 ＋ 建物の箱（足元が歩ける面の穴になる）
+	NavMeshBoxes boxes;
+	boxes.add_ground( nav_ground_half_ );
+	for ( const auto& o : obstacles_ ) { boxes.add_box( o.center, o.half, 0.05f, o.center.y() + o.half.y() ); }
 
 	navmesh_ = std::make_unique< core::nav::NavMesh >();
 
@@ -781,16 +740,13 @@ void EnemyAiTestScene::build_navmesh()
 
 	core::nav::NavMeshBuildConfig cfg;
 	cfg.agent_radius = 0.5f;
-	navmesh_->build( verts.data(), static_cast< int >( verts.size() / 3 ), tris.data(), static_cast< int >( tris.size() / 3 ), cfg );
+	navmesh_->build( boxes.get_vertices().data(), boxes.get_vertex_count(), boxes.get_triangles().data(), boxes.get_triangle_count(), cfg );
 
 	// 描画用にポリゴン辺をキャッシュ
 	navmesh_->debug_get_poly_edges( nav_edges_ );
 
-	// パトロール System に navmesh を渡す（以降は経路追従になる）
-	if ( auto* ps = get_entity_manager()->get_system< blue_sky::ecs::PatrolSystem >() )
-	{
-		ps->set_navmesh( navmesh_.get() );
-	}
+	// 敵に歩ける面を持たせる（以降は経路をたどる）
+	for ( auto* e : enemies_ ) { e->get_component< blue_sky::ecs::PatrolComponent >()->navmesh = navmesh_.get(); }
 }
 
 void EnemyAiTestScene::update()
@@ -1725,11 +1681,9 @@ void EnemyAiTestScene::render()
 
 	// 警報伝播の切替（簡単に ON/OFF できるように）
 	ImGui::Begin( "Enemy AI" );
-	if ( auto* s = get_entity_manager()->get_system< blue_sky::ecs::AlarmPropagationSystem >() )
-	{
-		ImGui::Checkbox( "alarm propagation", & s->enabled );
-		ImGui::SliderFloat( "propagation radius", & s->radius, 2.f, 30.f );
-	}
+	ImGui::Checkbox( "alarm propagation", & alarm_propagation_ );
+	ImGui::SliderFloat( "propagation radius", & alarm_radius_, 2.f, 30.f );
+	for ( auto* e : enemies_ ) { e->get_component< blue_sky::ecs::AlertComponent >()->alarm_radius = alarm_propagation_ ? alarm_radius_ : 0.f; }
 
 	// 3D サウンド確認: ON で今の位置にループ音のビーコンを固定。離れて左右に回ると
 	// 左右のパンと距離減衰が体感できる（正面固定のワンショットでは分かりづらいため）。

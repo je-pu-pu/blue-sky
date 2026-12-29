@@ -77,6 +77,9 @@ private:
 	core::math::Vector player_spawn_;   ///< プレイヤーの初期位置（捕捉時に戻す先）
 	float caught_flash_ = 0.f;          ///< 捕捉演出（"CAUGHT" 表示）の残り時間 (s)
 
+	bool  alarm_propagation_ = true;    ///< 警報を周りの敵へ伝えるか（調整の窓で切り替える）
+	float alarm_radius_ = 14.f;         ///< 伝える半径 (m)
+
 	core::ecs::Entity* firework_ = nullptr; ///< 花火（陽動の音源）。使い回す（生成/破棄しない）
 	float firework_timer_ = 0.f;            ///< 花火が発音している残り時間 (s)
 

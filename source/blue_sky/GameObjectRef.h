@@ -3,7 +3,6 @@
 #include <blue_sky/type.h>
 #include <core/ecs/type.h>
 
-#include <functional>
 
 namespace core::physics { class RigidBody; }
 
@@ -12,6 +11,8 @@ namespace core::ecs
 	class EntityManager;
 	class Entity;
 }
+
+namespace blue_sky::stage { struct EventHandlerDesc; }
 
 namespace blue_sky
 {
@@ -37,7 +38,6 @@ public:
 	using EntityManager		= core::ecs::EntityManager;
 	using EntityId			= core::ecs::EntityId;
 	using Model				= graphics::Model;
-	using EventHandler		= std::function< void() >;
 
 private:
 	EntityManager*				entity_manager_ = nullptr;
@@ -104,8 +104,8 @@ public:
 	/// モデルとシェーダーを、この物体だけのものにする（以前の ActiveObject::make_model_unique）
 	bool make_model_unique();
 
-	/// イベント（スイッチが入った など）の受け取り手を加える（イベントを持たない物体はログを残して何もしない）
-	void add_event_handler( const char_t* name, const EventHandler& handler );
+	/// イベント（スイッチが入った など）で行うステージの動きを加える（イベントを持たない物体はログを残して何もしない）
+	void add_event_handler( const stage::EventHandlerDesc& handler );
 
 	/// 目標地点へ動かす（ecs::MoveToTargetSystem に頼む。着いたら止まる）。以前の ActiveObjectManager::set_target_location
 	void set_target_location( const core::Vector& location, float_t speed );

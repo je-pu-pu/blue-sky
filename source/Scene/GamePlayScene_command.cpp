@@ -4,7 +4,7 @@
 #include <blue_sky/GameMain.h>
 
 #include <blue_sky/ecs/EntityObject.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
+#include <blue_sky/ecs/PlayerObject.h>
 #include <GameObject/Camera.h>
 
 #include <blue_sky/graphics/GraphicsManager.h>
@@ -131,7 +131,7 @@ void GamePlayScene::run_action( const stage::Action& a )
 				set_bpm( number( "bpm", 120.0 ) * number( "beat", 1.0 ) );
 			}
 
-			if ( a.has( "balloon_sound_type" ) ) { balloon_sound_type_ = static_cast< BalloonSoundType >( static_cast< int_t >( a.number( "balloon_sound_type", 0.0 ) ) ); }
+			if ( a.has( "balloon_sound_type" ) ) { get_player().balloon_sound_type = static_cast< ecs::PlayerBehaviorComponent::BalloonSoundType >( static_cast< int_t >( a.number( "balloon_sound_type", 0.0 ) ) ); }
 
 			break;
 		}
@@ -233,7 +233,7 @@ void GamePlayScene::run_action( const stage::Action& a )
 		}
 		case ActionType::START_FLICKERING:
 		{
-			get_player_system()->start_flickering( player_id_ );
+			get_player_actor().start_flickering();
 			break;
 		}
 		case ActionType::PLAY_ANIMATION:

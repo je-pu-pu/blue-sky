@@ -1,0 +1,66 @@
+#pragma once
+
+namespace blue_sky::ecs::chase_phase
+{
+
+/// 追いかけっこの System の優先度（小さい順に動く）。1 フレームの流れは、ここを上から読めば分かる
+enum Priority : int
+{
+	// プレイヤーの操作と、その結果
+	INPUT = 100,
+	TOOL,
+	FOCUS,
+	INTERACT,
+	RUN,					///< 終わりの演出・やり直し。時間を先に進めてから、この後の System が警報や終わりを始める（始めたフレームには減らさない）
+	TRAP,
+	PLAYER_NOISE,
+	HIDING,
+	ESCAPE,
+	POSTURE,
+	BINOCULARS,
+	PLAYER_VIEW,
+	GATE,					///< ここまでに頼まれた、門の開け閉めを行う（物理の前）
+
+	// 物理と、敵の基本の動き（ほかの敵のシーンと同じ System）
+	PHYSICS = 200,
+	PLAYER_CONTROL,
+	PERCEPTION,
+	ALERT,
+	ALARM_PROPAGATION,
+	PATROL,
+	PARTICLE_EFFECT,
+
+	// 見た目の動き（終わりの演出の間も動く）
+	FOCUS_GLOW = 300,
+	STAGE_VISUAL,
+	ROBOT_BODY,				///< 銃口の位置が決まる（GUN の前）
+
+	// 敵が考えて動く
+	ENEMY_FOOTING = 400,	///< 足元の位置が決まる
+	ENEMY_SENSE,
+	ENEMY_SEARCH,
+	ENEMY_PURSUIT,
+	SENTRY,
+	ENEMY_FOOTSTEP,
+	ENEMY_VOICE,			///< 警戒の状態の変わり目を調べる（状態を変える System の後）
+
+	// けが・射撃・捕まる
+	FALL_DAMAGE = 500,
+	HEALTH_TIMER,
+	GUN,
+	HEALTH,
+	PLAYER_SPEED,
+	CATCH,
+
+	SOUND = 600,			///< ここまでに頼まれた音を鳴らす
+
+	// 描く（重ねる順）
+	RENDER = 1000,
+	STYLE,					///< 手描き風の表現を掛ける。煙・灯・文字は、この後にそのまま重ねる
+	PARTICLE_EFFECT_RENDER,	///< 画面の深度を読むので、ほかの物をすべて描いた後
+	ROBOT_LIGHT,
+	FOCUS_OUTLINE,
+	HUD,
+};
+
+} // namespace blue_sky::ecs::chase_phase

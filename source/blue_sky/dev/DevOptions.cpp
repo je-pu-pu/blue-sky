@@ -27,6 +27,7 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 	o.start_scene = non_empty( get_environment( "BLUE_SKY_START_SCENE" ) );
 	o.start_stage = non_empty( get_environment( "BLUE_SKY_START_STAGE" ) );
 	o.start_overlay = non_empty( get_environment( "BLUE_SKY_START_OVERLAY" ) );
+	o.style = non_empty( get_environment( "BLUE_SKY_STYLE" ) );
 
 	if ( const auto frames = non_empty( get_environment( "BLUE_SKY_CAPTURE_FRAMES" ) ) )
 	{
@@ -70,6 +71,8 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		}
 	}
 
+	o.is_low_power_gpu = get_environment( "BLUE_SKY_DEBUG_GPU" ).value_or( "" ) == "low";
+
 	if ( const auto range = non_empty( get_environment( "BLUE_SKY_DEBUG_FRAME_TIME" ) ) )
 	{
 		int first = 0, last = 0;
@@ -78,6 +81,18 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		{
 			o.frame_time_first = first;
 			o.frame_time_last = last;
+		}
+	}
+
+	if ( const auto walk = non_empty( get_environment( "BLUE_SKY_DEBUG_CAMERA_WALK" ) ) )
+	{
+		float_t distance = 0.f, seconds = 0.f, pitch = 0.f;
+
+		if ( sscanf_s( walk->c_str(), "%f,%f,%f", & distance, & seconds, & pitch ) >= 2 && seconds > 0.f )
+		{
+			o.camera_walk_distance = distance;
+			o.camera_walk_seconds = seconds;
+			o.camera_walk_pitch = pitch;
 		}
 	}
 

@@ -52,6 +52,8 @@ struct RobotBehaviorComponent : public core::ecs::Component
 	Mode			mode_backup = Mode::STAND;	///< 相手を見つけたときの状態（注目の後に見失ったら戻る）
 	float_t			timer = 0.f;				///< 今の状態になってからの秒（注目・追う で使う）
 
+	bool			is_shutdown_requested = false;	///< 止まるように頼む（当たりの決まりが立て、RobotBehaviorSystem が次の更新で止めて消す）
+
 	Look			look = Look::NORMAL;
 	core::graphics::TextureHandle	textures[ static_cast< int >( Look::MAX ) ];	///< 見た目ごとのテクスチャ（作るときに名前で引く。以前は Texture* を 4 つ持っていた）
 

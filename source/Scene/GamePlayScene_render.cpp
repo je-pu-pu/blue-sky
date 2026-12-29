@@ -1,10 +1,11 @@
 #include "GamePlayScene.h"
 
+#include "BinocularView.h"
 #include <blue_sky/GameMain.h>
 #include <game/Config.h>
 
 #include <blue_sky/ecs/EntityObject.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
+#include <blue_sky/ecs/PlayerObject.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <core/ecs/EntityManager.h>
 #include <GameObject/Camera.h>
@@ -90,6 +91,14 @@ void GamePlayScene::render()
 }
 
 /**
+ * F6 : 手描き風の表現を順に替える（なし → 鉛筆 → インク → 水彩）・F7 : その調整の窓を出す・消す
+ */
+void GamePlayScene::on_function_key_down( int key )
+{
+	style_lab_->on_function_key_down( key );
+}
+
+/**
  * Oculus Rift に対して描画を行う
  *
  */
@@ -138,7 +147,7 @@ void GamePlayScene::render_to_display() const
 
 	get_graphics_manager()->set_default_render_target();
 	get_graphics_manager()->set_default_viewport();
-	render_for_eye();
+	render_for_eye( 0.f, true );
 }
 
 /**
@@ -146,8 +155,14 @@ void GamePlayScene::render_to_display() const
  *
  * @param ortho_offset UI の両目間オフセット
  */
-void GamePlayScene::render_for_eye( float_t ortho_offset ) const
+void GamePlayScene::render_for_eye( float_t ortho_offset, bool with_style ) const
 {
+	// 手描き風の表現を掛けるときは、物体・線・背景を中間のテクスチャに描く（切っているときは何もしない）
+	if ( with_style )
+	{
+		style_lab_->begin();
+	}
+
 	// メッシュと線を分けて呼ぶ（render_objects と同じ。段階ごとの時間を測るため）
 	get_graphics_manager()->render_object_meshes();
 
@@ -165,6 +180,12 @@ void GamePlayScene::render_for_eye( float_t ortho_offset ) const
 	render_far_billboards();
 
 	get_graphics_manager()->render_background();
+
+	// 法線と深度を描き、表現を掛けて画面に出す。UI（スプライト）とフェードは表現を掛けずに上に描く
+	if ( with_style )
+	{
+		style_lab_->end();
+	}
 
 	render_sprite( ortho_offset );
 
@@ -200,7 +221,7 @@ void GamePlayScene::render_text() const
 
 		ss << "IS LOCATED ON DIE : " << get_player().is_located_on_die << '\n';
 		ss << "IS LOCATED ON SAFE : " << get_player().is_located_on_safe << '\n';
-		ss << "IS FALLING TO DIE : " << get_player_system()->is_falling_to_die( player_id_ ) << '\n';
+		ss << "IS FALLING TO DIE : " << get_player_actor().is_falling_to_die() << '\n';
 
 		ss << "TESS FACTOR : " << get_graphics_manager()->get_frame_render_data()->data().tess_factor << '\n';
 
@@ -282,6 +303,7 @@ void GamePlayScene::update_frame_constant_buffer_data_sub( FrameConstantBufferDa
 	frame_constant_buffer_data.light.normalize();
 	frame_constant_buffer_data.time = get_total_elapsed_time();
 	frame_constant_buffer_data.time_beat = static_cast< uint_t >( get_total_elapsed_time() * ( get_bpm() / 60.f ) );
+	frame_constant_buffer_data.beat_progress = beat_tracker_.get_progress();	// 拍の頭で 1、次の拍へ向けて 0（BGM の音から見つけた拍）
 }
 /**
  * フレーム毎に更新する必要のある描画用の定数バッファのうち、手書き風描画に関する定数バッファ更新する
@@ -326,23 +348,7 @@ void GamePlayScene::render_sprite( float_t ortho_offset ) const
 {
 	if ( get_player().action_mode == ecs::PlayerBehaviorComponent::ActionMode::SCOPE )
 	{
-		get_graphics_manager()->set_input_layout( "main" );
-
-		ObjectConstantBufferData buffer_data;
-		buffer_data.world = Matrix().set_orthographic( camera_->aspect() * 2.f, 2.f, 0.f, 1.f );
-		buffer_data.world *= Matrix().set_translation( ortho_offset, 0.f, 0.f );
-
-		get_graphics_manager()->get_shared_object_render_data()->update( & buffer_data );
-
-		render_technique( "|main2d", [this]
-		{
-			bind_shared_object_render_data();
-
-			if ( const Model* scope = resolve( scope_mesh_, "scope" ) )
-			{
-				scope->render();
-			}
-		} );
+		binocular_view::draw( 1.f );
 	}
 
 	auto* sprite = get_graphics_manager()->get_sprite();

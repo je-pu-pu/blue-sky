@@ -1,0 +1,26 @@
+#pragma once
+
+#include <core/ecs/Component.h>
+#include <core/ecs/type.h>
+
+#include <cstddef>
+#include <vector>
+
+namespace blue_sky::ecs
+{
+
+/// いま働きかけられる物（見ていて、手が届く物）
+struct FocusComponent : public core::ecs::Component
+{
+	enum class Kind { None, Item, Hideout, Leave, EnemyBack, DownedEnemy, Drop };
+
+	Kind kind = Kind::None;
+	std::size_t hideout = 0;			///< Hideout のとき
+	std::size_t enemy = 0;				///< EnemyBack・DownedEnemy のとき（ChaseStageComponent::enemies の番号）
+
+	// 見ている物の光
+	std::vector< float > glow;			///< 物ごとの光り具合 (0..1)。並びは GlowComponent::object
+	float glow_clock = 0.f;
+};
+
+} // namespace blue_sky::ecs

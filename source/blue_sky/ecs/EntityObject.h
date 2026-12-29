@@ -1,12 +1,10 @@
 #pragma once
 
-#include <blue_sky/ecs/component/TargetMoverComponent.h>
 #include <core/ecs/type.h>
 #include <core/type.h>
 
 namespace core::physics { class RigidBody; }
 
-namespace core::sound { class SoundManager; }
 namespace core { class AnimationPlayer; }
 
 namespace core::ecs
@@ -31,9 +29,8 @@ struct ObjectRenderComponent;
  * 位置の正は TransformComponent、剛体は PhysicsBodyComponent（位置を変えたらその場で剛体へ送る。以前の commit_transform と同じ）。
  *
  * 持ち続けない（使うときにその場で作る）。部品の場所は外すまで動かないので、作ってから使い終わるまでの間に Entity を消さなければよい。
- * 目標地点・向きへ動かす（MoveToTargetSystem）ときの窓口（TargetMover）にもなる（ActiveObject を持たない物体の TargetMoverComponent::mover は nullptr）
  */
-class EntityObject : public TargetMover
+class EntityObject
 {
 private:
 	core::ecs::Entity*				entity_;
@@ -110,25 +107,10 @@ public:
 	/// アニメーションの再生（無ければ nullptr）
 	core::AnimationPlayer* get_animation_player() const;
 
-	/**
-	 * 物体の位置で音を鳴らす（以前の GameObject::play_sound と同じ。既定は鳴っていても初めから鳴らし直し、繰り返さない）
-	 *
-	 * @param sound_manager 音を引く先（nullptr・音が無ければ何もしない）
-	 * @param loop 繰り返すか
-	 * @param force 鳴っていても鳴らし直すか（false なら、鳴っている間は何もしない）
-	 */
-	void play_sound( core::sound::SoundManager* sound_manager, const char_t* name, bool loop = false, bool force = true ) const;
-
-	/// 音を止める（以前の GameObject::stop_sound。音は物体ごとではなく名前ごとに 1 つ）
-	static void stop_sound( core::sound::SoundManager* sound_manager, const char_t* name );
-
-	// TargetMover（MoveToTargetSystem が呼ぶ）
-	core::Vector get_target_mover_location() const override { return get_location(); }
-	void move_toward_target_location( const core::Vector& target_location, float_t speed ) override { update_velocity_by_target_location( target_location, speed ); }
-	void stop_at_target_location( const core::Vector& target_location ) override;
-	void notify_arrive_at_target_location() override;		///< 少女は止まり、そこが浮く中心になる（以前の Girl::on_arrive_at_target_location）。ほかの種類はすることが無い
-	void chase_target_direction_degree( float_t degree, float_t speed ) override { chase_direction_degree( degree, speed ); }
-	void chase_target_direction_to( const core::Vector& location, float_t speed ) override { chase_direction_to( location, speed ); }
+	/// 目標地点に置いて止める（着いたとき。MoveToTargetSystem が使う）
+	void stop_at_target_location( const core::Vector& target_location );
+	/// 着いた後の決まり : 少女は止まり、そこが浮く中心になる（以前の Girl::on_arrive_at_target_location）。ほかの種類はすることが無い
+	void arrive_at_target_location();
 };
 
 } // namespace blue_sky::ecs

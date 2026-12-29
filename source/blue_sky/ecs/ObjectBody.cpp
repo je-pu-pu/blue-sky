@@ -74,4 +74,15 @@ bool is_moving_to( const core::Vector& location, const core::Vector& velocity, c
 	return next_length < current_length;
 }
 
+core::Transform read_transform( const core::physics::RigidBody& body, float_t height_offset )
+{
+	// 剛体の中心から足元へ戻す（計算は以前と同じ Bullet の掛け算。core::physics::RigidBody の中へ移した）
+	return body.get_world_transform( core::Vector( 0, -height_offset, 0 ) );
+}
+
+void write_transform( core::physics::RigidBody& body, float_t height_offset, const core::Transform& transform )
+{
+	body.set_world_transform( transform, core::Vector( 0, height_offset, 0 ) );
+}
+
 } // namespace blue_sky::ecs::object_body

@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <blue_sky/ecs/ObjectBody.h>
 #include <blue_sky/ecs/system/PhysicsSyncSystem.h>
 #include <blue_sky/ecs/component/PhysicsBodyComponent.h>
 
@@ -16,6 +17,7 @@
  */
 
 using blue_sky::ecs::PhysicsSyncSystem;
+namespace object_body = blue_sky::ecs::object_body;
 using blue_sky::ecs::PhysicsBodyComponent;
 using core::ecs::EntityManager;
 using core::ecs::TransformComponent;
@@ -74,7 +76,7 @@ TEST( PhysicsSyncSystemTest, 剛体の中心は足元から高さのずれだけ
 	auto owner = make_box( physics, 1.f );
 
 	const core::Transform foot = make_transform( 1.f, 2.f, 3.f, 90.f );
-	PhysicsSyncSystem::write_body( owner, 0.75f, foot );
+	object_body::write_transform( owner, 0.75f, foot );
 
 	const core::Vector center = owner.get_world_transform( core::Vector::Zero ).get_position();
 	EXPECT_NEAR( 1.f, center.x(), 1e-5f );
@@ -82,7 +84,7 @@ TEST( PhysicsSyncSystemTest, 剛体の中心は足元から高さのずれだけ
 	EXPECT_NEAR( 3.f, center.z(), 1e-5f );
 	EXPECT_NEAR( 2.75f, owner.get_center_of_mass_position().y(), 1e-5f );
 
-	const core::Transform read = PhysicsSyncSystem::read_body( owner, 0.75f );
+	const core::Transform read = object_body::read_transform( owner, 0.75f );
 	EXPECT_NEAR( 1.f, read.get_position().x(), 1e-5f );
 	EXPECT_NEAR( 2.f, read.get_position().y(), 1e-5f );
 	EXPECT_NEAR( 3.f, read.get_position().z(), 1e-5f );
@@ -99,10 +101,10 @@ TEST( PhysicsSyncSystemTest, 物理を進めた後に剛体の位置を位置の
 	auto* entity = create_body_entity( manager, make_box( physics, 1.f ), 0.5f );
 	auto* body = entity->get_component< PhysicsBodyComponent >()->get();
 
-	PhysicsSyncSystem::write_body( * body, 0.5f, make_transform( 0.f, 10.f, 0.f ) );
+	object_body::write_transform( * body, 0.5f, make_transform( 0.f, 10.f, 0.f ) );
 	physics.step_simulation( 1.f / 60.f );	// 落ちる
 
-	manager.get_system< PhysicsSyncSystem >()->update_transforms();
+	manager.get_system< PhysicsSyncSystem >()->update();
 
 	const float_t y = entity->get_component< TransformComponent >()->transform.get_position().y();
 	EXPECT_LT( y, 10.f );
@@ -127,7 +129,7 @@ TEST( PhysicsSyncSystemTest, Entity_を消すと持ち主の剛体は世界か�
 	empty->add_component< PhysicsBodyComponent >();
 	EXPECT_EQ( nullptr, empty->get_component< PhysicsBodyComponent >()->get() );
 
-	manager.get_system< PhysicsSyncSystem >()->update_transforms();
+	manager.get_system< PhysicsSyncSystem >()->update();
 	EXPECT_FLOAT_EQ( 5.f, empty->get_component< TransformComponent >()->transform.get_position().y() );
 
 	manager.destroy_entity( empty->get_id() );

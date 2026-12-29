@@ -27,8 +27,8 @@ void FpsPlayerControlSystem::update_entity( ComponentTuple& component_tuple ) co
 	auto* transform = std::get< TransformComponent* >( component_tuple );
 
 	// --- 1. 視点回転 (マウス入力) ---
-	fps_player->yaw += input->get_mouse_dx();
-	fps_player->pitch += input->get_mouse_dy();
+	fps_player->yaw += input->get_mouse_dx() * fps_player->look_rate;
+	fps_player->pitch += input->get_mouse_dy() * fps_player->look_rate;
 
 	// yaw の正規化 (-180度, 180度]
 	if ( fps_player->yaw < ::math::degree_to_radian( -180.f ) )
@@ -58,7 +58,7 @@ void FpsPlayerControlSystem::update_entity( ComponentTuple& component_tuple ) co
 
 	// --- 3. 移動速度の計算 ---
 	float speed = fps_player->move_speed;
-	if ( input->press( Button::R2 ) )
+	if ( fps_player->can_sprint && ( fps_player->controls_sprint ? fps_player->is_sprinting : input->press( Button::R2 ) ) )
 	{
 		speed *= fps_player->sprint_multiplier;
 	}
@@ -164,11 +164,11 @@ void FpsPlayerControlSystem::update_entity( ComponentTuple& component_tuple ) co
 	}
 
 	// --- 7. カメラの Transform を更新 ---
-	// カメラの回転 = yaw + pitch
+	// カメラの回転 = yaw + pitch + roll
 	transform->transform.get_rotation().set_yaw_pitch_roll(
 		fps_player->yaw,
 		fps_player->pitch,
-		0.f
+		fps_player->roll
 	);
 }
 

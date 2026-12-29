@@ -8,12 +8,14 @@
 
 #include <Scene/DebugScene.h>
 #include <Scene/CanvasTestScene.h>
+#include <Scene/Canvas3DScene.h>
 #include <Scene/TransformTestScene.h>
 #include <Scene/ParticleSystemTestScene.h>
 #include <Scene/GeometryShaderCanvasTestScene.h>
 
 #include <Scene/PhysicsTestScene.h>
 #include <Scene/MusicGamePrototypeScene.h>
+#include <Scene/ChaseScene.h>
 #include <Scene/EnemyAiTestScene.h>
 #include <Scene/PauseMenuScene.h>
 #include <Scene/OptionsScene.h>
@@ -41,6 +43,7 @@ void SceneManager::register_all_scene()
 
 	register_scene< DebugScene >();
 	register_scene< CanvasTestScene >();
+	register_scene< Canvas3DScene >();
 	register_scene< TransformTestScene >();
 	register_scene< ParticleSystemTestScene >();
 	register_scene< GeometryShaderCanvasTestScene >();
@@ -50,6 +53,7 @@ void SceneManager::register_all_scene()
 	// 同じシーンクラスを形状違いで2つ登録（機構は共通・地形/敵/目標だけ切り替え）
 	register_scene< EnemyAiTestScene >( "enemy_ai_test",       [] ( GameMain& game_main ) { return new EnemyAiTestScene( game_main, EnemyAiTestScene::StageKind::Compact ); } );
 	register_scene< EnemyAiTestScene >( "enemy_ai_test_large", [] ( GameMain& game_main ) { return new EnemyAiTestScene( game_main, EnemyAiTestScene::StageKind::Large ); } );
+	register_scene< ChaseScene >();
 
 	register_scene< PauseMenuScene >();
 	register_scene< OptionsScene >();

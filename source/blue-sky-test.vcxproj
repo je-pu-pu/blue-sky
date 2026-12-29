@@ -160,19 +160,28 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="test\graphics\Direct3DBoundaryTest.cpp" />
+    <ClCompile Include="test\dev\DebugLogTest.cpp" />
     <ClCompile Include="test\dev\DevToolsTest.cpp" />
     <ClCompile Include="test\script\ScriptBindingsTest.cpp" />
+    <ClCompile Include="test\scene\ChaseRunTest.cpp" />
+    <ClCompile Include="test\scene\ChaseBurstTest.cpp" />
+    <ClCompile Include="test\effect\ParticleEffectTest.cpp" />
+    <ClCompile Include="test\scene\BinocularViewTest.cpp" />
+    <ClCompile Include="test\scene\ChaseLeanTest.cpp" />
+    <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />
+    <ClCompile Include="test\sound\BeatTrackerTest.cpp" />
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp" />
-    <ClCompile Include="test\ecs\CollisionEventSystemTest.cpp" />
+    <ClCompile Include="test\ecs\ContactEventListTest.cpp" />
     <ClCompile Include="test\physics\EntityTagTest.cpp" />
     <ClCompile Include="test\sound\SampleRateStepperTest.cpp" />
     <ClCompile Include="test\sound\Spatial3dGainTest.cpp" />
     <ClCompile Include="test\sound\SoundManagerTest.cpp" />
     <ClCompile Include="test\math\SkinningAnimationSetTest.cpp" />
     <ClCompile Include="test\ecs\MoveToTargetSystemTest.cpp" />
+    <ClCompile Include="test\ecs\SoundSystemTest.cpp" />
     <ClCompile Include="test\ecs\ObjectFactoryTest.cpp" />
     <ClCompile Include="test\stage\TomlStageParserTest.cpp" />
     <ClCompile Include="test\stage\StageFilesTest.cpp" />
@@ -183,6 +192,8 @@
     <ClCompile Include="test\script\ScriptManagerTest.cpp" />
     <ClCompile Include="test\graphics\RenderSettingsTest.cpp" />
     <ClCompile Include="test\graphics\CullingTest.cpp" />
+    <ClCompile Include="test\graphics\StrokeTest.cpp" />
+    <ClCompile Include="test\graphics\HumanTouchTest.cpp" />
     <ClCompile Include="test\graphics\InstancingTest.cpp" />
     <ClCompile Include="test\graphics\TextureSlotTest.cpp" />
     <ClCompile Include="test\ecs\RenderSystemHandleTest.cpp" />
@@ -225,6 +236,7 @@
     <ClCompile Include="test\lib.cpp" />
     <ClCompile Include="test\ecs\LadderStoneSwitchTest.cpp" />
     <ClCompile Include="test\ecs\BalloonGirlRobotTest.cpp" />
+    <ClCompile Include="test\ecs\ChaseSystemsTest.cpp" />
     <ClCompile Include="test\ecs\PlayerTest.cpp" />
     <ClCompile Include="test\pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
@@ -236,6 +248,8 @@
   <ItemGroup>
     <ClInclude Include="test\ui\UITestHelper.h" />
     <ClInclude Include="test\graphics\FakeGraphics.h" />
+    <ClInclude Include="test\ecs\ManualContext.h" />
+    <ClInclude Include="test\sound\FakeSound.h" />
     <ClInclude Include="test\pch.h" />
   </ItemGroup>
   <ItemGroup>

@@ -45,6 +45,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="test\ecs\ChaseSystemsTest.cpp">
+      <Filter>test\ecs</Filter>
+    </ClCompile>
     <ClCompile Include="test\graphics\Direct3DBoundaryTest.cpp">
       <Filter>test\graphics</Filter>
     </ClCompile>
@@ -60,6 +63,24 @@
     <ClCompile Include="test\script\ScriptBindingsTest.cpp">
       <Filter>test\script</Filter>
     </ClCompile>
+    <ClCompile Include="test\scene\ChaseRunTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseBurstTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\effect\ParticleEffectTest.cpp">
+      <Filter>test\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\BinocularViewTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseLeanTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp">
+      <Filter>test\scene</Filter>
+    </ClCompile>
     <ClCompile Include="test\scene\SceneStackTest.cpp">
       <Filter>test\scene</Filter>
     </ClCompile>
@@ -69,13 +90,16 @@
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
-    <ClCompile Include="test\ecs\CollisionEventSystemTest.cpp">
+    <ClCompile Include="test\ecs\ContactEventListTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
     <ClCompile Include="test\physics\EntityTagTest.cpp">
       <Filter>test\physics</Filter>
     </ClCompile>
     <ClCompile Include="test\sound\PlaybackRateTest.cpp">
+      <Filter>test\sound</Filter>
+    </ClCompile>
+    <ClCompile Include="test\sound\BeatTrackerTest.cpp">
       <Filter>test\sound</Filter>
     </ClCompile>
     <ClCompile Include="test\sound\SoundManagerTest.cpp">
@@ -91,6 +115,9 @@
       <Filter>test\math</Filter>
     </ClCompile>
     <ClCompile Include="test\ecs\MoveToTargetSystemTest.cpp">
+      <Filter>test\ecs</Filter>
+    </ClCompile>
+    <ClCompile Include="test\ecs\SoundSystemTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
     <ClCompile Include="test\ecs\ObjectFactoryTest.cpp">
@@ -233,6 +260,12 @@
       <Filter>ui</Filter>
     </ClInclude>
     <ClInclude Include="test\pch.h" />
+    <ClInclude Include="test\ecs\ManualContext.h">
+      <Filter>test\ecs</Filter>
+    </ClInclude>
+    <ClInclude Include="test\sound\FakeSound.h">
+      <Filter>test\sound</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

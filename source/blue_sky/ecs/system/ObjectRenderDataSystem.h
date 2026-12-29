@@ -18,14 +18,11 @@ namespace blue_sky::ecs
 struct AnimationComponent;
 
 /**
- * ゲームの物体の描画データを更新する（アニメーションを進め、world・前フレームの world・線の色・ボーン行列を定数バッファに書く）
+ * 描く物体の一覧を持ち、描く前に world・前フレームの world・線の色・ボーン行列を定数バッファに書く
  *
- * 以前は ActiveObject::update_render_data（定数）と ActiveObjectManager::update（アニメーション）が行い、
- * GraphicsManager が ActiveObjectManager の一覧を直接回していた。今は GraphicsManager はこの System の
- * 描く対象の一覧（get_render_targets）を回し、ActiveObjectManager を知らない。
- *
- * EntityManager::update() では動かさない（本編のシーンは EntityManager::update を呼ばず、呼ぶシーンで二重に進めないため）。
- * アニメーションは ActiveObjectManager::update が、定数は GraphicsManager::update_constant_buffers（描く前）が呼ぶ。
+ * EntityManager::update() では動かさない。毎フレームの更新ではなく描く側（GraphicsManager）の持ち物で、
+ * 影とカメラの範囲が決まった後（描く流れの途中）に GraphicsManager::update_constant_buffers が書かせ、一覧を引いて描く。
+ * System の形にしているのは、部品の付け外しを知って一覧を保つため。アニメーションを進めるのは ObjectAnimationSystem
  */
 class ObjectRenderDataSystem : public core::ecs::System< ObjectRenderComponent, core::ecs::TransformComponent >
 {
@@ -119,21 +116,11 @@ public:
 	};
 
 private:
-	/// アニメーションを持つ描く対象 1 つ
-	struct AnimationTarget
-	{
-		core::ecs::EntityId							id;
-		const AnimationComponent*					animation;
-	};
-
 	const graphics::ResourceResolver*	resources_;				///< モデルをハンドルから引く先（作り手が渡す。引くだけの窓口）
 
 	/// 描く対象（Entity の番号の順）。足すときは末尾に足し、外すときは印を付けて次に読むときにまとめて詰める
 	/// （以前は対象が 1 つ増減するたびに全部を作り直して並べ替えていた。O(n log n)）
 	core::ecs::EntityIdOrderedList< RenderTarget >		render_target_list_;
-
-	/// 描く対象のうちアニメーションを持つもの（Entity の番号の順。描く対象と同じ決まりで足し・外す）
-	core::ecs::EntityIdOrderedList< AnimationTarget >	animation_list_;
 
 	mutable bool	models_resolved_ = false;	///< このフレームで描く対象のモデルを引いたか（フレームの終わりに forget_resolved_models で戻す）
 
@@ -182,9 +169,6 @@ public:
 	void add_entity_component_if_all_components_ready( const core::ecs::Entity* entity ) override;
 
 	void update() override { }						///< 何もしない（上の説明のとおり、呼ぶ所が決まっている）
-
-	/// アニメーションを 1 フレーム進める（ActiveObjectManager::update が、物体の update の後に呼ぶ）
-	void update_animations();
 
 	/**
 	 * 描く前に定数バッファを書く（GraphicsManager::update_constant_buffers が呼ぶ。描く対象のモデルもここで引く）

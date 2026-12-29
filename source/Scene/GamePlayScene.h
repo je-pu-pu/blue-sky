@@ -5,6 +5,8 @@
 #include <blue_sky/ecs/component/PlayerInputComponent.h>
 #include <blue_sky/stage/StageLook.h>
 #include <blue_sky/FrameStageTimer.h>
+#include <blue_sky/BeatTracker.h>
+#include <blue_sky/graphics/StyleLab.h>
 
 #include <common/chase_value.h>
 #include <core/setting/SettingStore.h>
@@ -47,7 +49,7 @@ namespace blue_sky
 	namespace ecs
 	{
 		class EntityObject;
-		class PlayerBehaviorSystem;
+		struct PlayerObject;
 		struct PlayerBehaviorComponent;
 		struct PlayerInventoryComponent;
 	}
@@ -68,14 +70,6 @@ public:
 	using CommandCall			= std::function< void() >;
 	using CommandCallList		= std::list< CommandCall >;
 	using DelayedCommandList	= std::list< std::unique_ptr< DelayedCommand > >;
-
-	enum class BalloonSoundType
-	{
-		NONE = 0,				// サウンドなし
-		MIX,					// サウンドを BGM とミックス
-		SOLO,					// BGM を消してサウンドのみ再生
-		SCALE,					// BGM を消して音階を再生
-	};
 
 private:
 	int debug_press_switches_frame_ = 0;		///< 開発用 : BLUE_SKY_DEBUG_PRESS_SWITCHES でスイッチを押すまでのフレーム数を数える
@@ -114,7 +108,6 @@ private:
 	TextureHandle						ui_texture_;			///< UI テクスチャ (GraphicsManager)
 	core::graphics::ShaderHandle		debug_texture_shader_;	///< デバッグシェーダー (GraphicsManager)
 	ModelHandle							far_billboards_;		///< 遠景ビルボード (GraphicsManager)
-	ModelHandle							scope_mesh_;			///< 双眼鏡 (GraphicsManager)
 	ModelHandle							rectangle_;				///< 矩形モデル (GraphicsManager)
 	SoundHandle							bgm_;					///< BGM (SoundManager)
 
@@ -124,16 +117,17 @@ private:
 	// 所有リソース
 	std::unique_ptr< Camera >			camera_;
 	core::setting::SettingStore::Subscription	fov_subscription_;	///< 設定の FOV が変わったらカメラに反映する
+	float_t								debug_camera_walk_time_ = 0.f;	///< 開発用のカメラの動き（BLUE_SKY_DEBUG_CAMERA_WALK）の経過時間
+	std::unique_ptr< graphics::StyleLab >	style_lab_;	///< 手描き風の表現の実験（BLUE_SKY_STYLE・F6 で切り替え。切っているときは何もしない）
 
 	bool								is_cleared_ = false;	///< ステージクリアフラグ
 	bool								bgm_loop_ = true;		///< BGM を繰り返すか（ステージの bgm.loop。以前はステージの設定 stage_config_ から読んでいた）
 	float_t								action_bgm_after_timer_;
 
 	float_t								bpm_;
+	BeatTracker							beat_tracker_;			///< BGM の音の強さから拍を見つける（描画の BeatProgress に渡す）
 
 	stage::StageLook					look_;					///< ステージの見た目（光の位置・色・線の揺れ。ステージの set・fade が変える）
-
-	BalloonSoundType					balloon_sound_type_;
 
 	CommandCallList						stage_setup_command_call_list_;
 	DelayedCommandList					delayed_command_list_;
@@ -178,8 +172,8 @@ protected:
 
 	void restart();
 
-	/// プレイヤーの行動の System・部品・位置の窓口（部品はプレイヤーがいなければ空の部品）
-	ecs::PlayerBehaviorSystem* get_player_system() const;
+	/// プレイヤーを操作する窓口・部品・位置の窓口（部品はプレイヤーがいなければ空の部品）
+	ecs::PlayerObject get_player_actor() const;
 	ecs::PlayerBehaviorComponent& get_player() const;
 	ecs::PlayerInventoryComponent& get_player_inventory() const;
 	ecs::EntityObject get_player_object() const;
@@ -198,8 +192,10 @@ protected:
 	void update_delayed_command();
 	void clear_delayed_command();
 
-	void update_balloon_sound();
+	void run_requested_stage_actions();
+	void update_action_bgm();
 	void update_shadow();
+	void update_debug_camera_walk();
 	
 	/// ステージの動きを 1 つ行う（時間を置く動きは delayed_command_list_ に預ける）
 	void run_action( const stage::Action& );
@@ -214,7 +210,7 @@ protected:
 	void render_to_oculus_vr() const;
 	void render_to_display() const;
 
-	void render_for_eye( float_t ortho_offset = 0.f ) const;
+	void render_for_eye( float_t ortho_offset = 0.f, bool with_style = false ) const;	///< with_style : 手描き風の表現を掛ける（画面に描くときだけ）
 
 	void render_text() const;
 
@@ -230,6 +226,8 @@ public:
 
 	void update() override;				///< メインループ
 	void render() override;				///< 描画
+
+	void on_function_key_down( int ) override;	///< F6 : 手描き風の表現を順に替える・F7 : その調整の窓
 
 	bool is_clip_cursor_required() override { return true; }
 	EscapeBehavior get_escape_behavior() const override { return EscapeBehavior::PAUSE_MENU; }

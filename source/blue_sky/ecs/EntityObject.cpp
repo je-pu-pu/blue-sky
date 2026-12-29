@@ -1,13 +1,14 @@
 #include "EntityObject.h"
 
 #include <blue_sky/ecs/ObjectBody.h>
+#include <blue_sky/ecs/PlayerInventoryObject.h>
+#include <blue_sky/ecs/PlayerObject.h>
 #include <blue_sky/ecs/Flicker.h>
 #include <blue_sky/ecs/component/BalloonHoldComponent.h>
 #include <blue_sky/ecs/component/FlickerComponent.h>
 #include <blue_sky/ecs/component/GirlComponent.h>
-#include <blue_sky/ecs/system/RobotBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerInventorySystem.h>
+#include <blue_sky/ecs/component/PatrolComponent.h>
+#include <blue_sky/ecs/component/RobotBehaviorComponent.h>
 #include <blue_sky/ecs/component/PhysicsBodyComponent.h>
 #include <blue_sky/ecs/component/SimpleObjectComponent.h>
 #include <blue_sky/ecs/component/CollisionTraitsComponent.h>
@@ -17,14 +18,11 @@
 #include <blue_sky/ecs/component/SwitchComponent.h>
 #include <blue_sky/ecs/component/AnimationComponent.h>
 #include <core/animation/AnimationPlayer.h>
-#include <blue_sky/ecs/system/PhysicsSyncSystem.h>
 
 #include <core/ecs/Entity.h>
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/component/TransformComponent.h>
 #include <core/math/Quaternion.h>
-#include <core/sound/Sound.h>
-#include <core/sound/SoundManager.h>
 
 #include <common/math.h>
 
@@ -53,7 +51,7 @@ void EntityObject::commit_transform()
 {
 	if ( get_rigid_body() )
 	{
-		PhysicsSyncSystem::write_body( * get_rigid_body(), body_->height_offset, transform_->transform );
+		object_body::write_transform( * get_rigid_body(), body_->height_offset, transform_->transform );
 	}
 }
 
@@ -104,7 +102,7 @@ void EntityObject::stop_at_target_location( const core::Vector& target_location 
 	set_velocity( core::Vector::Zero );
 }
 
-void EntityObject::notify_arrive_at_target_location()
+void EntityObject::arrive_at_target_location()
 {
 	if ( auto* girl = entity_->get_component< GirlComponent >() )
 	{
@@ -322,6 +320,7 @@ void EntityObject::restart()
 	if ( auto* s = entity_->get_component< SwitchComponent >() )
 	{
 		s->state = SwitchComponent::State::OFF;
+		s->requests.clear();
 
 		if ( auto* animation = entity_->get_component< AnimationComponent >(); s->has_feedback && animation && animation->player )
 		{
@@ -356,7 +355,22 @@ void EntityObject::restart()
 	}
 
 	// 敵は立ち、巡回の地点を作り直す（以前の Robot::restart）
-	RobotBehaviorSystem::restart( * entity_ );
+	if ( auto* robot = entity_->get_component< RobotBehaviorComponent >() )
+	{
+		robot->mode = RobotBehaviorComponent::Mode::STAND;
+		robot->timer = 0.f;
+		robot->look = RobotBehaviorComponent::Look::NORMAL;
+		robot->is_shutdown_requested = false;
+
+		play_animation( "Stand", false, true );
+
+		// 巡回の地点 : 始めの位置と、その 5 m 前
+		if ( auto* patrol = entity_->get_component< PatrolComponent >() )
+		{
+			patrol->current = 0;
+			patrol->waypoints = { get_location(), get_location() + ( get_front() * RobotBehaviorComponent::PatrolForwardDistance ) };
+		}
+	}
 
 	set_visible( true, true );
 
@@ -368,19 +382,13 @@ void EntityObject::restart()
 	// プレイヤーの状態を戻し、回らない・摩擦 0・質量 50 にする（以前の Player::restart の、ActiveObject::restart の後の所）
 	if ( entity_->get_component< PlayerBehaviorComponent >() )
 	{
-		if ( auto* system = entity_->get_entity_manager()->get_system< PlayerBehaviorSystem >() )
-		{
-			system->restart( static_cast< core::ecs::EntityId >( entity_->get_id() ) );
-		}
+		PlayerObject( entity_ ).restart();
 	}
 
 	// プレイヤーの持ち物を空にし、望遠鏡を 1 つ持つ（以前の Player::restart の持ち物の所）
 	if ( entity_->get_component< PlayerInventoryComponent >() )
 	{
-		if ( auto* system = entity_->get_entity_manager()->get_system< PlayerInventorySystem >() )
-		{
-			system->restart( static_cast< core::ecs::EntityId >( entity_->get_id() ) );
-		}
+		PlayerInventoryObject( entity_ ).restart();
 	}
 }
 
@@ -389,11 +397,8 @@ void EntityObject::kill()
 	// プレイヤーは、音を止めて鳴らし、倒れるようにする（以前の Player::kill。スクリプトの kill も同じ）
 	if ( entity_->get_component< PlayerBehaviorComponent >() )
 	{
-		if ( auto* system = entity_->get_entity_manager()->get_system< PlayerBehaviorSystem >() )
-		{
-			system->kill( static_cast< core::ecs::EntityId >( entity_->get_id() ) );
-			return;
-		}
+		PlayerObject( entity_ ).kill();
+		return;
 	}
 
 	if ( auto* traits = entity_->get_component< CollisionTraitsComponent >() )
@@ -415,37 +420,6 @@ bool EntityObject::is_dead() const
 	const auto* traits = entity_->get_component< CollisionTraitsComponent >();
 
 	return traits && traits->is_dead;
-}
-
-void EntityObject::play_sound( core::sound::SoundManager* sound_manager, const char_t* name, bool loop, bool force ) const
-{
-	core::Sound* sound = sound_manager ? sound_manager->get_sound( name ) : nullptr;
-
-	if ( ! sound )
-	{
-		return;
-	}
-
-	if ( ! force && sound->is_playing() )
-	{
-		return;
-	}
-
-	// 以前の GameObject::play_sound と同じ値を渡す（速度の 2 つ目に z を渡しているのも以前のまま）
-	const core::Vector location = get_location();
-	const core::Vector velocity = get_velocity();
-
-	sound->set_3d_position( location.x(), location.y(), location.z() );
-	sound->set_3d_velocity( velocity.x(), velocity.z(), velocity.z() );
-	sound->play( loop );
-}
-
-void EntityObject::stop_sound( core::sound::SoundManager* sound_manager, const char_t* name )
-{
-	if ( core::Sound* sound = sound_manager ? sound_manager->get_sound( name ) : nullptr )
-	{
-		sound->stop();
-	}
 }
 
 void EntityObject::play_animation( const char_t* name, bool force, bool loop )

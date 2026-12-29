@@ -24,6 +24,7 @@ struct DevOptions
 
 	std::optional< string_t >	start_scene;				///< BLUE_SKY_START_SCENE : 起動時のシーン（設定 debug.start_scene より優先）
 	std::optional< string_t >	start_stage;				///< BLUE_SKY_START_STAGE : 起動時のステージ（game_play はステージ名が要る）
+	std::optional< string_t >	style;						///< BLUE_SKY_STYLE : 本編に最初から掛ける手描き風の表現（pencil・ink・watercolor。F6 で切り替え）
 	std::optional< string_t >	start_overlay;				///< BLUE_SKY_START_OVERLAY : 起動時に開くオーバーレイ（設定 debug.start_overlay より優先。"options?tab=controls" のように引数も付けられる）
 
 	std::vector< int >			capture_frames;				///< BLUE_SKY_CAPTURE_FRAMES="60,120" : 描画結果を PNG に保存するフレーム
@@ -35,8 +36,14 @@ struct DevOptions
 
 	unsigned long				fixed_step_msec = 0;		///< BLUE_SKY_DEBUG_FIXED_STEP_MSEC : 1 フレームの経過時間をいつもこの値にする（0 なら本当の時間）
 
+	bool						is_low_power_gpu = false;	///< BLUE_SKY_DEBUG_GPU="low" : 省電力の GPU（CPU 内蔵など）で描く（弱い GPU での速さを確かめるため）
+
 	int							frame_time_first = 0;		///< BLUE_SKY_DEBUG_FRAME_TIME="最初,最後" : フレームの時間を測る範囲（0 なら測らない）
 	int							frame_time_last = 0;
+
+	float_t						camera_walk_distance = 0.f;	///< BLUE_SKY_DEBUG_CAMERA_WALK="距離,秒[,下を向く角度]" : 本編のカメラだけを、前へ歩いて戻り、左右を見回す動きにする（1 周の秒数。秒が 0 なら動かさない）
+	float_t						camera_walk_pitch = 0.f;	///< 同上。下を向く角度（度。省略すれば 0）
+	float_t						camera_walk_seconds = 0.f;
 
 	std::vector< SceneRequest >	scene_sequence;				///< BLUE_SKY_DEBUG_SCENE_SEQUENCE="stage_select,game_play:1-1,title" : 順に置き換えるベースシーン
 

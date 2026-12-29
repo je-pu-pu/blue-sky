@@ -16,11 +16,19 @@
 #include <blue_sky/ecs/component/PickupComponent.h>
 #include <blue_sky/ecs/component/ContactCacheComponent.h>
 #include <blue_sky/ecs/component/SwitchComponent.h>
+#include <blue_sky/ecs/component/SoundComponent.h>
+#include <blue_sky/ecs/component/StageActionComponent.h>
 #include <blue_sky/ecs/component/TargetMoverComponent.h>
-#include <blue_sky/ecs/system/CollisionEventSystem.h>
+#include <blue_sky/ecs/MoveToTarget.h>
+#include <blue_sky/ecs/SoundRequest.h>
+#include <blue_sky/ecs/SystemPhase.h>
+#include <blue_sky/ecs/component/PlayerControlComponent.h>
+#include <blue_sky/ecs/system/ContactSystem.h>
+#include <blue_sky/ecs/system/ObjectAnimationSystem.h>
 #include <blue_sky/ecs/system/MoveToTargetSystem.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <blue_sky/ecs/system/PhysicsSyncSystem.h>
+#include <blue_sky/ecs/system/SoundSystem.h>
 #include <blue_sky/ecs/system/TranslationSystem.h>
 #include <blue_sky/ecs/system/SpinSystem.h>
 #include <blue_sky/ecs/system/ContactCacheSystem.h>
@@ -36,7 +44,6 @@
 #include <blue_sky/ecs/component/PlayerBehaviorComponent.h>
 #include <blue_sky/ecs/component/PlayerInputComponent.h>
 #include <blue_sky/ecs/system/PlayerBehaviorSystem.h>
-#include <blue_sky/ecs/system/PlayerInventorySystem.h>
 #include <blue_sky/ecs/system/PlayerInputSystem.h>
 #include <blue_sky/graphics/Line.h>
 
@@ -77,32 +84,43 @@ core::physics::RigidBodyCreateInfo make_body_info( core::physics::RigidBodyShape
 
 } // namespace
 
-ObjectFactory::ObjectFactory( core::ecs::EntityManager* entity_manager, core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, core::sound::SoundManager* sound_manager )
+ObjectFactory::ObjectFactory( core::ecs::EntityManager* entity_manager, core::physics::PhysicsManager* physics, graphics::ResourceLoader* resources, const GameObjectContext* context )
 	: entity_manager_( entity_manager )
 	, physics_( physics )
 	, resources_( resources )
-	, sound_manager_( sound_manager )
+	, context_( context ? context : & default_context_ )
 {
-
+	default_context_.physics = physics;
 }
 
 void ObjectFactory::setup_systems()
 {
 	// 物体を扱う System（描く・目標へ動かす・当たり・剛体の位置の同期・種類ごとの振る舞い）
+	// 動く順は system_phase（本編のシーンは ObjectUpdater が段階ごとに動かす）
+	namespace phase = ecs::system_phase;
+
 	entity_manager_->add_system< ecs::ObjectRenderDataSystem >( 0, resources_ );
-	entity_manager_->add_system< ecs::MoveToTargetSystem >( 0 );
-	entity_manager_->add_system< ecs::CollisionEventSystem >( 0 );
-	entity_manager_->add_system< ecs::PhysicsSyncSystem >( 0 );
-	entity_manager_->add_system< ecs::TranslationSystem >( 0 );
-	entity_manager_->add_system< ecs::SpinSystem >( 0 );
-	entity_manager_->add_system< ecs::ContactCacheSystem >( 0 );
-	entity_manager_->add_system< ecs::SwitchSystem >( 0, sound_manager_ );
-	entity_manager_->add_system< ecs::BalloonHoldSystem >( 0, sound_manager_ );
-	entity_manager_->add_system< ecs::GirlSystem >( 0 );
-	entity_manager_->add_system< ecs::RobotBehaviorSystem >( 0, physics_, resources_, sound_manager_ );
-	entity_manager_->add_system< ecs::PlayerBehaviorSystem >( 0, physics_, resources_, sound_manager_ );
-	entity_manager_->add_system< ecs::PlayerInventorySystem >( 0, sound_manager_ );
-	entity_manager_->add_system< ecs::PlayerInputSystem >( 0 );
+
+	entity_manager_->add_system< ecs::PlayerInputSystem >( phase::PLAYER_INPUT, context_ );
+
+	entity_manager_->add_system< ecs::PlayerBehaviorSystem >( phase::PLAYER, context_, resources_ );
+	entity_manager_->add_system< ecs::BalloonHoldSystem >( phase::BALLOON, context_ );
+	entity_manager_->add_system< ecs::GirlSystem >( phase::GIRL, context_ );
+	entity_manager_->add_system< ecs::RobotBehaviorSystem >( phase::ROBOT, context_, resources_ );
+	entity_manager_->add_system< ecs::ObjectAnimationSystem >( phase::ANIMATION );
+	entity_manager_->add_system< ecs::TranslationSystem >( phase::TRANSLATION, context_ );
+	entity_manager_->add_system< ecs::ContactCacheSystem >( phase::CONTACT_CACHE, context_ );
+	entity_manager_->add_system< ecs::SpinSystem >( phase::SPIN, context_ );
+	entity_manager_->add_system< ecs::MoveToTargetSystem >( phase::MOVE_TO_TARGET, context_ );
+
+	entity_manager_->add_system< ecs::PhysicsSyncSystem >( phase::PHYSICS_SYNC );
+
+	entity_manager_->add_system< ecs::PlayerContactSystem >( phase::PLAYER_CONTACT, context_ );
+	entity_manager_->add_system< ecs::ContactSystem >( phase::CONTACT, context_ );
+	entity_manager_->add_system< ecs::SwitchSystem >( phase::SWITCH );
+	entity_manager_->add_system< ecs::SoundSystem >( phase::SOUND, context_ );
+
+	entity_manager_->add_system< ecs::HeldBalloonSystem >( phase::HELD_BALLOON, context_ );
 }
 
 std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const string_t& kind, const core::Vector& location )
@@ -233,6 +251,8 @@ std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const str
 		core::ecs::Entity* entity = entity_manager_->find( id );
 
 		entity->add_component< ecs::SwitchComponent >();
+		entity->add_component< ecs::StageActionComponent >();
+		entity->add_component< ecs::SoundComponent >();
 		entity->add_component< ecs::ContactCacheComponent >();
 
 		return id;
@@ -255,6 +275,7 @@ std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const str
 
 		const EntityId id = create_entity_object( spec );
 		entity_manager_->find( id )->add_component< ecs::BalloonHoldComponent >();
+		entity_manager_->find( id )->add_component< ecs::SoundComponent >();
 
 		// 線に影を落とさせる（以前の Balloon::set_model。モデルは風船どうしで共有している）
 		if ( Model* model = get_ref( id ).get_model(); model && model->get_line() )
@@ -304,13 +325,21 @@ std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const str
 		const EntityId id = create_entity_object( spec );
 		core::ecs::Entity* entity = entity_manager_->find( id );
 
-		entity->add_component< ecs::RobotBehaviorComponent >();
+		auto* robot = entity->add_component< ecs::RobotBehaviorComponent >();
+		entity->add_component< ecs::SoundComponent >();
 		entity->add_component< ecs::PatrolComponent >()->move_speed = ecs::RobotBehaviorComponent::PatrolSpeed;
 		entity->add_component< ecs::FlickerComponent >();
 
-		if ( auto* system = entity_manager_->get_system< ecs::RobotBehaviorSystem >() )
+		// 見た目ごとのテクスチャ（Look の順）。名前のテクスチャが無ければ media/model/<名前>.png を読んで登録する。無ければ空のハンドル
+		if ( resources_ )
 		{
-			system->load_textures( id );
+			static constexpr const char_t* texture_names[] = { "robot", "robot-warn", "robot-error", "robot-tender" };
+
+			for ( int i = 0; i < static_cast< int >( ecs::RobotBehaviorComponent::Look::MAX ); i++ )
+			{
+				resources_->get_texture( texture_names[ i ] );
+				robot->textures[ i ] = resources_->get_texture_handle( texture_names[ i ] );
+			}
 		}
 
 		return id;
@@ -333,6 +362,7 @@ std::optional< ObjectFactory::EntityId > ObjectFactory::create_object( const str
 		core::ecs::Entity* entity = entity_manager_->find( id );
 
 		entity->add_component< ecs::LadderComponent >();
+		entity->add_component< ecs::SoundComponent >();
 		entity->add_component< ecs::ContactCacheComponent >();
 
 		return id;
@@ -500,6 +530,7 @@ ObjectFactory::EntityId ObjectFactory::create_entity_object( const ObjectSpec& s
 	}
 
 	auto* render = entity->add_component< ecs::ObjectRenderComponent >();
+	render->is_background = spec.is_static_object;
 
 	if ( resources_ )
 	{
@@ -551,6 +582,7 @@ ObjectFactory::EntityId ObjectFactory::create_area_switch( float_t w, float_t h,
 	core::ecs::Entity* entity = entity_manager_->find( id );
 
 	auto* s = entity->add_component< ecs::SwitchComponent >();
+	entity->add_component< ecs::StageActionComponent >();
 	s->is_switched_by_stone = false;
 	s->has_feedback = false;
 
@@ -609,15 +641,17 @@ std::optional< ObjectFactory::EntityId > ObjectFactory::find_first_of_kind( cons
 
 void ObjectFactory::set_robot_target( EntityId robot, EntityId target_id )
 {
-	if ( auto* system = entity_manager_->get_system< ecs::RobotBehaviorSystem >() )
+	core::ecs::Entity* entity = entity_manager_->find( robot );
+
+	if ( auto* behavior = entity ? entity->get_component< ecs::RobotBehaviorComponent >() : nullptr )
 	{
-		system->set_target( robot, target_id );
+		behavior->target_id = target_id;
 	}
 }
 
 ObjectFactory::EntityId ObjectFactory::create_player()
 {
-	// 以前の Player : 0.5 x 1.75 x 0.5・硬い・壁になる・地球の重力・作ったときの質量 1（やり直すと 50・回らない・摩擦 0。PlayerBehaviorSystem::restart）
+	// 以前の Player : 0.5 x 1.75 x 0.5・硬い・壁になる・地球の重力・作ったときの質量 1（やり直すと 50・回らない・摩擦 0。PlayerObject::restart）
 	ObjectSpec spec;
 	spec.kind = "player";
 	spec.size = Vector( ecs::PlayerBehaviorComponent::CollisionWidth, ecs::PlayerBehaviorComponent::CollisionHeight, ecs::PlayerBehaviorComponent::CollisionDepth );
@@ -630,7 +664,16 @@ ObjectFactory::EntityId ObjectFactory::create_player()
 	entity->add_component< ecs::PlayerBehaviorComponent >();
 	entity->add_component< ecs::PlayerInventoryComponent >();
 	entity->add_component< ecs::PlayerInputComponent >();
+	entity->add_component< ecs::PlayerControlComponent >();
+	entity->add_component< ecs::SoundComponent >();
 	entity->add_component< ecs::FlickerComponent >();
+
+	// 自分の体は影を落とすためだけにある（カメラは体の中にあり、本体のパスでは面が裏を向いて描かれない）。
+	// 面の向きを見ない筆のパスなどでは、体の内側の面が描かれてしまうので、カメラから見るパスには入れない
+	if ( auto* render = entity->get_component< ecs::ObjectRenderComponent >() )
+	{
+		render->is_shadow_only = true;
+	}
 
 	return id;
 }
@@ -755,9 +798,12 @@ std::vector< string_t > ObjectFactory::describe_objects() const
 			// イベントの名前の順に、受け取り手の数
 			std::map< string_t, size_t > counts;
 
-			for ( const auto& [ event_name, handlers ] : s->event_handler_map )
+			if ( const auto* a = entity->get_component< ecs::StageActionComponent >() )
 			{
-				counts[ event_name ] = handlers.size();
+				for ( const auto& handler : a->handlers )
+				{
+					counts[ handler.event ]++;
+				}
 			}
 
 			line += " スイッチ";
@@ -777,10 +823,11 @@ std::vector< string_t > ObjectFactory::describe_objects() const
 void ObjectFactory::restart()
 {
 	// 目標地点・向きを全部捨てる（以前の ActiveObjectManager::restart）
-	if ( auto* system = entity_manager_->get_system< ecs::MoveToTargetSystem >() )
-	{
-		system->clear_targets();
-	}
+	ecs::move_to_target::clear_all( * entity_manager_ );
+
+	// まだ行っていない音とステージの動きも捨てる
+	ecs::sound_request::clear_all( * entity_manager_ );
+	entity_manager_->for_each< ecs::StageActionComponent >( [] ( EntityId, ecs::StageActionComponent& c ) { c.requests.clear(); } );
 
 	for ( const EntityId id : entity_object_list_ )
 	{

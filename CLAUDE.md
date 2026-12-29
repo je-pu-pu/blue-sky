@@ -199,7 +199,7 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
 - 弱い GPU で確かめる : `BLUE_SKY_DEBUG_GPU=low` で省電力の GPU（CPU 内蔵など）を使う。使った GPU はログの「← 描画に使う」で分かる
 - 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`、筆で塗る `paint`・`focus`、筆を 1 本ずつ描く `stroke`・`stroke_lag`・水彩の版の `stroke_watercolor`）を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
 
-- 追いかけっこのステージ : `BLUE_SKY_START_SCENE=enemy_ai_test_chase`（26m 四方）・`enemy_ai_test_chase_large`（100m 四方）。遊んでいる間は F8 で行き来する。100m に手描き風の `stroke` を掛けるときは Release 版で（Debug 版は約 15fps）
+- 追いかけっこのステージ : `BLUE_SKY_START_SCENE=enemy_ai_test_chase`（26m 四方）・`enemy_ai_test_chase_large`（100m 四方）。遊んでいる間は F8 で行き来する。コンポーネントと System は `component/chase`・`system/chase`（順は `ChasePhase.h`）、配置は `source/Scene/ChaseStageLayout*.h`、絵は `tools/chase_assets`。100m に手描き風の `stroke` を掛けるときは Release 版で（Debug 版は約 15fps）
 - 2012 年の canvas-3d の再現 : `BLUE_SKY_START_SCENE=canvas_3d`・`BLUE_SKY_START_STAGE=blue-sky-building-12`（`media/canvas_3d` の名前。後ろに `:run1`・`:run2` で筆の走りすぎ）。F7 で調整の窓
 
 ## Python ツール / 検証ハーネス (tools/)

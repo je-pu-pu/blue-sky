@@ -192,11 +192,12 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
 
 - 付けると : 窓を前面に出さずフォーカスも取らない（一番後ろに置く）・カーソルを隠さず閉じ込めない・入力を受け取らない・音を出さない・開発用のコンソールを開かない。描画とフレームの保存（`BLUE_SKY_CAPTURE_FRAMES`）は続く
 - 確かめのスクリプトで、ゲームの窓を前面に出す処理（`SetForegroundWindow`・`AttachThreadInput`・Alt キーの送信など）を使わない
-- ゲームは二重に起動できない（ミューテックス）。利用者が手でゲームを使っている間は自動の起動を止める
+- ゲームは二重に起動できない（ミューテックス）。ただし、裏の起動（`BLUE_SKY_BACKGROUND=1`）は、利用者が遊んでいる窓とは別に 1 つ動かせる
 - 閉じるときは `CloseMainWindow` で閉じる（ログは `source/log/blue-sky.log`、落ちたときは `source/log/crash.log`）
 - シーンを替えて戻る確かめ : `BLUE_SKY_DEBUG_SCENE_SEQUENCE=stage_select,game_play:1-1,title` のように「シーン[:ステージ]」を並べると、150 フレームごとに順にベースシーンを置き換える
 - フレームの時間 : `BLUE_SKY_DEBUG_FRAME_TIME=300,1500` のように「最初,最後」のフレームを渡すと、その間の仕事の時間（update の始まり〜present の前）とフレームの間隔の中央値・平均・95%・最小・最大を最後のフレームで `[FrameTime]` として debug_log に出す（GPU の時間も出る）（本編は `BLUE_SKY_START_SCENE=game_play`・`BLUE_SKY_START_STAGE=1-2` などと一緒に。ハンドルの作り替えの前後の数字は doc/ハンドルの設計.md の 5 章）
 - 弱い GPU で確かめる : `BLUE_SKY_DEBUG_GPU=low` で省電力の GPU（CPU 内蔵など）を使う。使った GPU はログの「← 描画に使う」で分かる
+- 遊びながら作業を進める : 遊ぶ人の起動には `pwsh tools/play/play.ps1`（`-Configuration Release`・`-Scene`・`-Stage`・`-Style`）を使う。exe と素材の写しを `source/.build/play/` に作って起動するので、遊んでいる間もビルドと素材の作り直しができる。`BLUE_SKY_BACKGROUND=1` で起動したものは、遊んでいる窓と同時に動かせる（ミューテックスの名前が別。裏どうしは 1 つだけ）
 - 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`、筆で塗る `paint`・`focus`、筆を 1 本ずつ描く `stroke`・`stroke_lag`・水彩の版の `stroke_watercolor`）を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
 
 - 追いかけっこのステージ : `BLUE_SKY_START_SCENE=enemy_ai_test_chase`（26m 四方）・`enemy_ai_test_chase_large`（100m 四方）。遊んでいる間は F8 で行き来する。コンポーネントと System は `component/chase`・`system/chase`（順は `ChasePhase.h`）、配置は `source/Scene/ChaseStageLayout*.h`、絵は `tools/chase_assets`。100m に手描き風の `stroke` を掛けるときは Release 版で（Debug 版は約 15fps）

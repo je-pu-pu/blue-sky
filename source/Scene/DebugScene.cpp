@@ -114,7 +114,6 @@ DebugScene::DebugScene( GameMain& game_main )
 	// Physics
 	get_physics_manager()->add_ground( Vector( 1000, 1, 1000 ) );
 
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	camera_->position().set( 0.f, 1.5f, -10.f, 1.f );

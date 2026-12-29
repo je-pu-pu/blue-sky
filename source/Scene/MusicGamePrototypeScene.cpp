@@ -44,7 +44,6 @@ MusicGamePrototypeScene::MusicGamePrototypeScene( GameMain& game_main )
 	: Scene( game_main )
 	, player_( get_entity_manager()->create_entity() )
 {
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	// 物理のデバッグ表示は GameMain が物理の世界に渡してある（物理の世界は 1 つで、作り直さない）

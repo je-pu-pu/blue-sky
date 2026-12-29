@@ -32,7 +32,6 @@ TransformTestScene::TransformTestScene( GameMain& game_main )
 	: Scene( game_main )
 	, camera_( get_entity_manager()->create_entity() )
 {
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	// System を追加する

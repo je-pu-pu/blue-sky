@@ -30,7 +30,6 @@ ParticleSystemTestScene::ParticleSystemTestScene( GameMain& game_main )
 	// Physics
 	get_physics_manager()->add_ground( Vector( 1000, 1, 1000 ) );
 
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	// System を追加する

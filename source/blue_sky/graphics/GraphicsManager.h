@@ -340,6 +340,7 @@ public:
 
 	/// 既定のシェーダー・シャドウマップ用シェーダー・画面全体の矩形を準備する
 	void setup_default_shaders();
+	void select_default_post_effect_shader();	///< ポストエフェクトを既定に戻す
 	virtual void refresh_all_shaders();
 
 	void load_paper_textures();

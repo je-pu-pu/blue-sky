@@ -215,7 +215,6 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	: Scene( game_main )
 	, kind_( kind )
 {
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 	get_graphics_manager()->set_sky_box( "sky-box-3" );
 

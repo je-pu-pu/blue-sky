@@ -940,6 +940,7 @@ void GameMain::clear_for_next_scene()
 
 	entity_manager_->clear();
 	get_graphics_manager()->set_main_camera_info( nullptr, nullptr );
+	get_graphics_manager()->select_default_post_effect_shader();
 
 	// 物体の剛体は部品が持ち、ECS の剛体は clear で PhysicsSystem が解放する（以前はシーンをまたいで溜まっていた）。
 	// 世界が持つ地面・ステージの当たりの形・共有する形はここで消す（以前の本編の世界は GamePlayScene だけが消し、

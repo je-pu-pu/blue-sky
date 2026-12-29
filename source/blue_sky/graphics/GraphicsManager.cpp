@@ -62,6 +62,10 @@ void GraphicsManager::setup_shadow_map( uint_t levels, uint_t size )
 void GraphicsManager::unset_shadow_map()
 {
 	shadow_map_.reset();
+
+	// 解放した影の定数バッファを、シェーダーに指させたままにしない
+	shadow_map_shader_->set_constant_buffer( nullptr );
+	shadow_map_skin_shader_->set_constant_buffer( nullptr );
 }
 
 ecs::ObjectRenderDataSystem* GraphicsManager::get_object_render_data_system() const
@@ -507,6 +511,12 @@ void GraphicsManager::setup_screen_rectangles()
 	screen_color_rectangle_->set_shader_at( 0, get_shader( "fader" ) );
 
 	post_effect_rectangle_->set_mesh( rectangle );
+	select_default_post_effect_shader();
+}
+
+/// ポストエフェクトを既定（何もしない）に戻す（シーンの切り替えで、前のシーンの選択を持ち越さない）
+void GraphicsManager::select_default_post_effect_shader()
+{
 	set_post_effect_shader( get_shader( "post_effect_default" ) );
 }
 

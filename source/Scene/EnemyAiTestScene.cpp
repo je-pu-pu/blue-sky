@@ -90,7 +90,6 @@ const char* state_name( ai::AlertState s )
 EnemyAiTestScene::EnemyAiTestScene( GameMain& game_main, StageKind kind )
 	: Scene( game_main )
 {
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	// デバッグ表示の線（LOS レイの遮蔽やコーン可視化に使う）は get_debug_draw() に描く。物理のデバッグ表示は GameMain が物理の世界に渡してある

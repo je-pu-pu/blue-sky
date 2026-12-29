@@ -22,6 +22,7 @@ constexpr float track_speed = 3.6f;     ///< 狙いが相手を追う速さ (m/s
 constexpr float hit_radius   = 0.4f;    ///< 狙いが体からこの距離に入ると、当たり得る (m)
 constexpr int   blind_rounds = 4;       ///< 相手が陰に入った後も、撃ち続ける数
 constexpr int   heavy_hits   = 3;       ///< 1 回の連射でこれだけ当たると、足が鈍る
+constexpr float arm_time     = 1.3f;    ///< 構えはじめてから、銃を持つ腕がこちらを向ききるまでの時間 (s)
 
 /// 撃ちはじめに狙う所 : 相手の手前の地面
 inline core::math::Vector get_first_aim( const core::math::Vector& gun, const core::math::Vector& target )

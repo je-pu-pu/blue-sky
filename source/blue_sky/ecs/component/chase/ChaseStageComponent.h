@@ -1,0 +1,57 @@
+#pragma once
+
+#include <Scene/ChaseStageLayout.h>
+
+#include <blue_sky/ecs/component/PatrolComponent.h>
+
+#include <core/ecs/Component.h>
+#include <core/ecs/type.h>
+#include <core/math/Vector.h>
+
+#include <vector>
+
+namespace core::nav { class NavMesh; }
+
+namespace blue_sky::ecs
+{
+
+/// 追いかけっこのステージの配置（始まった後は変わらない）
+struct ChaseStageComponent : public core::ecs::Component
+{
+	// 開始の位置と向き
+	core::math::Vector spawn;
+	float spawn_yaw = 0.f, spawn_pitch = 0.f;
+
+	// 登場するもの
+	core::ecs::EntityId player_id = 0;
+	std::vector< core::ecs::EntityId > enemies;			///< 0 : 路地を巡回する敵　1 : 屋根の見張り
+
+	// 品物・仕掛け・門
+	core::ecs::EntityId item_id = 0;
+	core::math::Vector item_position;					///< 品物の中心
+	core::math::Vector item_scale;
+	std::vector< chase_stage::Trap > traps;
+	std::vector< core::ecs::EntityId > trap_marks;		///< 仕掛けの見た目
+	std::vector< core::math::Vector > trap_mark_positions;	///< その底の中心（trap_marks と同順）
+	core::ecs::EntityId firework_id = 0;				///< 花火の音源（使わないときは地下に置く）
+	core::ecs::EntityId smoke_id = 0;					///< 視線を遮る煙の球（同上）
+	std::vector< core::ecs::EntityId > gate_doors;
+	std::vector< core::math::Vector > gate_door_positions;	///< 閉じたときの底の中心（gate_doors と同順）
+
+	// 地形
+	const core::nav::NavMesh* navmesh = nullptr;		///< 歩ける面（持ち主はシーン）
+	std::vector< chase_stage::Plank > planks;
+	std::vector< chase_stage::Rect > noisy_floors;
+	std::vector< chase_stage::Rect > stairs;
+	std::vector< chase_stage::Hideout > hideouts;
+	std::vector< PatrolComponent::Crossing > crossings;	///< 階段・板・飛び降りる所の渡り方
+
+	// 敵が回る所・見る所
+	std::vector< core::math::Vector > patrol;			///< 盗む前の巡回（中央の建物の周り）
+	std::vector< core::math::Vector > lookouts;			///< 屋根の上を探すときに立つ所の候補
+	std::vector< core::math::Vector > roof_lookouts;
+	chase_stage::Rect sentry_area{};
+	std::vector< chase_stage::Post > sentry_posts;
+};
+
+} // namespace blue_sky::ecs

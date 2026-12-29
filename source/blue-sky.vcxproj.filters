@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="blue_sky\ecs\chase\ChaseGame.cpp">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\dev\DebugConsole.cpp">
       <Filter>blue_sky\dev</Filter>
     </ClCompile>
@@ -509,6 +512,63 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\VoiceComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ViewMoveComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ToolComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\SentryComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\RobotBodyComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\PursuitComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\PostureComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\HidingComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\HealthComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\GunComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\GlowComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\FootingComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\FocusComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseStageComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseRunComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\component\chase\ChaseInputComponent.h">
+      <Filter>blue_sky\ecs\component\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\RobotLook.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\chase\ChaseGame.h">
+      <Filter>blue_sky\ecs\chase</Filter>
+    </ClInclude>
     <ClInclude Include="core\graphics\DebugDraw.h">
       <Filter>core\graphics</Filter>
     </ClInclude>

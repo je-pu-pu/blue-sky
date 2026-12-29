@@ -167,6 +167,12 @@ void RenderSystem::update()
 			{
 				auto* shader = model->get_shader_at( n );
 
+				if ( shader->can_render_instanced() )
+				{
+					shader->render_instanced( model->get_mesh(), n, static_cast< uint_t >( instance_count ), instance_buffer_.get() );
+					continue;
+				}
+
 				// テクスチャをバインド
 				if ( shader->get_texture_at( 0 ) )
 				{

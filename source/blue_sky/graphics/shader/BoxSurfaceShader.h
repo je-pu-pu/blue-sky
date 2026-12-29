@@ -2,6 +2,8 @@
 
 #include "Shader.h"
 #include <blue_sky/graphics/shader/BaseShader.h>
+#include <core/graphics/InstanceBuffer.h>
+#include <core/graphics/Mesh.h>
 
 namespace blue_sky::graphics::shader
 {
@@ -13,6 +15,9 @@ namespace blue_sky::graphics::shader
  */
 class BoxSurfaceShader : public Shader< BoxSurfaceShader, 10 >
 {
+private:
+	RenderSetting instanced_setting_;    ///< まとめて描く版
+
 public:
 	static inline const ParameterInfoList parameter_info_list = {
 		{ ParameterType::COLOR, "color", 1.f },
@@ -24,11 +29,36 @@ public:
 
 	BoxSurfaceShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "main", const char_t* effect_technique_name = "box_surface" )
 		: Shader( graphics_manager, input_layout_name, effect_technique_name, { ShaderStage::VS, ShaderStage::PS } )
+		, instanced_setting_( graphics_manager, input_layout_name, "box_surface_instanced" )
 	{
 
 	}
 
 	BoxSurfaceShader* clone() const override { return new BoxSurfaceShader( *this ); }
+
+	void reload() override
+	{
+		Shader::reload();
+		instanced_setting_.reload();
+	}
+
+	bool can_render_instanced() const override { return true; }
+
+	/// 同じ模様の箱を、まとめて描く
+	void render_instanced( const core::graphics::Mesh* mesh, uint_t n, uint_t instance_count, const core::graphics::InstanceBuffer* instance_buffer ) const override
+	{
+		for ( const auto& t : textures_ ) { if ( is_texture_lost( t ) ) { return; } }
+
+		update();
+		get_graphics_manager()->set_input_layout( instanced_setting_.get_input_layout() );
+		get_graphics_manager()->set_primitive_topology( PrimitiveTopology::TRIANGLE_LIST );
+		get_graphics_manager()->render_technique( instanced_setting_.get_effect_technique(), [=, this] {
+			bind();
+			mesh->bind();
+			instance_buffer->bind_to_vs();    // pass->apply() の後で結ぶ
+			mesh->render_instanced( n, instance_count );
+		} );
+	}
 
 	void bind() const override
 	{

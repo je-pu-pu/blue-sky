@@ -24,13 +24,14 @@ struct BOX_SURFACE_PS_INPUT
 	float2 Height   : TEXCOORD1;	// x : 世界での高さ (m)　y : 上下の面なら 1
 };
 
-BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
+/// object_world : 物体の World 行列（まとめて描くときは、物体ごとの入れ物から読んだもの。box_surface_instanced.hlsl）
+BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object_world )
 {
 	BOX_SURFACE_PS_INPUT output;
-	output.Position = common_wvp_pos( input.Position );
 
-	const float3 world = common_mul_world( input.Position, World ).xyz;
-	const float3 size  = float3( length( World[ 0 ].xyz ), length( World[ 1 ].xyz ), length( World[ 2 ].xyz ) );
+	const float3 world = common_mul_world( input.Position, object_world ).xyz;
+	const float3 size  = float3( length( object_world[ 0 ].xyz ), length( object_world[ 1 ].xyz ), length( object_world[ 2 ].xyz ) );
+	output.Position = mul( mul( float4( world, 1.f ), View ), Projection );
 
 	// box-1x1x1 は底面の中心が原点なので、角から測り直す
 	const float3 local = ( input.Position.xyz + float3( 0.5f, 0.f, 0.5f ) ) * size;
@@ -75,13 +76,18 @@ BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
 	}
 
 	// 日なたは温かく、日陰は空の色を映して青くする
-	const float d = saturate( dot( -Light.xyz, common_w_norm( n ) ) * 0.5f + 0.5f );
+	const float d = saturate( dot( -Light.xyz, common_w_norm_w( n, object_world ) ) * 0.5f + 0.5f );
 
 	output.TexCoord = uv;
 	output.Light = lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), d );
 	output.Height = float2( world.y, a.y > 0.5f && BoxSurfaceFit < 2.5f ? 1.f : 0.f );
 
 	return output;
+}
+
+BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
+{
+	return box_surface_vertex( input, World );
 }
 
 float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target

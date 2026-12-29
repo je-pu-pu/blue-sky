@@ -19,7 +19,9 @@ struct HealthComponent : public core::ecs::Component
 		Deep,		///< 深手 : しゃがんで歩くより遅い。追われていたら、逃げ切れない
 	};
 	static constexpr float hurt_time = 8.f;		///< けがをしてから、治りはじめるまでの時間 (s)
-	static constexpr float recover_rate = 1.f;		///< 治る速さ (1 秒あたりの体力)。遅いので、けがをしないことに意味がある
+	static constexpr float recover_rate = 1.f;		///< 動き回っている間の、治る速さ (1 秒あたりの体力)。遅いので、けがをしないことに意味がある
+	static constexpr float rest_time = 1.f;			///< しゃがむか隠れているときに、けがをしてから治りはじめるまでの時間 (s)
+	static constexpr float rest_rate = 25.f;		///< しゃがむか隠れているときの、治る速さ。深手でも、数秒でまた走れる
 	static constexpr float deep_hp = 50.f;		///< これ以下で深手
 	Wound get_wound() const { return hp <= deep_hp ? Wound::Deep : hp < max - 0.5f ? Wound::Hurt : Wound::None; }
 

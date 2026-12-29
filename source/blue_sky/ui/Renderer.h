@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/type.h>
+#include <core/graphics/Texture.h>
 #include <core/ui/Renderer.h>
 #include <core/ui/VirtualScreen.h>
 #include <win/Rect.h>
@@ -10,11 +11,6 @@
 namespace blue_sky::graphics
 {
 	class Canvas2D;
-}
-
-namespace core::graphics
-{
-	class Texture;
 }
 
 namespace blue_sky::ui
@@ -52,8 +48,8 @@ private:
 	/// 文字を描く前に呼ぶ（Sprite を描いていれば後始末する）
 	void begin_text_mode();
 
-	/// 画像名 → テクスチャ（読み込みに失敗した画像は nullptr を覚えておく）。テクスチャ自体は描く先（GraphicsManager）が持つ
-	mutable std::unordered_map< string_t, const core::graphics::Texture* > images_;
+	/// 画像名 → テクスチャのハンドル（読み込みに失敗した画像は空のハンドルを覚えておく）。テクスチャ自体は描く先（GraphicsManager）が持つ
+	mutable std::unordered_map< string_t, core::graphics::TextureHandle > images_;
 
 	/// 今の画面の大きさに対する仮想画面
 	core::ui::VirtualScreen get_virtual_screen() const;

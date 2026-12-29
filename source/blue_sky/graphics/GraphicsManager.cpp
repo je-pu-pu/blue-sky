@@ -376,17 +376,14 @@ void GraphicsManager::load_named_texture_premultiplied_async( const char_t* name
 	} );
 }
 
-GraphicsManager::Texture* GraphicsManager::load_named_texture_premultiplied( const char_t* name, const char_t* file_path )
+GraphicsManager::TextureHandle GraphicsManager::load_named_texture_premultiplied( const char_t* name, const char_t* file_path )
 {
-	if ( Texture* t = texture_manager_.get( name ) )
+	if ( ! texture_manager_.get( name ) )
 	{
-		return t;
+		texture_manager_.add_named( name, load_texture_file_premultiplied( file_path ) );
 	}
 
-	Texture* t = load_texture_file_premultiplied( file_path );
-	texture_manager_.add_named( name, t );
-
-	return t;
+	return texture_manager_.get_handle( name );
 }
 
 /**

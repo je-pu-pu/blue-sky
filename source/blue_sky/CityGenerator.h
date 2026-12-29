@@ -133,32 +133,6 @@ public:
 			}
 		}
 
-		void link_front( RoadNode& node )
-		{
-			front_node = & node;
-			node.back_node = this;
-		}
-
-		void unlink_front()
-		{
-			if ( front_node )
-			{
-				front_node->back_node = nullptr;
-			}
-			
-			front_node = nullptr;
-		}
-
-		/**
-		 * 指定したノードと衝突しているかを返す
-		 *
-		 * @parma node ノード
-		 */
-		bool is_collition_with( const RoadNode& )
-		{
-			return true;
-		}
-
 		void update_vertex_pos();
 	};
 
@@ -232,9 +206,6 @@ protected:
 	// 交差点ではなく、まっすぐな道が何タイル続くか
 	static constexpr int_t get_required_straight_road_count() { return 5; }
 
-	void format_crossroad();
-
-	void extend_road( const Vector&, const Vector&, const Vector&, float_t, int_t, int_t );
 	void generate_road_mesh();
 	void generate_road_mesh( const RoadNode* );
 	

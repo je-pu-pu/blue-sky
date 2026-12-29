@@ -402,7 +402,6 @@ void DebugScene::render()
 	if ( get_input()->press( Input::Button::B ) )
 	{
 		get_graphics_manager()->unset_depth_stencil();
-		get_graphics_manager()->resolve_depth_texture();
 
 		// MSAA のときは深度テクスチャがマルチサンプルなので Sprite では描けない（描くにはマルチサンプルのテクスチャを読む Sprite のシェーダーを足す）
 		get_graphics_manager()->get_sprite()->begin();

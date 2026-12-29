@@ -242,7 +242,6 @@ public:
 
 	BackBufferTexture* get_back_buffer_texture() { return back_buffer_texture_.get(); }
 
-	void resolve_depth_texture();
 	Texture* get_depth_texture() { return depth_texture_.get(); }
 
 	/** BAD functions */

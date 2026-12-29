@@ -244,6 +244,9 @@ public:
 	void unload_named_model( const char_t* name ) { model_manager_.remove_named( name ); }
 	void unload_named_mesh( const char_t* name ) { mesh_manager_.remove_named( name ); }
 
+	/// メッシュを解放する（作った側が、使い終わったときに呼ぶ。解放はフレームの終わり）
+	void release_mesh( Mesh* mesh ) { mesh_manager_.release( mesh ); }
+
 	/// clone_model で複製したモデルを解放する（作った側が、使い終わったときに呼ぶ。シェーダーは解放しないので、複製したシェーダーは destroy_shader で別に解放する。解放はフレームの終わり）
 	void release_model( Model* model ) { model_manager_.release( model ); }
 
@@ -300,7 +303,7 @@ public:
 	Texture* resolve_texture( TextureHandle h ) const override { return h.get(); }
 
 	/// UI 用の画像を名前付きで読み込む（乗算済みアルファ・ミップなし。詳細は Direct3D11::load_texture_premultiplied）。失敗すると例外
-	Texture* load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) override;
+	TextureHandle load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) override;
 
 	/**
 	 * load_named_texture_premultiplied の別スレッド版（設計上の問題 B23）
@@ -383,7 +386,6 @@ public:
 	ShadowMap* get_shadow_map() { return shadow_map_.get(); }
 	const ShadowMap* get_shadow_map() const { return shadow_map_.get(); }
 
-	virtual void resolve_depth_texture() const = 0;
 	virtual Texture* get_depth_texture() const = 0;
 	Sprite* get_sprite() const override = 0;
 

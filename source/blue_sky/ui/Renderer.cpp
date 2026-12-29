@@ -197,13 +197,13 @@ const core::graphics::Texture* Renderer::find_image( const string_t& image ) con
 
 	if ( auto i = images_.find( image ); i != images_.end() )
 	{
-		return i->second;
+		return i->second.get();
 	}
 
 	// 初回だけ読み込む。失敗も覚えておき、毎フレーム読み直さない
 	// 名前を正規化してからテクスチャの名前にする（"ui/a.png" と "./ui/a.png" を二重に読まない）
 	// UI 用の読み込み（乗算済みアルファ・ミップなし）を使う。描画も乗算済み用の technique で行う
-	const core::graphics::Texture* texture = nullptr;
+	core::graphics::TextureHandle texture;
 	const string_t name = normalize_image_name( image );
 	const string_t path = string_t( IMAGE_DIRECTORY ) + name;
 
@@ -221,13 +221,13 @@ const core::graphics::Texture* Renderer::find_image( const string_t& image ) con
 		debug_log( "[UI] 画像を読み込めません: " + path + " (不明な例外)" );
 	}
 
-	if ( texture && ( texture->get_width() == 0 || texture->get_height() == 0 ) )
+	if ( const auto* t = texture.get(); t && ( t->get_width() == 0 || t->get_height() == 0 ) )
 	{
-		texture = nullptr;
+		texture = {};
 	}
 
 	images_[ image ] = texture;
-	return texture;
+	return texture.get();
 }
 
 bool Renderer::get_image_size( const string_t& image, float_t& width, float_t& height ) const

@@ -56,8 +56,18 @@ struct SkinningTesselationMatcapTraits { static constexpr const char* input_layo
 
 class TessellationMatcapShader : public BaseTessellationMatcapShader< StaticTesselationMatcapTraits >
 {
+private:
+	core::graphics::TextureHandle displacement_texture_;	///< 高さの絵（読めなければ空のまま。結ばずに描く）
+	core::graphics::TextureHandle normal_texture_;			///< 向きの絵（同上）
+
 public:
-	using BaseTessellationMatcapShader::BaseTessellationMatcapShader;
+	explicit TessellationMatcapShader( GraphicsManager* graphics_manager )
+		: BaseTessellationMatcapShader( graphics_manager )
+		, displacement_texture_( graphics_manager->get_texture_handle_of( graphics_manager->load_texture( "media/model/balloon-disp2.png" ) ) )
+		, normal_texture_( graphics_manager->get_texture_handle_of( graphics_manager->load_texture( "media/model/balloon-norm.png" ) ) )
+	{
+
+	}
 
 	TessellationMatcapShader* clone() const override { return new TessellationMatcapShader( *this ); }
 
@@ -67,8 +77,8 @@ public:
 		get_frame_constant_buffer()->bind_to_all();
 		get_frame_drawing_constant_buffer()->bind_to_all();
 		
-		get_graphics_manager()->load_texture( "media/model/balloon-disp2.png" )->bind_to_ds( 4 );
-		get_graphics_manager()->load_texture( "media/model/balloon-norm.png"  )->bind_to_ps( 5 );
+		if ( const auto* texture = displacement_texture_.get() ) { texture->bind_to_ds( 4 ); }
+		if ( const auto* texture = normal_texture_.get() ) { texture->bind_to_ps( 5 ); }
 
 		get_object_constant_buffer()->bind_to_vs();
 		get_object_constant_buffer()->bind_to_ds();

@@ -1012,17 +1012,6 @@ void Direct3D11::present()
 }
 
 /**
- * マルチサンプリングされたデプスバッファをマルチサンプリングされていないデプステクスチャにコピーする
- *
- */
-void Direct3D11::resolve_depth_texture()
-{
-#if 0
-	immediate_context_->ResolveSubresource( depth_texture_->get_texture_2d(), 0, depth_stencil_texture_.get(), 0, DXGI_FORMAT_R32_FLOAT );
-#endif
-}
-
-/**
  * 描画に使う GPU を選ぶ
  *
  * 高性能な GPU（外付けのビデオカード）を優先する。CPU 内蔵の GPU と外付けの GPU が両方ある PC で、内蔵の方を選ばないため

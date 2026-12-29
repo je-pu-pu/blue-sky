@@ -8,7 +8,7 @@ cbuffer BoxSurfaceConstantBuffer : register( b10 )
 {
 	float4 BoxSurfaceColor;		// テクスチャに掛ける色
 	float BoxSurfaceTile;		// 模様 1 枚の大きさ (m)
-	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）
+	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機（絵の左 2/3 が正面、右 1/3 が側面）
 	float BoxSurfaceGrime;		// 地面に近い所の暗さ (0..1)
 	float BoxSurfacePadding;
 };
@@ -58,7 +58,20 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 		extent = size.xy;
 	}
 
-	if ( BoxSurfaceFit > 2.5f )
+	if ( BoxSurfaceFit > 3.5f )
+	{
+		uv /= extent;
+		if ( a.y < 0.5f )
+		{
+			// 広い方の面を正面にする。高い物は、上下に重ねる
+			const float beside = a.x > 0.5f ? size.x : size.z;
+			const bool is_side = extent.x < beside - 0.01f || ( extent.x < beside + 0.01f && a.x > 0.5f );
+			if ( ( a.x > 0.5f && n.x < 0.f ) || ( a.z > 0.5f && n.z > 0.f ) ) { uv.x += 1.f; }    // 0 .. 1 にそろえる
+			uv.x = is_side ? lerp( 0.672f, 0.996f, uv.x ) : lerp( 0.004f, 0.662f, uv.x );
+			uv.y *= max( 1.f, round( extent.y / BoxSurfaceTile ) );
+		}
+	}
+	else if ( BoxSurfaceFit > 2.5f )
 	{
 		uv = input.TexCoord;
 	}
@@ -80,7 +93,7 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 
 	output.TexCoord = uv;
 	output.Light = lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), d );
-	output.Height = float2( world.y, a.y > 0.5f && BoxSurfaceFit < 2.5f ? 1.f : 0.f );
+	output.Height = float2( world.y, a.y > 0.5f && ( BoxSurfaceFit < 2.5f || BoxSurfaceFit > 3.5f ) ? 1.f : 0.f );
 
 	return output;
 }

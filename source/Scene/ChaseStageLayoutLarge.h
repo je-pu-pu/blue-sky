@@ -867,7 +867,7 @@ inline Layout make_large_layout()
 			const Rect r = Builder::around( px, pz, count == 0 ? 0.45f : 0.4f );
 			if ( ! b.is_clear( { r.min_x - 1.15f, r.min_z - 1.15f, r.max_x + 1.15f, r.max_z + 1.15f }, y + 0.02f, y + 2.f, false ) || ! b.is_clear( r, y + 0.02f, y + 2.f ) || ! b.has_floor( r, y ) ) { continue; }
 			if ( count == 0 ) { b.add_solid( r, y, y + 1.8f, Paint::Chimney ); }
-			else              { b.add_solid( r, y, y + 0.95f, Paint::Cover, Skin::Tin ); }
+			else              { b.add_solid( r, y, y + 0.95f, Paint::Cover, Skin::Unit ); }
 			++count;
 		}
 	}
@@ -972,7 +972,7 @@ inline Layout make_large_layout()
 			const float s = is_x ? b.random( r.min_x + 0.5f, r.max_x - 1.3f ) : b.random( r.min_z + 0.5f, r.max_z - 1.3f );
 			constexpr float d0 = 0.004f, d1 = 0.34f, width = 0.8f;
 			const Rect unit = side == Side::North ? Rect{ s, r.max_z + d0, s + width, r.max_z + d1 } : side == Side::South ? Rect{ s, r.min_z - d1, s + width, r.min_z - d0 } : side == Side::East ? Rect{ r.max_x + d0, s, r.max_x + d1, s + width } : Rect{ r.min_x - d1, s, r.min_x - d0, s + width };
-			mark( unit, y - 0.3f, y + 0.25f, Paint::Cover, n % 2 == 0 ? Skin::Unit : Skin::Tin );
+			mark( unit, y - 0.3f, y + 0.25f, Paint::Cover, Skin::Unit );
 		}
 	}
 	constexpr Skin cloths[] = { Skin::ClothWhite, Skin::ClothRed, Skin::ClothWhite, Skin::ClothYellow };

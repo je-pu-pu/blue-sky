@@ -219,6 +219,66 @@ def make_shutter():
     save("shutter", rust(image, 81, bottom=0))
 
 
+def make_unit():
+    """エアコンの室外機。左 2/3 が正面（ファンの格子・運転の銘板）、右 1/3 が側面（吸い込み口の細い溝・配管のふた）"""
+    w, h = 768, 512
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    metres_x, metres_y = 0.8 / 512, 0.55 / h    # 正面は 0.8 × 0.55m に貼る
+
+    # 塗装した鉄板。古びて黄ばんでいる
+    image = shade(flat((0.86, 0.85, 0.79), w, h), 0.86 + noise(1300, 1.2, w, h) * 0.22)
+    image = mix(image, (0.55, 0.50, 0.40), step(streaks(1301, w, h, 14), 0.56, 0.82) * 0.45)
+
+    # 正面 : 丸い開口の奥に、暗い羽根。手前に輪と放射の格子
+    dx, dy = (x - 200) * metres_x, (y - 256) * metres_y
+    r, angle = np.hypot(dx, dy), np.arctan2(dy, dx)
+    is_front = x < 512
+    hole = (1 - step(r, 0.216, 0.222)) * is_front
+    blade = step(np.cos((angle + r * 5.0) * 3), 0.05, 0.35)
+    fan = shade(flat((0.20, 0.22, 0.25), w, h), 0.40 + 0.75 * blade * (0.7 + 0.5 * step(r, 0.05, 0.2)))
+    fan = mix(fan, (0.34, 0.36, 0.38), 1 - step(r, 0.050, 0.055))
+    image = image * (1 - hole[..., None]) + fan * hole[..., None]
+    rings = 1 - step(np.abs((r / 0.0215) % 1.0 - 0.5) * 0.0215, 0.0022, 0.0040)
+    spokes = 1 - step(np.abs(np.sin(angle * 8)) * r / 8, 0.0022, 0.0042)
+    wire = np.maximum(rings, spokes) * (1 - step(r, 0.219, 0.224)) * is_front
+    image = mix(image, (0.80, 0.80, 0.76), wire * 0.92)
+    rim = (1 - step(np.abs(r - 0.228), 0.004, 0.008)) * is_front
+    image = shade(image, 1 - 0.42 * rim)
+    image = mix(image, (0.97, 0.96, 0.91), (1 - step(np.abs(r - 0.240), 0.003, 0.007)) * is_front * 0.8)
+
+    def box(x0, y0, x1, y1, soft=1.5):
+        return step(x, x0 - soft, x0 + soft) * (1 - step(x, x1 - soft, x1 + soft)) * step(y, y0 - soft, y0 + soft) * (1 - step(y, y1 - soft, y1 + soft))
+
+    # 右の点検ふた : 継ぎ目・銘板・ねじ
+    image = shade(image, 1 - 0.50 * box(377, 14, 381, 498))
+    image = mix(image, (0.22, 0.34, 0.52), box(404, 60, 486, 84) * 0.9)
+    image = mix(image, (0.92, 0.92, 0.88), box(410, 118, 480, 176) * 0.95)
+    for row in range(4):
+        image = shade(image, 1 - 0.55 * box(417, 126 + row * 12, 473 - row * 9, 130 + row * 12))
+    for row in range(7):
+        image = shade(image, 1 - 0.62 * box(404, 330 + row * 18, 488, 337 + row * 18))
+
+    # 側面 : 縦に細い吸い込み口。下に、配管の出るふた
+    for column in range(16):
+        x0 = 536 + column * 11.5
+        image = shade(image, 1 - 0.66 * box(x0, 50, x0 + 5, 330))
+    image = shade(image, 1 - 0.45 * box(560, 368, 704, 372))
+    image = mix(image, (0.70, 0.69, 0.64), box(560, 374, 704, 462) * 0.8)
+    for x0 in (596, 648):
+        d = np.hypot(x - x0, y - 420)
+        image = mix(image, (0.10, 0.10, 0.10), (1 - step(d, 17, 20)) * 0.95)
+        image = mix(image, (0.66, 0.42, 0.22), 1 - step(d, 9, 12))
+
+    # 縁の折り返しと、下の脚の影、さび
+    for x0, x1 in ((0, 512), (512, 768)):
+        inside = box(x0 + 9, 11, x1 - 9, h - 26)
+        region = (x >= x0) & (x < x1)
+        image = np.where((region & (inside < 0.5))[..., None], shade(image, 0.80 + 0.22 * (y < 11)), image)
+    ground = noise(1303, 1.3, w, h) + step(y / h, 0.62, 1.0) * 0.22
+    image = mix(image, (0.47, 0.26, 0.13), step(ground, 0.76, 0.86) * 0.85 * (1 - hole * 0.7))
+    save("unit", shade(image, 1 - 0.30 * step(y / h, 0.955, 0.965)))
+
+
 def make_steel():
     """縞鋼板 : 向きが交互に変わる、細長い滑り止めの盛り上がり。踏まれて光った所と、すき間のさび"""
     y, x = np.mgrid[0:N, 0:N] / N * 8
@@ -1293,7 +1353,7 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear):
+                 make_steel, make_unit, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_props, make_gear):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
                  make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_robot_sounds, make_voices, make_noise_props, make_gear_sounds):

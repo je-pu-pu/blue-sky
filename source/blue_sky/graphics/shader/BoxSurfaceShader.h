@@ -22,7 +22,7 @@ public:
 	static inline const ParameterInfoList parameter_info_list = {
 		{ ParameterType::COLOR, "color", 1.f },
 		{ ParameterType::FLOAT, "tile",  1.f },
-		{ ParameterType::FLOAT, "fit",   0.f },		// 0 : 世界の座標で続ける　1 : 割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）
+		{ ParameterType::FLOAT, "fit",   0.f },		// 0 : 世界の座標で続ける　1 : 割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機
 		{ ParameterType::FLOAT, "grime", 0.f },
 		{ ParameterType::FLOAT, "padding", 0.f },	// 定数バッファの大きさを 16 の倍数にする
 	};

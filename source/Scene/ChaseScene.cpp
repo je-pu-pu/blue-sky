@@ -137,7 +137,7 @@ void add_static_body( core::ecs::Entity* entity, const Vector& half, const Vecto
 	rb->mass = 0.f;
 }
 
-/// 箱の見た目の、模様（横の面・上の面）、模様 1 枚の大きさ (m)、貼り方（0 : 世界の座標で続ける / 1 : 割り切れる数だけ並べる / 2 : 1 面に 1 枚）、足元の暗さ、掛ける色
+/// 箱の見た目の、模様（横の面・上の面）、模様 1 枚の大きさ (m)、貼り方（0 : 世界の座標で続ける / 1 : 割り切れる数だけ並べる / 2 : 1 面に 1 枚 / 4 : 室外機）、足元の暗さ、掛ける色
 struct Surface { const char* side; const char* top; float tile, fit, grime; core::Color color; };
 
 Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
@@ -154,7 +154,7 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	case Skin::Glass:     return { "glass",     "glass",     1.f, 2.f, 0.00f, core::Color::White };
 	case Skin::Rubber:    return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.18f, 0.18f, 0.20f, 1.f ) };
 	case Skin::Seat:      return { "roof",      "roof",      1.f, 0.f, 0.00f, core::Color( 0.62f, 0.20f, 0.16f, 1.f ) };
-	case Skin::Unit:       return { "shutter",  "steel",     0.5f, 0.f, 0.00f, core::Color( 0.92f, 0.93f, 0.90f, 1.f ) };
+	case Skin::Unit:       return { "unit",      "robot-plain", 0.5f, 4.f, 0.15f, core::Color::White };
 	case Skin::ClothRed:    return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.05f, 0.30f, 0.24f, 1.f ) };
 	case Skin::ClothWhite:  return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.15f, 1.20f, 1.30f, 1.f ) };
 	case Skin::ClothYellow: return { "robot-plain", "robot-plain", 2.0f, 0.f, 0.00f, core::Color( 1.20f, 0.86f, 0.26f, 1.f ) };

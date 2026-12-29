@@ -517,6 +517,24 @@ technique11 normal_depth
 	}
 }
 
+/// 同じものを、深度も書きながら描く（筆を 1 本ずつ描いた後に、物体の深度へ戻す）
+technique11 normal_depth_write
+{
+	pass main
+	{
+		SetBlendState( NoBlend, float4( 0.0f, 0.0f, 0.0f, 0.0f ), 0xFFFFFFFF );
+		SetDepthStencilState( WriteDepth, 0xFFFFFFFF );
+
+		SetVertexShader( CompileShader( vs_4_0, vs_normal_depth() ) );
+		SetHullShader( NULL );
+		SetDomainShader( NULL );
+		SetGeometryShader( NULL );
+		SetPixelShader( CompileShader( ps_4_0, ps_normal_depth() ) );
+
+		RASTERIZERSTATE = Default;
+	}
+}
+
 
 /**
  *

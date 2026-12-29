@@ -464,6 +464,7 @@ void GraphicsManager::create_default_shaders()
 	create_named_shader< shader::UnicolorShader >( "lit_unicolor", "main", "lit_unicolor" );	// 単色＋面陰影
 	create_named_shader< shader::VelocityShader >( "velocity", "main", "velocity" );	// モーションベクトル ( 案B / 段階0b )
 	create_named_shader< shader::NormalDepthShader >( "normal_depth_skin", "skin", "normal_depth_skin" );	// 法線と深度（骨で動く物）
+	create_named_shader< shader::NormalDepthShader >( "normal_depth_write", "main", "normal_depth_write" );	// 同じものを、深度も書きながら描く
 	create_named_shader< shader::NormalDepthShader >( "normal_depth", "main", "normal_depth" );	// 法線と深度（手描き風の表現の実験）
 
 	// ポストエフェクトは 2D の入力レイアウト（法線なし）で描く

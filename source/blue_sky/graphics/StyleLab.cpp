@@ -1,5 +1,7 @@
 #include "StyleLab.h"
+#include "StyleObjects.h"
 
+#include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 #include <blue_sky/graphics/stroke/BrushTile.h>
 #include <blue_sky/graphics/stroke/StrokeRenderer.h>
@@ -16,6 +18,33 @@
 
 namespace blue_sky::graphics
 {
+
+namespace
+{
+
+/// 本編の物体（ObjectRenderDataSystem が持つ一覧）
+class SceneStyleObjects : public StyleObjects
+{
+	GraphicsManager* graphics_manager_;
+
+public:
+	explicit SceneStyleObjects( GraphicsManager* graphics_manager ) : graphics_manager_( graphics_manager ) { }
+
+	void render_normal_depth( ObjectLayer layer ) override { graphics_manager_->render_objects_normal_depth( layer ); }
+
+	void for_each_stroke_object( const std::function< void( const StrokeObject& ) >& function, ObjectLayer layer ) override
+	{
+		graphics_manager_->render_objects_with( [&] ( const Model* model, const core::Transform& transform )
+		{
+			if ( ! model->is_skin_mesh() )
+			{
+				function( { model->get_mesh(), Vector( 1.f, 1.f, 1.f ), ecs::ObjectRenderDataSystem::make_world_matrix( transform ), graphics_manager_->get_current_object_constant_buffer() } );
+			}
+		}, layer );
+	}
+};
+
+} // namespace
 
 std::optional< StyleLab::Mode > StyleLab::parse_mode( const string_t& name )
 {
@@ -247,12 +276,6 @@ void StyleLab::set_mode_by_name( const string_t& name )
 		return;
 	}
 
-	if ( is_stroke_mode( * mode ) && ! is_stroke_supported_ )
-	{
-		debug_log( "[StyleLab] このシーンでは、筆を 1 本ずつ描く表現を使えません : " + name );
-		return;
-	}
-
 	set_mode( * mode );
 }
 
@@ -260,9 +283,7 @@ void StyleLab::on_function_key_down( int key )
 {
 	if ( key == 6 )
 	{
-		Mode mode = get_next_mode( mode_ );
-		while ( is_stroke_mode( mode ) && ! is_stroke_supported_ ) { mode = get_next_mode( mode ); }
-		set_mode( mode );
+		set_mode( get_next_mode( mode_ ) );
 	}
 	else if ( key == 7 )
 	{
@@ -299,10 +320,11 @@ core::graphics::RenderTarget* StyleLab::get_input_target()
 
 void StyleLab::end()
 {
-	end( [this] { graphics_manager_->render_objects_normal_depth(); } );
+	SceneStyleObjects objects( graphics_manager_ );
+	end( objects );
 }
 
-void StyleLab::end( const std::function< void() >& render_normal_depth )
+void StyleLab::end( StyleObjects& objects )
 {
 	if ( ! is_enabled() || ! color_texture_ )
 	{
@@ -314,7 +336,7 @@ void StyleLab::end( const std::function< void() >& render_normal_depth )
 	// 法線と深度 : メインのパスの深度を使い回して、見えている面だけを書く（何も描いていない所は 0 のまま）
 	normal_depth_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
 	graphics_manager_->set_render_target( normal_depth_texture_.get() );
-	render_normal_depth();
+	objects.render_normal_depth( ObjectLayer::ALL );
 
 	// 水彩 : 背景でない物（アイテム・敵など）の印。同じく見えている面だけを書く
 	if ( is_stroke_mode() && stroke_renderer_ && stroke_renderer_->get_data().medium > 0.5f )
@@ -326,7 +348,7 @@ void StyleLab::end( const std::function< void() >& render_normal_depth )
 
 		foreground_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
 		graphics_manager_->set_render_target( foreground_texture_.get() );
-		graphics_manager_->render_objects_normal_depth( ObjectLayer::FOREGROUND );
+		objects.render_normal_depth( ObjectLayer::FOREGROUND );
 	}
 
 	if ( ! style_shader )
@@ -339,7 +361,12 @@ void StyleLab::end( const std::function< void() >& render_normal_depth )
 
 	if ( is_stroke_mode() )
 	{
-		render_strokes();
+		render_strokes( objects );
+
+		// 後で深度を使う物のために、筆の深度を物体の深度に戻す（色の描き先は、使い終わった法線と深度のテクスチャ）
+		graphics_manager_->set_render_target( normal_depth_texture_.get() );
+		objects.restore_depth();
+		graphics_manager_->set_default_render_target();
 		return;
 	}
 
@@ -365,7 +392,7 @@ void StyleLab::end( const std::function< void() >& render_normal_depth )
  * 3. 仕上げで画面へ（元の絵の模様の線と、暗い所の斜線を書き込む）
  * 4. 輪郭の線と丸まる筆を重ねる
  */
-void StyleLab::render_watercolor_strokes( core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader )
+void StyleLab::render_watercolor_strokes( StyleObjects& objects, core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader )
 {
 	auto* flow_shader = graphics_manager_->get_shader( "post_effect_stroke_watercolor_flow" );
 	auto* finish_shader = graphics_manager_->get_shader( "post_effect_stroke_watercolor_finish" );
@@ -394,7 +421,7 @@ void StyleLab::render_watercolor_strokes( core::graphics::Texture* color, core::
 	under_shader->set_texture_at( 5, nullptr );
 
 	graphics_manager_->set_render_target( wash_textures_[ 0 ].get() );
-	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::FILL, ObjectLayer::BACKGROUND );
+	stroke_renderer_->render( objects, color, normal_depth, stroke::StrokeRenderer::FILL, ObjectLayer::BACKGROUND );
 
 	// 2. にじみ : 紙の上の絵の具（前のフレームから引き継ぐ）を、今の視点の位置へ引き寄せてから流す。1 フレームに 2 回
 	if ( ! flow_textures_[ 0 ] )
@@ -439,13 +466,13 @@ void StyleLab::render_watercolor_strokes( core::graphics::Texture* color, core::
 
 	// 4. 背景の輪郭の線と丸まる筆
 	graphics_manager_->set_default_render_target();
-	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::LINE, ObjectLayer::BACKGROUND );
+	stroke_renderer_->render( objects, color, normal_depth, stroke::StrokeRenderer::LINE, ObjectLayer::BACKGROUND );
 
 	// 5. 背景でない物（アイテム・敵など）は、背景に埋もれないよう、不透明の筆でくっきり描く
-	stroke_renderer_->render( color, normal_depth, stroke::StrokeRenderer::ALL, ObjectLayer::FOREGROUND, true );
+	stroke_renderer_->render( objects, color, normal_depth, stroke::StrokeRenderer::ALL, ObjectLayer::FOREGROUND, true );
 }
 
-void StyleLab::render_strokes()
+void StyleLab::render_strokes( StyleObjects& objects )
 {
 	auto* color = color_texture_->resolve_for_sampling();
 	auto* normal_depth = normal_depth_texture_->resolve_for_sampling();
@@ -468,7 +495,7 @@ void StyleLab::render_strokes()
 
 	if ( stroke_renderer_->get_data().medium > 0.5f )
 	{
-		render_watercolor_strokes( color, normal_depth, foreground_texture_ ? foreground_texture_->resolve_for_sampling() : nullptr, under_shader );
+		render_watercolor_strokes( objects, color, normal_depth, foreground_texture_ ? foreground_texture_->resolve_for_sampling() : nullptr, under_shader );
 		graphics_manager_->set_post_effect_shader( previous_shader );
 		graphics_manager_->set_input_layout( "main" );
 		return;
@@ -483,7 +510,7 @@ void StyleLab::render_strokes()
 	under_shader->set_texture_at( 2, nullptr );
 
 	graphics_manager_->set_default_render_target();
-	stroke_renderer_->render( color, normal_depth );
+	stroke_renderer_->render( objects, color, normal_depth );
 
 	graphics_manager_->set_input_layout( "main" );
 }
@@ -510,13 +537,9 @@ void StyleLab::render_gui()
 	ImGui::RadioButton( "インク##detail", & mode, 4 ); ImGui::SameLine();
 	ImGui::RadioButton( "水彩##detail", & mode, 5 );
 	ImGui::RadioButton( "筆で塗る", & mode, 6 ); ImGui::SameLine();
-	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 );
-	if ( is_stroke_supported_ )
-	{
-		ImGui::SameLine();
-		ImGui::RadioButton( "筆を 1 本ずつ", & mode, 8 ); ImGui::SameLine();
-		ImGui::RadioButton( "筆を 1 本ずつ＋手の遅れ", & mode, 9 );
-	}
+	ImGui::RadioButton( "描き込みの濃淡", & mode, 7 ); ImGui::SameLine();
+	ImGui::RadioButton( "筆を 1 本ずつ", & mode, 8 ); ImGui::SameLine();
+	ImGui::RadioButton( "筆を 1 本ずつ＋手の遅れ", & mode, 9 );
 
 	if ( mode != static_cast< int >( mode_ ) )
 	{

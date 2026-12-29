@@ -4,7 +4,6 @@
 
 #include <core/graphics/ScreenFilter.h>
 
-#include <functional>
 #include <memory>
 #include <optional>
 
@@ -25,6 +24,7 @@ namespace blue_sky::graphics
 {
 
 class GraphicsManager;
+class StyleObjects;
 
 /**
  * 手描き風の表現の実験（鉛筆・インク・水彩）
@@ -60,7 +60,7 @@ public:
 	/// 表示用の名前
 	static const char_t* get_mode_name( Mode );
 
-	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → 筆を 1 本ずつ → 筆を 1 本ずつ＋手の遅れ → なし）
+	/// 次の表現（なし → 鉛筆 → 鉛筆（細部） → インク → インク（細部） → 水彩 → 水彩（細部） → 筆で塗る → 描き込みの濃淡 → 筆を 1 本ずつ → 筆を 1 本ずつ＋手の遅れ → 筆を 1 本ずつ（水彩） → なし）
 	static Mode get_next_mode( Mode );
 
 	/// 筆を 1 本ずつ描く表現か（画面の後処理ではなく、物体ごとの筆のデータを描く）
@@ -70,7 +70,6 @@ private:
 	GraphicsManager* graphics_manager_;
 	Mode mode_ = Mode::None;
 	bool is_gui_visible_ = false;
-	bool is_stroke_supported_ = true;	///< このシーンで、筆を 1 本ずつ描く表現を使えるか
 
 	std::unique_ptr< core::graphics::RenderTargetTexture > color_texture_;
 	std::unique_ptr< core::graphics::RenderTargetTexture > normal_depth_texture_;
@@ -84,8 +83,8 @@ private:
 
 	bool is_stroke_mode() const { return is_stroke_mode( mode_ ); }
 
-	void render_strokes();
-	void render_watercolor_strokes( core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader );
+	void render_strokes( StyleObjects& objects );
+	void render_watercolor_strokes( StyleObjects& objects, core::graphics::Texture* color, core::graphics::Texture* normal_depth, core::graphics::Texture* foreground, core::graphics::Shader* under_shader );
 
 	core::graphics::Shader* get_style_shader() const;
 
@@ -93,14 +92,11 @@ public:
 	explicit StyleLab( GraphicsManager* graphics_manager );
 	~StyleLab() override;
 
-	/// 筆を 1 本ずつ描く表現を使わないようにする（core::ecs::RenderSystem で描くシーンは、筆のデータの元になる物体の一覧を持たない）
-	void disable_stroke_modes() { is_stroke_supported_ = false; }
-
 	Mode get_mode() const { return mode_; }
 	void set_mode( Mode );
 	bool is_enabled() const { return mode_ != Mode::None; }
 
-	/// 名前で決める（BLUE_SKY_STYLE の値）。知らない名前・使えない表現なら、掛けずにログに出す
+	/// 名前で決める（BLUE_SKY_STYLE の値）。知らない名前なら、掛けずにログに出す
 	void set_mode_by_name( const string_t& name );
 
 	/// F6 : 次の表現へ（なし も含めて順に回る）・F7 : 調整の窓
@@ -114,8 +110,8 @@ public:
 	/// 法線と深度を描き、表現を掛けて画面（バックバッファ）に出す。描く先は画面に戻る（切っているときは何もしない）
 	void end();
 
-	/// 物体の描き方がシーンごとに違うとき : 向きと距離を描く処理を渡す
-	void end( const std::function< void() >& render_normal_depth );
+	/// 物体の持ち方が本編と違うシーンでは、物体の一覧を渡す
+	void end( StyleObjects& objects );
 
 	/// 色の中間テクスチャ（切っているときは nullptr）
 	core::graphics::RenderTarget* get_input_target() override;

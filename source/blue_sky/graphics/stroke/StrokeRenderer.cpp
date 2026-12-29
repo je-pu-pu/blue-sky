@@ -2,7 +2,7 @@
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/graphics/GraphicsManager.h>
-#include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
+#include <blue_sky/graphics/StyleObjects.h>
 
 #include <core/graphics/Texture.h>
 #include <core/graphics/VertexBuffer.h>
@@ -16,6 +16,14 @@
 namespace blue_sky::graphics::stroke
 {
 
+namespace
+{
+
+/// 引き伸ばした物 1 つの、塗りの筆の数の上限（越えるなら、いちばん細い筆を太くする。近くで見る所は、描くときに筆を分ける）
+constexpr std::size_t MAX_SCALED_STROKE_COUNT = 300000;
+
+} // namespace
+
 StrokeRenderer::StrokeRenderer( GraphicsManager* graphics_manager )
 	: graphics_manager_( graphics_manager )
 	, constant_buffer_( std::make_unique< ConstantBufferTyped< StrokeConstantBufferData, 7 > >( graphics_manager->create_constant_buffer( sizeof( StrokeConstantBufferData ), 7 ) ) )
@@ -28,32 +36,53 @@ StrokeRenderer::~StrokeRenderer()
 
 }
 
-const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* mesh )
+const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* mesh, const Vector& size )
 {
-	StrokeMesh& entry = stroke_meshes_[ mesh ];
+	const std::array< float_t, 3 > axes = { size.x(), size.y(), size.z() };
+	StrokeMesh& entry = stroke_meshes_[ { mesh, axes } ];
 
-	if ( entry.source == mesh->get_surface() )
+	if ( entry.source != mesh->get_surface() )
 	{
-		return entry;
+		entry.source = mesh->get_surface();
+		entry.vertex_buffer.reset();
+		entry.cells.clear();
+
+		// 引き伸ばした箱は種類が多く、大きな壁もあって時間がかかるので、別のスレッドで作る（その間も画面を止めない）
+		const bool is_scaled = axes != std::array< float_t, 3 > { 1.f, 1.f, 1.f };
+
+		entry.building = std::async( is_scaled ? std::launch::async : std::launch::deferred, [surface = mesh->get_surface(), axes, is_scaled]
+		{
+			StrokeOptions options;
+
+			if ( is_scaled )
+			{
+				options.max_stroke_count = MAX_SCALED_STROKE_COUNT;
+			}
+
+			StrokeData data;
+			data.strokes = build_strokes( is_scaled ? scale_surface( * surface, axes ) : * surface, options );
+			data.cells = sort_into_cells( data.strokes );
+			return data;
+		} );
 	}
 
-	const auto begin = std::chrono::steady_clock::now();
-
-	entry.source = mesh->get_surface();
-	entry.vertex_buffer.reset();
-
-	auto strokes = build_strokes( * mesh->get_surface() );
-	entry.cells = sort_into_cells( strokes );
-
-	if ( ! strokes.empty() )
+	// deferred（本編の物）はここで作る。別のスレッドの物は、できていれば受け取る
+	if ( entry.building.valid() && entry.building.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::timeout )
 	{
-		entry.vertex_buffer = graphics_manager_->create_static_vertex_buffer( sizeof( Stroke ), strokes.size(), strokes.data() );
+		const auto begin = std::chrono::steady_clock::now();
+		auto data = entry.building.get();
+		entry.cells = std::move( data.cells );
+
+		if ( ! data.strokes.empty() )
+		{
+			entry.vertex_buffer = graphics_manager_->create_static_vertex_buffer( sizeof( Stroke ), data.strokes.size(), data.strokes.data() );
+		}
+
+		const auto elapsed = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now() - begin ).count();
+
+		debug_log( "[Stroke] 筆のデータを作りました : 三角形 " + std::to_string( mesh->get_surface()->size() ) + " → 筆 " + std::to_string( data.strokes.size() )
+			+ "（" + std::to_string( data.strokes.size() * sizeof( Stroke ) / 1024 ) + " KB・区画 " + std::to_string( entry.cells.size() ) + "・画面を止めた時間 " + std::to_string( elapsed ) + " ミリ秒）" );
 	}
-
-	const auto elapsed = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now() - begin ).count();
-
-	debug_log( "[Stroke] 筆のデータを作りました : 三角形 " + std::to_string( mesh->get_surface()->size() ) + " → 筆 " + std::to_string( strokes.size() )
-		+ "（" + std::to_string( strokes.size() * sizeof( Stroke ) / 1024 ) + " KB・区画 " + std::to_string( entry.cells.size() ) + "・" + std::to_string( elapsed ) + " ミリ秒）" );
 
 	return entry;
 }
@@ -210,7 +239,7 @@ void StrokeRenderer::set_flow_step( int step, bool reset )
 	constant_buffer_->bind_to_all();
 }
 
-void StrokeRenderer::render( const core::graphics::Texture* color, const core::graphics::Texture* normal_depth, int groups, ObjectLayer layer, bool is_opaque )
+void StrokeRenderer::render( StyleObjects& objects, const core::graphics::Texture* color, const core::graphics::Texture* normal_depth, int groups, ObjectLayer layer, bool is_opaque )
 {
 	graphics_manager_->set_input_layout( "stroke" );
 	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::POINT_LIST );
@@ -232,26 +261,24 @@ void StrokeRenderer::render( const core::graphics::Texture* color, const core::g
 	std::vector< DrawItem > items[ std::size( OPAQUE_TECHNIQUES ) ];
 	const Matrix view = graphics_manager_->get_frame_render_data()->data().view;
 
-	graphics_manager_->render_objects_with( [&] ( const Model* model, const core::Transform& transform )
+	objects.for_each_stroke_object( [&] ( const StrokeObject& object )
 	{
-		const Mesh* mesh = model->get_mesh();
-
-		if ( ! mesh->get_surface() || model->is_skin_mesh() )
+		if ( ! object.mesh->get_surface() )
 		{
 			return;
 		}
 
-		const StrokeMesh& strokes = get_stroke_mesh( mesh );
+		const StrokeMesh& strokes = get_stroke_mesh( object.mesh, object.size );
 
 		if ( ! strokes.vertex_buffer )
 		{
 			return;
 		}
 
-		const Matrix world = ecs::ObjectRenderDataSystem::make_world_matrix( transform );
+		const Matrix& world = object.world;
 		const Matrix world_view = world * view;
 		const float_t scale = ( Vector( 1.f, 0.f, 0.f, 0.f ) * world ).length();
-		const auto* object_constant_buffer = graphics_manager_->get_current_object_constant_buffer();
+		const auto* object_constant_buffer = object.constant_buffer;
 
 		for ( const auto& cell : strokes.cells )
 		{

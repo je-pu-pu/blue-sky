@@ -5,7 +5,9 @@
 #include <blue_sky/graphics/stroke/HandCamera.h>
 #include <blue_sky/graphics/stroke/StrokeBuilder.h>
 
+#include <array>
 #include <cstddef>
+#include <future>
 #include <map>
 #include <memory>
 #include <vector>
@@ -19,6 +21,7 @@ namespace core::graphics
 namespace blue_sky::graphics
 {
 	class GraphicsManager;
+	class StyleObjects;
 	class Mesh;
 }
 
@@ -80,15 +83,23 @@ static_assert( sizeof( StrokeConstantBufferData ) % 16 == 0, "定数バッファ
 class StrokeRenderer
 {
 private:
+	struct StrokeData
+	{
+		std::vector< Stroke > strokes;
+		std::vector< StrokeCell > cells;
+	};
+
 	struct StrokeMesh
 	{
 		std::shared_ptr< const void > source;	///< 元にした面（メッシュが読み直されると別のものになるので、作り直す）
 		std::unique_ptr< core::graphics::VertexBuffer > vertex_buffer;
 		std::vector< StrokeCell > cells;
+		std::future< StrokeData > building;		///< 別のスレッドで作っている途中のデータ（できるまでは下塗りだけが見える）
 	};
 
 	GraphicsManager* graphics_manager_;
-	std::map< const Mesh*, StrokeMesh > stroke_meshes_;
+	using StrokeMeshKey = std::pair< const Mesh*, std::array< float_t, 3 > >;	///< 形と、筆を作った大きさ
+	std::map< StrokeMeshKey, StrokeMesh > stroke_meshes_;
 	std::unique_ptr< ConstantBufferTyped< StrokeConstantBufferData, 7 > > constant_buffer_;
 
 	StrokeConstantBufferData data_;
@@ -101,7 +112,7 @@ private:
 	HandCamera hand_camera_;
 	float_t last_time_ = 0.f;
 
-	const StrokeMesh& get_stroke_mesh( const Mesh* );
+	const StrokeMesh& get_stroke_mesh( const Mesh*, const Vector& size );
 
 	/// 区画を描くか（視野の外・今の距離で使わない太さなら false）。needs_split には、近くて筆を分ける必要があるかを返す
 	bool is_cell_visible( const StrokeCell&, const Matrix& world_view, float_t scale, bool& needs_split ) const;
@@ -122,11 +133,12 @@ public:
 	/**
 	 * 見えている物体を筆で描く
 	 *
+	 * @param objects 物体の一覧
 	 * @param groups 描く筆（面を塗る筆・輪郭の線）
 	 * @param layer 描く物体（水彩では、背景とほかの物を分けて描く）
 	 * @param is_opaque 水彩のときも、不透明の筆で描くか（アイテム・敵などを、背景に埋もれさせない）
 	 */
-	void render( const core::graphics::Texture* color, const core::graphics::Texture* normal_depth, int groups = ALL, ObjectLayer layer = ObjectLayer::ALL, bool is_opaque = false );
+	void render( StyleObjects& objects, const core::graphics::Texture* color, const core::graphics::Texture* normal_depth, int groups = ALL, ObjectLayer layer = ObjectLayer::ALL, bool is_opaque = false );
 
 	/// 水彩 : にじみの計算の、この回に色が届く距離を変えて、定数を送り直す
 	void set_flow_step( int step, bool reset );

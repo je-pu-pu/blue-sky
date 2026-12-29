@@ -308,3 +308,25 @@ TEST( BrushTileTest, CoversAndWraps )
 		EXPECT_GT( is_same_across_seam, BrushTile::VARIANT_HEIGHT / 3 );
 	}
 }
+
+TEST( StrokeBuilderTest, 引き伸ばした面では筆を伸ばさずに数を増やす )
+{
+	const auto small = build_strokes( make_floor( 1.f ) );
+	const auto scaled = build_strokes( scale_surface( make_floor( 1.f ), { 8.f, 1.f, 8.f } ) );
+	const auto real = build_strokes( make_floor( 8.f ) );
+
+	EXPECT_EQ( scaled.size(), real.size() );		// 初めからその大きさだった床と同じ筆になる
+	EXPECT_GT( scaled.size(), small.size() * 8 );
+}
+
+TEST( StrokeBuilderTest, 大きさは近い段に丸めずれは1割まで )
+{
+	EXPECT_FLOAT_EQ( round_size( 1.f ), 1.f );
+	EXPECT_FLOAT_EQ( round_size( 8.f ), 8.f );
+	EXPECT_FLOAT_EQ( round_size( 0.51f ), 0.5f );
+
+	for ( float size = 0.05f; size < 100.f; size *= 1.07f )
+	{
+		EXPECT_NEAR( size / round_size( size ), 1.f, 0.1f );
+	}
+}

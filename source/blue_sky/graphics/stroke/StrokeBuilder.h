@@ -65,6 +65,12 @@ struct StrokeOptions
  */
 std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& triangles, const StrokeOptions& options = StrokeOptions() );
 
+/// 面を軸ごとに size 倍する（引き伸ばして使う形から、伸ばした後の大きさで筆を作るため）
+std::vector< SurfaceTriangle > scale_surface( const std::vector< SurfaceTriangle >& triangles, const SurfaceTriangle::Float3& size );
+
+/// 倍率を 2 の 1/4 乗ごとの段に丸める（近い大きさの物で筆を使い回し、大きさが動く物で作り直しが続かないようにする。ずれは 1 割まで）
+float round_size( float size );
+
 /**
  * 筆の区画 : 同じ太さの段で、近くにある筆のまとまり（頂点バッファの中で続いている範囲）
  *

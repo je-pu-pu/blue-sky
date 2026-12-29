@@ -11,6 +11,7 @@
 #include <blue_sky/ecs/chase/RobotLook.h>
 #include <blue_sky/ecs/component/SmokeComponent.h>
 #include <blue_sky/ecs/component/SoundComponent.h>
+#include <blue_sky/ecs/component/StyleForegroundComponent.h>
 #include <blue_sky/ecs/component/chase/GlowComponent.h>
 #include <blue_sky/ecs/system/AlarmPropagationSystem.h>
 #include <blue_sky/ecs/system/AlertSystem.h>
@@ -166,9 +167,7 @@ ChaseScene::ChaseScene( GameMain& game_main )
 	get_graphics_manager()->load_paper_textures();
 	get_graphics_manager()->set_sky_box( "sky-box-3" );
 
-	// 筆を 1 本ずつ描く表現は、物体の一覧（ObjectRenderDataSystem）を使わないこのシーンでは描けない
 	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
-	style_lab_->disable_stroke_modes();
 	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
 	load_sounds();
@@ -414,6 +413,7 @@ void ChaseScene::create_tools()
 
 	const auto item = spawn_box( stage_->item_position, stage_->item_scale * 0.5f, item_color, false );
 	stage_->item_id = get_id( item.entity );
+	item.entity->add_component< ecs::StyleForegroundComponent >();
 	set_glow( * item.entity, 0, item.shader, item.color );
 
 	const auto thrown = spawn_box( underground, Vector( 0.12f, 0.12f, 0.12f ), core::Color( 1.f, 0.7f, 0.2f, 1.f ), false );
@@ -457,7 +457,9 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, ( b.top - b.bottom ) * 0.5f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
 		const Vector bottom( ( b.rect.min_x + b.rect.max_x ) * 0.5f, b.bottom, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
 		stage_->trap_mark_positions.push_back( bottom );
-		stage_->trap_marks.push_back( get_id( spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.12f, 0.08f, 1.f ), false ).entity ) );
+		auto* mark = spawn_box( bottom + Vector( 0.f, half.y(), 0.f ), half, core::Color( 1.f, 0.12f, 0.08f, 1.f ), false ).entity;
+		mark->add_component< ecs::StyleForegroundComponent >();
+		stage_->trap_marks.push_back( get_id( mark ) );
 	}
 }
 
@@ -537,6 +539,9 @@ void ChaseScene::create_enemy( const Vector& start, bool is_sentry )
 	add_painted( Vector( 0.12f, 0.15f, 0.56f ), "robot-gun", "robot-gun" );         // 銃。腕と面が重なるとちらつくので、腕（太さ 0.20）より一回り細くして、中から出す
 	add( Vector( 0.13f, 0.12f, 0.13f ), core::Color::White );                       // 頭の上の灯（後ろからでも状態が分かる）
 	add( Vector( 0.16f, 0.10f, 0.05f ), core::Color::White );                       // 胸の灯
+
+	e->add_component< ecs::StyleForegroundComponent >();
+	for ( const auto& part : body->parts ) { get_entity_manager()->find( part.entity_id )->add_component< ecs::StyleForegroundComponent >(); }
 }
 
 void ChaseScene::build_navmesh( const chase_stage::Layout& layout )

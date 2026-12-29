@@ -531,6 +531,27 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 	return strokes;
 }
 
+std::vector< SurfaceTriangle > scale_surface( const std::vector< SurfaceTriangle >& triangles, const Float3& size )
+{
+	std::vector< SurfaceTriangle > scaled = triangles;
+
+	for ( auto& t : scaled )
+	{
+		for ( int axis = 0; axis < 3; ++axis )
+		{
+			for ( auto& p : t.position ) { p[ axis ] *= size[ axis ]; }
+			t.normal[ axis ] /= size[ axis ];
+		}
+	}
+
+	return scaled;
+}
+
+float round_size( float size )
+{
+	return std::exp2( std::round( std::log2( size ) * 4.f ) / 4.f );
+}
+
 std::vector< StrokeCell > sort_into_cells( std::vector< Stroke >& strokes )
 {
 	using DirectX::PackedVector::XMConvertHalfToFloat;

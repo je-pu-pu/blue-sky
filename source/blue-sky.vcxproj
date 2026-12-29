@@ -199,10 +199,13 @@
     <ClCompile Include="blue_sky\ecs\system\PlayerInputSystem.cpp" />
     <ClCompile Include="blue_sky\ObjectUpdater.cpp" />
     <ClCompile Include="blue_sky\ecs\ContactRules.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\GunSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\HealthSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\HealthTimerSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -566,10 +569,13 @@
     <ClInclude Include="blue_sky\ecs\ContactRules.h" />
     <ClInclude Include="blue_sky\ecs\component\PlayerInventoryComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\GunSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\HealthSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\HealthTimerSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h" />
   </ItemGroup>
   <ItemGroup>

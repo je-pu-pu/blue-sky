@@ -1,0 +1,124 @@
+#include "EnemyVoiceSystem.h"
+
+#include <blue_sky/DebugLog.h>
+#include <blue_sky/ecs/SoundRequest.h>
+
+#include <core/TimeManager.h>
+#include <core/ecs/Entity.h>
+#include <core/ecs/EntityManager.h>
+
+#include <algorithm>
+
+namespace blue_sky::ecs
+{
+
+using core::math::Vector;
+
+void EnemyVoiceSystem::update()
+{
+	auto found = chase::find_game( * get_entity_manager() );
+	if ( ! found || ! found->is_playing() ) { return; }
+	auto& game = * found;
+	auto& run = game.run;
+	auto& enemies = game.enemies;
+
+	if ( run.quiet_timer > 0.f ) { run.quiet_timer -= time_manager_->get_delta_time(); }
+
+	for ( auto& enemy : enemies ) { update_enemy( game, enemy ); }
+}
+
+void EnemyVoiceSystem::update_enemy( chase::Game& game, chase::Enemy& enemy ) const
+{
+	auto& run = game.run;
+	auto& enemies = game.enemies;
+
+	const Vector chest = enemy.footing.position + Vector( 0.f, 1.f, 0.f );
+
+	// 状態が変わったとき
+	const int alarmed = static_cast< int >( ai::AlertState::Alarmed );
+	const int state   = static_cast< int >( enemy.alert.state );
+	const string_t chasing_name = enemy.voice.get_sound_name( "chasing" );
+	const bool has_chasing = ! enemy.sentry;    // 追っている間、体から鳴り続ける音
+
+	if ( enemy.pursuit.prev_state == 0 && state > 0 && state < alarmed )
+	{
+		chase::say( game, enemy, "what" );
+	}
+	if ( enemy.pursuit.prev_state != alarmed && state == alarmed )
+	{
+		if ( has_chasing ) { sound_request::play_at( enemy.entity, chasing_name.c_str(), chest, true ); }
+		enemy.pursuit.was_chasing = true;
+		enemy.gun.react_timer = 0.6f;
+
+		// 「見つけた！」の声で、もう 1 体にも場所が伝わる
+		if ( enemy.pursuit.since_detected < 0.5f )
+		{
+			for ( auto& other : enemies )
+			{
+				if ( & other == & enemy || other.perception.downed || other.pursuit.since_detected < 0.5f ) { continue; }
+				other.perception.last_seen_position = other.pursuit.known_position = enemy.pursuit.known_position;
+				other.perception.has_last_seen = true;
+				other.pursuit.since_detected = 0.f;
+				other.alert.awareness = ( std::max )( other.alert.awareness, 0.65f );
+			}
+		}
+		if ( enemy.pursuit.since_detected < 0.5f )    { chase::say( game, enemy, "found" ); }
+		else if ( enemy.pursuit.empty_time > 0.f )    { chase::say( game, enemy, "stolen" ); }
+		else if ( run.quiet_timer <= 0.f )   { chase::say( game, enemy, "what" ); }    // もう 1 体の声や警報で気づいた。同時にはしゃべらない
+
+		// 花火などに気づいただけなら、警報は鳴らさない
+		if ( enemy.pursuit.since_detected < 0.5f )
+		{
+			run.alarm_cause = enemy.pursuit.cause;
+			if ( run.is_alarm_raised ) { debug_log( "[追いかけっこ] また見つかった : " + enemy.pursuit.cause ); }
+			chase::raise_alarm( game, enemy.pursuit.cause, enemy.pursuit.known_position );
+		}
+	}
+	if ( enemy.pursuit.prev_state > 0 && state == 0 && ! enemy.perception.downed )
+	{
+		chase::say( game, enemy, enemy.pursuit.was_chasing ? "giveup" : "mistake" );    // 追った後なら「いない…戻ろう」、あやしんだだけなら「気のせいか」
+		enemy.pursuit.was_chasing = false;
+		debug_log( "[追いかけっこ] 敵があきらめて、巡回に戻った" + string_t( enemy.sentry ? "（見張り）" : "" ) );
+	}
+	if ( enemy.pursuit.prev_state == alarmed && state != alarmed )
+	{
+		if ( has_chasing ) { sound_request::stop( enemy.entity, chasing_name.c_str() ); }
+		debug_log( "[追いかけっこ] 敵が見失った" + string_t( enemy.sentry ? "（見張り）" : "" ) );
+		if ( ! enemy.perception.downed ) { chase::say( game, enemy, "lost" ); }
+	}
+	enemy.pursuit.prev_state = state;
+	talk( game, enemy );
+
+	if ( has_chasing && state == alarmed ) { sound_request::move( enemy.entity, chasing_name.c_str(), chest ); }
+}
+
+void EnemyVoiceSystem::talk( chase::Game& game, chase::Enemy& enemy ) const
+{
+	auto& run = game.run;
+
+	const auto  state = enemy.alert.state;
+
+	// 歩きながら話すので、声の位置も敵についていく
+	if ( ! enemy.voice.line.empty() )
+	{
+		sound_request::move( enemy.entity, enemy.voice.get_sound_name( enemy.voice.line ).c_str(), enemy.transform.transform.get_position() + Vector( 0.f, 1.4f, 0.f ) );
+	}
+
+	if ( enemy.perception.downed ) { enemy.voice.talk_timer = 3.f; return; }
+
+	// 間は、落ち着いているほど長い。もう 1 体がしゃべっている間は待つ
+	const float interval = state == ai::AlertState::Alarmed ? 3.6f : state == ai::AlertState::Searching ? 4.2f : state == ai::AlertState::Suspicious ? 6.f : 15.f;
+	enemy.voice.talk_timer -= time_manager_->get_delta_time() / interval;
+	if ( enemy.voice.talk_timer > 0.f || run.quiet_timer > 0.f || enemy.gun.is_aiming ) { return; }
+
+	const bool is_second = ++enemy.voice.talk_count % 2 == 0;
+	switch ( state )
+	{
+	case ai::AlertState::Alarmed:    chase::say( game, enemy, is_second ? "escape" : "wait" ); break;
+	case ai::AlertState::Searching:  chase::say( game, enemy, is_second ? "comeout" : "where" ); break;
+	case ai::AlertState::Suspicious: chase::say( game, enemy, "what" ); break;
+	default:                         chase::say( game, enemy, is_second ? "calm-2" : "calm-1" ); break;
+	}
+}
+
+} // namespace blue_sky::ecs

@@ -4,6 +4,9 @@
     <ClCompile Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\HealthTimerSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
@@ -14,6 +17,12 @@
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\chase\FallDamageSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.cpp">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.cpp">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\chase\ChaseGame.cpp">
@@ -530,6 +539,9 @@
     <ClInclude Include="blue_sky\ecs\system\chase\PlayerSpeedSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\PlayerNoiseSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\HealthTimerSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
@@ -540,6 +552,12 @@
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\FallDamageSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyVoiceSystem.h">
+      <Filter>blue_sky\ecs\system\chase</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\chase\EnemyFootstepSystem.h">
       <Filter>blue_sky\ecs\system\chase</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\chase\ChasePhase.h">

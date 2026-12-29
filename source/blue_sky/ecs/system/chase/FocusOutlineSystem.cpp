@@ -49,14 +49,15 @@ void FocusOutlineSystem::update()
 			const Vector scale = transform.scale;
 
 			std::vector< ImVec2 > points;
-			for ( int i = 0; i < 8; ++i )
+			const std::size_t count = part.outline.empty() ? 8 : part.outline.size();
+			for ( std::size_t i = 0; i < count; ++i )
 			{
-				const Vector corner = position + right * ( ( i & 1 ? 0.5f : -0.5f ) * scale.x() ) + forward * ( ( i & 2 ? 0.5f : -0.5f ) * scale.z() ) + up * ( ( part.bottom + ( i & 4 ? 1.f : 0.f ) ) * scale.y() );
+				const Vector local = part.outline.empty() ? Vector( i & 1 ? 0.5f : -0.5f, part.bottom + ( i & 4 ? 1.f : 0.f ), i & 2 ? 0.5f : -0.5f ) : part.outline[ i ];
+				const Vector corner = position + right * ( local.x() * scale.x() ) + forward * ( local.z() * scale.z() ) + up * ( local.y() * scale.y() );
 				const Vector clip = ( Vector( corner.x(), corner.y(), corner.z(), 1.f ) * frame.view ) * frame.projection;
-				if ( clip.w() < 0.05f ) { break; }    // 目の後ろへ回り込む物は、輪郭を出さない（表面の明るさだけ）
+				if ( clip.w() < 0.05f ) { return; }    // 目の後ろへ回り込む物は、輪郭を出さない（表面の明るさだけ）
 				points.push_back( ImVec2( ( clip.x() / clip.w() * 0.5f + 0.5f ) * size.x, ( 0.5f - clip.y() / clip.w() * 0.5f ) * size.y ) );
 			}
-			if ( points.size() < 8 ) { return; }
 
 			std::sort( points.begin(), points.end(), [] ( const ImVec2& a, const ImVec2& b ) { return a.x < b.x || ( a.x == b.x && a.y < b.y ); } );
 			std::vector< ImVec2 > hull;

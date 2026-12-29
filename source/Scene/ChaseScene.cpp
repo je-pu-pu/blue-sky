@@ -126,7 +126,6 @@ namespace
 constexpr bool  uses_jet = false;				///< ジェットを使うか（最終的に入れるか未定なので、いったん切っている。true で戻る）
 constexpr float jump_impulse = 70.f * 3.43f;	///< 跳ぶ力 : 体重 70kg で 0.6m（chase_stage::jump_height）
 const Vector underground( 0.f, -1000.f, 0.f );	///< 使わないときに置いておく所
-const core::Color item_color( 1.f, 0.85f, 0.1f, 1.f );
 
 Vector to_vector( const chase_stage::Point& p ) { return Vector( p.x, p.y, p.z ); }
 
@@ -512,10 +511,29 @@ void ChaseScene::create_tools()
 	add_transform( smoke, underground );
 	smoke->add_component< ecs::SmokeComponent >()->radius = 3.5f;
 
-	const auto item = spawn_box( stage_->item_position, stage_->item_scale * 0.5f, item_color, false );
-	stage_->item_id = get_id( item.entity );
-	item.entity->add_component< ecs::StyleForegroundComponent >();
-	set_glow( * item.entity, 0, item.shader, item.color );
+	// 盗む品物 : 空の色の宝石。遠くからでも目が行くよう、ゆっくり明滅し、まわりへ光がにじむ
+	core::graphics::ShaderHandle gem_shader;
+	auto* gem = spawn_round_model( "chase-gem", "gem", stage_->item_scale, & gem_shader );
+	gem->get_component< TransformComponent >()->transform.set_position( stage_->item_position - Vector( 0.f, stage_->item_scale.y() * 0.5f, 0.f ) );
+	stage_->item_id = get_id( gem );
+	set_glow( * gem, 0, gem_shader, core::Color::White );
+	auto* gem_glow = gem->get_component< ecs::GlowComponent >();
+	gem_glow->idle = 0.8f;
+	for ( int i = 0; i < 8; ++i )    // 縁取りは、宝石の外形に沿わせる（胴まわりと上の面。make_chase_assets.py の make_gem と同じ形）
+	{
+		const float waist = 0.7853982f * static_cast< float >( i ), table = waist + 0.3926991f;
+		gem_glow->outline.push_back( Vector( std::sin( waist ) * 0.50f, 0.62f, std::cos( waist ) * 0.50f ) );
+		gem_glow->outline.push_back( Vector( std::sin( table ) * 0.29f, 0.86f, std::cos( table ) * 0.29f ) );
+	}
+	gem_glow->outline.push_back( Vector( 0.f, 0.08f, 0.f ) );
+	auto* gem_light = gem->add_component< ecs::HaloComponent >();
+	gem_light->from = gem_light->to = Vector( 0.f, stage_->item_scale.y() * 0.5f, 0.f );
+	gem_light->color = core::Color( 0.35f, 0.75f, 1.f, 1.f );
+	gem_light->radius = 1.1f;
+	gem_light->power = 1.3f;
+	gem_light->core = 0.f;
+	gem_light->pulse = 0.3f;
+	gem_light->pulse_speed = 2.2f;
 
 	// 投げて飛んでいく物。使い回す
 	auto add_thrown = [&] ( ecs::ChaseItem kind, int count, const char* model, const char* texture, const Vector& scale )

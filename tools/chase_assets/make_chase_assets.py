@@ -1248,6 +1248,47 @@ def make_bottle():
     save("bottle", image)
 
 
+def make_gem():
+    """盗む品物の宝石（空の色のブリリアントカット）。下のとがった先が y = 0.08、上の平らな面が y = 0.86。
+    面ごとに明るさの違うますを貼り、回ると、きらきらと明るさが入れ替わる"""
+    def ring(radius, y, shift):
+        return [np.array((radius * np.sin(t), y, radius * np.cos(t))) for t in (np.arange(8) + shift) * np.pi / 4]
+
+    table, waist, middle, tip = ring(0.29, 0.86, 0.5), ring(0.50, 0.62, 0.0), ring(0.27, 0.34, 0.5), np.array((0.0, 0.08, 0.0))
+    cells, faces = 8, []
+
+    def add(cell, *points):
+        n = np.cross(points[1] - points[0], points[2] - points[0])
+        n = n / np.linalg.norm(n)
+        if np.dot(n, sum(points) / len(points) - np.array((0.0, 0.5, 0.0))) < 0:    # 外から見て左回りにそろえる
+            points, n = points[::-1], -n
+        corners = ((0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9))
+        faces.append([(q, n, ((cell % cells + corners[i % 4][0]) / cells, (cell // cells + corners[i % 4][1]) / cells)) for i, q in enumerate(points)])
+
+    for i in range(8):
+        j = (i + 1) % 8
+        add(0, np.array((0.0, 0.86, 0.0)), table[i], table[j])
+        add(8 + i, waist[i], waist[j], table[i])                # 上の、下向きの三角
+        add(16 + i, table[i], waist[j], table[j])               # 上の、上向きの三角
+        add(24 + i, waist[j], waist[i], middle[i])              # 下の、上の段
+        add(32 + i, middle[i], middle[j], waist[j])
+        add(40 + i, middle[j], middle[i], tip)                  # 先へ集まる面
+    write_model("chase-gem", faces)
+
+    n = 512
+    y, x = np.mgrid[0:n, 0:n] / n
+    v = 1 - y
+    u_in, v_in = (x * cells) % 1, (v * cells) % 1
+    cell = np.floor(v * cells).astype(int) * cells + np.floor(x * cells).astype(int)
+    level = np.random.default_rng(1701).permutation(np.linspace(0, 1, cells * cells))[np.clip(cell, 0, cells * cells - 1)]
+    level = np.where(cell == 0, 0.86, level) + (u_in + v_in - 1) * 0.22    # 面の中でも、わずかに明るさが流れる
+    image = flat((0.03, 0.30, 0.78), n, n)
+    image = mix(image, (0.10, 0.62, 1.0), step(level, 0.15, 0.55))
+    image = mix(image, (0.45, 0.88, 1.0), step(level, 0.55, 0.85))
+    image = mix(image, (1.0, 1.0, 1.0), step(level, 0.86, 1.0))
+    save("gem", image)
+
+
 def make_bottle_sounds():
     """瓶が割れる : 硬く鋭い「パリン」→ 高く澄んだかけらが、はねて散る。素焼きの鉢より高く、余韻が長い"""
     out = np.zeros(int(RATE * 1.5))
@@ -1568,7 +1609,7 @@ if __name__ == "__main__":
         sys.exit()
     only_sound = "--sound" in sys.argv    # 音だけ作り直す
     for make in () if only_sound else (make_ground, make_plaster, make_brick, make_facade, make_concrete, make_roof, make_tile, make_shutter,
-                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_bottle, make_gear, make_umbrella):
+                 make_steel, make_unit, make_cloth, make_iron, make_crate, make_cardboard, make_bin, make_tin, make_car, make_glass, make_smoke, make_robot, make_robot_gate, make_props, make_bottle, make_gem, make_gear, make_umbrella):
         make()
     for make in (make_aim, make_lost, make_creak, make_shot, make_rapid, make_hit, make_miss,
                  make_steps, make_moves, make_breaths, make_down, make_goals, make_tools, make_binoculars, make_places, make_wind, make_gust, make_fall_wind, make_robot_sounds, make_voices, make_noise_props, make_bottle_sounds, make_gear_sounds, make_replay_sounds, make_cloth_sounds, make_presence_sounds):

@@ -476,7 +476,7 @@ void reset( core::physics::PhysicsManager& physics, Game& game )
 	player.fps.yaw = stage.spawn_yaw;
 	player.fps.pitch = stage.spawn_pitch;
 
-	// box-1x1x1 は底面原点。1 辺 0.5 なので、中心を合わせるには底を 0.25 下げる
+	// 宝石のモデルは底が原点。大きさは 0.5m なので、中心を合わせるには底を 0.25 下げる
 	if ( auto* item = find_transform( game, stage.item_id ) )
 	{
 		item->transform.set_position( stage.item_position - Vector( 0.f, 0.25f, 0.f ) );

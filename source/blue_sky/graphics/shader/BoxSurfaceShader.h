@@ -25,6 +25,7 @@ public:
 		{ ParameterType::FLOAT, "fit",   0.f },		// 0 : 世界の座標で続ける　1 : 割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機　5 : 縦は、世界の高さで階にそろえる
 		{ ParameterType::FLOAT, "grime", 0.f },
 		{ ParameterType::FLOAT, "storey", 0.f },	// 建物の 1 階ぶんの高さ (m)。0 なら縦も tile
+		{ ParameterType::FLOAT, "weather", 0.f },	// 広い壁の、年月のむら (0..1)
 	};
 
 	BoxSurfaceShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "main", const char_t* effect_technique_name = "box_surface" )

@@ -183,11 +183,15 @@ Surface get_surface( chase_stage::Paint paint, chase_stage::Skin skin )
 	switch ( paint )
 	{
 	case Paint::OuterWall: return { "concrete", "concrete", 3.2f, 0.f, 0.50f, core::Color( 0.86f, 0.85f, 0.82f, 1.f ) };
+	case Paint::WallTrim:  return { "concrete", "concrete", 2.0f, 0.f, 0.50f, core::Color( 0.66f, 0.64f, 0.60f, 1.f ) };
 	case Paint::Center:    return { "plaster",  "roof",     3.0f, 0.f, 0.45f, core::Color( 1.05f, 0.98f, 0.82f, 1.f ) };
 	case Paint::NorthEast: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 1.05f, 0.72f, 0.56f, 1.f ) };
 	case Paint::SouthEast: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 0.90f, 0.80f, 0.90f, 1.f ) };
 	case Paint::SouthWest: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 0.78f, 0.88f, 0.70f, 1.f ) };
 	case Paint::NorthWest: return { wall,       "roof",     tile, fit, 0.45f, core::Color( 0.74f, 0.88f, 0.98f, 1.f ) };
+	case Paint::OutsideWarm: return { wall,     "roof",     tile, fit, 0.45f, core::Color( 0.72f, 0.62f, 0.55f, 1.f ) };
+	case Paint::OutsideCool: return { wall,     "roof",     tile, fit, 0.45f, core::Color( 0.56f, 0.62f, 0.68f, 1.f ) };
+	case Paint::OutsidePale: return { wall,     "roof",     tile, fit, 0.45f, core::Color( 0.80f, 0.79f, 0.74f, 1.f ) };
 	case Paint::Cover:     return { "crate",    "crate",    1.2f, 1.f, 0.35f, core::Color::White };
 	case Paint::Tower:     return { "shutter",  "shutter",  2.5f, 0.f, 0.00f, core::Color( 1.15f, 0.22f, 0.16f, 1.f ) };
 	case Paint::Gate:      return { "concrete", "tile",     2.0f, 0.f, 0.20f, core::Color( 0.28f, 0.95f, 0.48f, 1.f ) };
@@ -1178,6 +1182,7 @@ ChaseScene::Box ChaseScene::spawn_surface_box( const Vector& center, const Vecto
 	shader->set_float( "fit", is_facade && kind_ == StageKind::Large ? 5.f : surface.fit );    // 100m のステージの建物は、どれも階の高さで積んである
 	shader->set_float( "storey", is_facade ? chase_stage::storey_height : 0.f );
 	shader->set_float( "grime", surface.grime );
+	shader->set_float( "weather", paint == chase_stage::Paint::OuterWall ? 1.f : 0.f );    // 100m 続く壁なので、模様の繰り返しを崩す
 	const auto handle = set_shader( * e, shader );
 	if ( is_shared ) { shared_models_[ { paint, skin } ] = e->get_component< ModelComponent >()->model; }
 	return { e, handle, surface.color };

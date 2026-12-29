@@ -226,6 +226,76 @@ struct Builder
 	}
 };
 
+/**
+ * 外壁の柱型と帯、外壁の向こうの町（どれも見た目だけ。当たりが無く、歩ける所・視線・逃げ切りの判定に影響しない）
+ *
+ * 飾りの乱数（decoration_seed）は使わない。使うと、町の中の飾りの並びが変わる
+ */
+void add_outside( Layout& l, float wall_top )
+{
+	constexpr float w0 = half, outer = half + 0.6f;
+	Builder dice;
+	dice.seed = 7u;
+
+	struct Edge { bool along_x; float side; float gate; bool has_gate; };    // 壁の並ぶ向き・外の向き・門の真ん中
+	auto center = [] ( const Rect& r, bool along_x ) { return along_x ? ( r.min_x + r.max_x ) * 0.5f : ( r.min_z + r.max_z ) * 0.5f; };
+	const Edge edges[] = { { true, 1.f, center( l.gates[ 0 ], true ), true }, { true, -1.f, 0.f, false }, { false, 1.f, center( l.gates[ 1 ], false ), true }, { false, -1.f, center( l.gates[ 2 ], false ), true } };
+
+	for ( const auto& e : edges )
+	{
+		// s : 壁に沿った位置　d : 町の真ん中からの距離
+		auto to_rect = [&] ( float s0, float s1, float d0, float d1 )
+		{
+			const float a = e.side > 0.f ? d0 : -d1, b = e.side > 0.f ? d1 : -d0;
+			return e.along_x ? Rect{ s0, a, s1, b } : Rect{ a, s0, b, s1 };
+		};
+		auto put = [&] ( const Rect& r, float bottom, float top, Paint paint, Skin skin = Skin::Auto ) { l.blocks.push_back( { r, bottom, top, paint, false, false, skin } ); };
+
+		// 柱型 : 7m おき。門の柱とは重ねない
+		for ( float s = -45.5f; s < w0; s += 7.f )
+		{
+			if ( ! e.has_gate || std::abs( s - e.gate ) > 3.f ) { put( to_rect( s - 0.35f, s + 0.35f, w0 - 0.18f, w0 + 0.1f ), 0.f, wall_top - 0.5f, Paint::WallTrim ); }
+		}
+
+		// 帯 : 2 階ごとと、壁の上の縁。門の所で切る
+		auto band = [&] ( float bottom, float top, float out )
+		{
+			const float corner = w0 - 0.19f;
+			if ( e.has_gate ) { put( to_rect( -corner, e.gate - 1.8f, w0 - out, w0 + 0.1f ), bottom, top, Paint::WallTrim ); put( to_rect( e.gate + 1.8f, corner, w0 - out, w0 + 0.1f ), bottom, top, Paint::WallTrim ); }
+			else              { put( to_rect( -corner, corner, w0 - out, w0 + 0.1f ), bottom, top, Paint::WallTrim ); }
+		};
+		for ( const float y : { 6.4f, 12.8f, 19.2f } ) { band( y - 0.16f, y + 0.16f, 0.10f ); }
+		band( wall_top - 0.5f, wall_top + 0.12f, 0.26f );
+
+		// 外の町 : 壁の上から頭が見える、古い建物の並び。門の前は、道が奥まで続く
+		constexpr Paint paints[] = { Paint::OutsideWarm, Paint::OutsideCool, Paint::OutsidePale };
+		constexpr float street = 3.4f, front = outer + 5.f;
+		auto add_house = [&] ( float s0, float s1, float d0, float d1, float height )
+		{
+			const Paint paint = paints[ static_cast< int >( dice.random( 0.f, 2.99f ) ) ];
+			put( to_rect( s0, s1, d0, d1 ), 0.f, height, paint, Skin::Facade );
+			const float s = dice.random( s0 + 1.f, s1 - 4.f ), size = dice.random( 1.6f, 2.8f );
+			put( to_rect( s, s + size, d0 + 2.f, d0 + 2.f + size ), height - 0.05f, height + dice.random( 1.4f, 2.6f ), Paint::WallTrim );    // 屋上の小屋
+		};
+		const float end = e.along_x ? 72.f : 55.f;    // 四隅は、南北の列だけが建てる（同じ高さの屋根が重なって、ちらつかないように）
+		for ( float s = -end; s < end; )
+		{
+			const float next = end - s < 14.f ? end : s + dice.random( 7.f, 12.f );
+			const bool is_near_gate = e.has_gate && s < e.gate + 11.f && next > e.gate - 11.f;
+			const float height = storey * std::floor( is_near_gate ? dice.random( 3.f, 5.99f ) : dice.random( 8.f, 12.99f ) );    // 門のそばは壁より低くして、緑の柱を空に浮かせる
+			const float d0 = front + dice.random( 0.f, 0.6f ), d1 = d0 + 10.f;
+			if ( ! e.has_gate || next < e.gate - street || s > e.gate + street ) { add_house( s, next - 0.02f, d0, d1, height ); }
+			else
+			{
+				if ( e.gate - street - s > 5.f )    { add_house( s, e.gate - street, d0, d1, height ); }
+				if ( next - e.gate - street > 5.f ) { add_house( e.gate + street, next - 0.02f, d0, d1, height ); }
+			}
+			s = next;
+		}
+		if ( e.has_gate ) { add_house( e.gate - 9.f, e.gate + 9.f, front + 14.f, front + 20.f, storey * 5.f ); }    // 道の突き当たり
+	}
+}
+
 } // namespace large
 
 Layout make_large_layout( const StageFile& file )
@@ -862,6 +932,8 @@ Layout make_large_layout( const StageFile& file )
 		l.lights.insert( l.lights.end(), g.lights.begin(), g.lights.end() );
 		l.pickups.insert( l.pickups.end(), g.pickups.begin(), g.pickups.end() );
 	}
+
+	add_outside( l, wall_height );
 
 	return l;
 }

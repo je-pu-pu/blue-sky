@@ -23,7 +23,7 @@ struct FocusObjects
 	std::size_t zipline( std::size_t i ) const { return pickup( pickups ) + i; }
 
 	std::size_t get_count() const { return zipline( ziplines ); }
-	std::size_t none() const { return get_count(); }		///< どれでもない（光らせるが、見ても選ばれない物）
+	std::size_t none() const { return get_count(); }		///< どれでもない（明滅はするが、見ても選ばれない物）。FocusComponent::glow の外の番号なので、引く側は大きさを確かめる
 };
 
 } // namespace blue_sky::ecs::chase

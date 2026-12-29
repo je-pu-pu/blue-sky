@@ -51,6 +51,8 @@ enum class Paint
 	StairTread, ///< 外階段の踏み板（滑り止めの模様がある鉄板）
 	Iron,       ///< 外階段の鉄骨・手すり・支柱
 	Chimney,    ///< 屋根の上の煙突（撃たれないための陰）
+	WallTrim,   ///< 外壁の柱型と帯
+	OutsideWarm, OutsideCool, OutsidePale,    ///< 外壁の向こうの町（中の区画と見分けられる、くすんだ色）
 };
 
 /// 貼る模様。Auto は Paint から決める

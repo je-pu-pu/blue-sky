@@ -56,7 +56,7 @@ bool Sound::load( const char* file_name )
 
 	if ( is_3d_sound() )
 	{
-		sound_buffer_->init_3d_sound();
+		sound_buffer_->init_3d_sound( distance_model_ );
 	}
 
 	void* data = sound_buffer_->lock();

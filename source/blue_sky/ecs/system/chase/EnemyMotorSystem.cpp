@@ -1,6 +1,5 @@
 #include "EnemyMotorSystem.h"
 
-#include <blue_sky/chase/ChasePresence.h>
 #include <blue_sky/ecs/SoundRequest.h>
 
 #include <core/ecs/EntityManager.h>
@@ -23,12 +22,12 @@ void EnemyMotorSystem::update()
 		const bool is_chasing = enemy.alert.state == ai::AlertState::Alarmed && ! enemy.sentry;    // 追ってくる音は、EnemyVoiceSystem が鳴らしはじめ、止める
 		const bool is_active = game.is_playing() && ! enemy.perception.downed;
 
-		if ( is_active && is_chasing ) { sound_request::keep( enemy.entity, enemy.voice.get_sound_name( "chasing" ).c_str(), chest, chase_presence::get_chase_volume( distance ) ); }
+		if ( is_active && is_chasing ) { sound_request::keep( enemy.entity, enemy.voice.get_sound_name( "chasing" ).c_str(), chest, 1.f ); }
 
-		const float hum = is_active && ! is_chasing ? chase_presence::get_hum_volume( distance ) : 0.f;
-		if ( hum > 0.f )                  { sound_request::keep( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str(), chest, hum ); }
+		const bool is_humming = is_active && ! is_chasing && distance < hum_reach_;    // 聞こえない所では、鳴らさない
+		if ( is_humming )                  { sound_request::keep( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str(), chest, 0.85f ); }
 		else if ( enemy.voice.is_humming ) { sound_request::stop( enemy.entity, enemy.voice.get_sound_name( "hum" ).c_str() ); }
-		enemy.voice.is_humming = hum > 0.f;
+		enemy.voice.is_humming = is_humming;
 	}
 }
 

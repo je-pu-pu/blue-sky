@@ -43,6 +43,11 @@ bool StreamingSound::load( const char* file_name )
 
 	sound_buffer_.reset( sound_engine_->create_sound_buffer( is_3d_sound(), true, std::min( sound_file_->size(), get_buffer_size() ), sound_file_->format() ) );
 
+	if ( is_3d_sound() )
+	{
+		sound_buffer_->init_3d_sound( get_distance_model() );
+	}
+
 	sound_sample_buffer_.resize( get_buffer_size() / sizeof( SoundSample ) );
 
 	stream_all();

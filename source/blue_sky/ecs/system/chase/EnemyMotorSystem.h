@@ -15,7 +15,13 @@ namespace blue_sky::ecs
 class EnemyMotorSystem : public core::ecs::System< ChaseStageComponent, ChaseRunComponent >
 {
 public:
+	/// @param hum_reach うなりが届く距離 (m)。これより遠い敵のうなりは鳴らさない
+	explicit EnemyMotorSystem( float hum_reach ) : hum_reach_( hum_reach ) { }
+
 	void update() override;
+
+private:
+	float hum_reach_;
 
 }; // class EnemyMotorSystem
 

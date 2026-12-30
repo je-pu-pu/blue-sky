@@ -116,9 +116,11 @@ int SoundEngine::callback( const void*, void* output, unsigned long frame_count,
 		if ( sb->is_3d() )
 		{
 			float gl, gr;
-			compute_3d_gains( sb->get_3d_position(), sound_engine->listener_pos_, sound_engine->listener_forward_, sound_engine->listener_up_, sound_engine->ref_distance_, sound_engine->max_distance_, gl, gr );
+			compute_3d_gains( sb->get_3d_position(), sound_engine->listener_pos_, sound_engine->listener_forward_, sound_engine->listener_up_, sb->get_distance_model(), gl, gr );
 			sb->set_mix_gains( gl, gr );
-			sb->muffle_filter().set( sb->get_muffle(), sound_engine->format_.sampling_rate );
+			// 壁の向こうのこもりに、離れた分のこもりを重ねる
+			const float air = sb->get_distance_model().get_air_muffle( ( sb->get_3d_position() - sound_engine->listener_pos_ ).length() );
+			sb->muffle_filter().set( 1.f - ( 1.f - sb->get_muffle() ) * ( 1.f - air ), sound_engine->format_.sampling_rate );
 		}
 		else
 		{
@@ -207,16 +209,12 @@ void SoundEngine::commit()
 	listener_up_      = listener_up_staged_;
 }
 
-void SoundEngine::compute_3d_gains( const Vector3& source, const Vector3& listener_position, const Vector3& listener_forward, const Vector3& listener_up, float ref_distance, float max_distance, float& out_l, float& out_r )
+void SoundEngine::compute_3d_gains( const Vector3& source, const Vector3& listener_position, const Vector3& listener_forward, const Vector3& listener_up, const DistanceModel& model, float& out_l, float& out_r )
 {
 	const Vector3 to = source - listener_position;
 	const float dist = to.length();
 
-	// 距離減衰: ref 以内は等倍、max 以遠は無音、その間は線形（調整しやすさ優先）。
-	float gain;
-	if ( dist <= ref_distance )      { gain = 1.f; }
-	else if ( dist >= max_distance ) { gain = 0.f; }
-	else { gain = ( max_distance - dist ) / ( max_distance - ref_distance ); }
+	const float gain = model.get_gain( dist );
 
 	// パン: リスナーの右ベクトル right = normalize(up × forward) への射影を [-1,1] に。
 	// このエンジンの座標では forward=(0,0,1) のとき right=(1,0,0)（移動コードと一致）＝ up×forward。

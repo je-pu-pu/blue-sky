@@ -19,9 +19,10 @@ SoundBuffer::~SoundBuffer()
 	sound_engine_.unregister_sound_buffer( this );
 }
 
-void SoundBuffer::init_3d_sound()
+void SoundBuffer::init_3d_sound( const DistanceModel& model )
 {
-	is_3d_.store( true, std::memory_order_relaxed );
+	distance_model_ = model;
+	is_3d_.store( true, std::memory_order_release );
 }
 
 void* SoundBuffer::lock( size_t offset, size_t )

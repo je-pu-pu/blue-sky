@@ -57,9 +57,9 @@ SoundManager::Sound* SoundManager::load( const char* name, const char* file_name
 	return load_from_path( name, std::string( "media/sound/" ) + ( file_name ? file_name : name ) + ".ogg", false );
 }
 
-SoundManager::Sound* SoundManager::load_3d_sound( const char* name, const char* file_name )
+SoundManager::Sound* SoundManager::load_3d_sound( const char* name, const char* file_name, const sound::DistanceModel& model )
 {
-	return load_from_path( name, std::string( "media/sound/" ) + ( file_name ? file_name : name ) + ".ogg", true );
+	return load_from_path( name, std::string( "media/sound/" ) + ( file_name ? file_name : name ) + ".ogg", true, false, model );
 }
 
 SoundManager::Sound* SoundManager::load_music( const char* name, const char* file_name, bool replace )
@@ -72,13 +72,13 @@ SoundManager::Sound* SoundManager::reload( const char* name, const char* file_na
 	return load_from_path( name, std::string( "media/sound/" ) + ( file_name ? file_name : name ) + ".ogg", false, true );
 }
 
-SoundManager::Sound* SoundManager::load_from_path( const char* name, const string_t& file_path, bool is_3d, bool force_reload )
+SoundManager::Sound* SoundManager::load_from_path( const char* name, const string_t& file_path, bool is_3d, bool force_reload, const sound::DistanceModel& model )
 {
 	std::lock_guard< std::recursive_mutex > lock( mutex_ );
 	const SoundHandle handle = sounds_.get_handle( name );
 	Sound* current = sounds_.resolve( handle );
 
-	if ( current && ! force_reload && std::string( current->get_file_name() ) == file_path && current->is_3d_sound() == is_3d )
+	if ( current && ! force_reload && std::string( current->get_file_name() ) == file_path && current->is_3d_sound() == is_3d && current->get_distance_model() == model )
 	{
 		return current;
 	}
@@ -88,6 +88,7 @@ SoundManager::Sound* SoundManager::load_from_path( const char* name, const strin
 	std::unique_ptr< Sound > sound( file.size() <= StreamingSound::get_buffer_size() ? new Sound( sound_engine_ ) : new StreamingSound( sound_engine_ ) );
 
 	sound->set_3d_sound( is_3d );
+	sound->set_distance_model( model );
 	sound->load( file_path.c_str() );
 	sound->set_name( name );
 	sound->set_file_name( file_path.c_str() );

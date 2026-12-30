@@ -54,6 +54,9 @@
     <ClCompile Include="test\ecs\HaloVertexTest.cpp">
       <Filter>test\ecs</Filter>
     </ClCompile>
+    <ClCompile Include="test\sound\DistanceModelTest.cpp">
+      <Filter>test\sound</Filter>
+    </ClCompile>
     <ClCompile Include="test\sound\MuffleFilterTest.cpp">
       <Filter>test\sound</Filter>
     </ClCompile>

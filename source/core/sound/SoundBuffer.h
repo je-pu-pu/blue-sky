@@ -1,5 +1,6 @@
 #pragma once
 
+#include <core/sound/DistanceModel.h>
 #include <core/type.h>
 
 namespace core::sound
@@ -16,7 +17,8 @@ private:
 public:
 	virtual ~SoundBuffer() { };
 
-	virtual void init_3d_sound() = 0;
+	/// 位置のある音にする（鳴らす前に 1 回だけ呼ぶ）
+	virtual void init_3d_sound( const DistanceModel& ) = 0;
 
 	virtual void* lock( size_t = 0, size_t = 0 ) = 0;
 	virtual void unlock() = 0;

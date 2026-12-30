@@ -19,6 +19,7 @@ public:
 	static inline int created = 0;
 	static inline int play_count = 0;		///< 鳴らした回数（全部の音の合計）
 	static inline float last_muffle = 0.f;		///< 最後に決められたこもり
+	static inline core::sound::DistanceModel last_model;	///< 最後に決められた届き方
 	static inline core::Vector3 last_position;	///< 最後に決められた音の位置
 
 private:
@@ -30,7 +31,7 @@ public:
 	explicit FakeSoundBuffer( size_t size ) : data_( size ) { alive++; created++; }
 	~FakeSoundBuffer() override { alive--; }
 
-	void init_3d_sound() override { }
+	void init_3d_sound( const core::sound::DistanceModel& model ) override { last_model = model; }
 
 	void* lock( size_t offset = 0, size_t = 0 ) override { return data_.data() + offset; }
 	void unlock() override { }

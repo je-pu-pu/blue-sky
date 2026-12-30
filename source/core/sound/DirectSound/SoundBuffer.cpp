@@ -14,10 +14,10 @@ SoundBuffer::SoundBuffer( DirectSoundBuffer* direct_sound_buffer )
 	
 }
 
-void SoundBuffer::init_3d_sound()
+void SoundBuffer::init_3d_sound( const DistanceModel& model )
 {
-	DIRECT_X_FAIL_CHECK( direct_sound_buffer_->get_direct_sound_3d_buffer()->SetMinDistance( 2.f, DS3D_DEFERRED ) );
-	DIRECT_X_FAIL_CHECK( direct_sound_buffer_->get_direct_sound_3d_buffer()->SetMaxDistance( 50.f, DS3D_DEFERRED ) );
+	DIRECT_X_FAIL_CHECK( direct_sound_buffer_->get_direct_sound_3d_buffer()->SetMinDistance( model.full, DS3D_DEFERRED ) );
+	DIRECT_X_FAIL_CHECK( direct_sound_buffer_->get_direct_sound_3d_buffer()->SetMaxDistance( model.silent, DS3D_DEFERRED ) );
 	DIRECT_X_FAIL_CHECK( direct_sound_buffer_->get_direct_sound_3d_buffer()->SetMode( DS3DMODE_NORMAL, DS3D_DEFERRED ) );
 }
 

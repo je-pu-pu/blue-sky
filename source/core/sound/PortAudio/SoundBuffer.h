@@ -35,6 +35,7 @@ private:
 
 	// --- 3D（方向＋距離）。position は game スレッドが書き audio コールバックが読むので atomic ---
 	std::atomic< bool >  is_3d_{ false };
+	DistanceModel distance_model_;		///< 届き方。is_3d_ を立てる前に 1 回だけ書く
 	std::atomic< float > pos_x_{ 0.f };
 	std::atomic< float > pos_y_{ 0.f };
 	std::atomic< float > pos_z_{ 0.f };
@@ -48,7 +49,7 @@ public:
 	SoundBuffer( SoundEngine&, const SoundFormat&, size_t );
 	~SoundBuffer();
 
-	void init_3d_sound() override;
+	void init_3d_sound( const DistanceModel& ) override;
 
 	void* lock( size_t, size_t ) override;
 	void unlock() override;
@@ -76,7 +77,8 @@ public:
 	const SoundFormat& get_format() const { return format_; }
 
 	// --- 3D 用アクセサ ---
-	bool is_3d() const { return is_3d_.load( std::memory_order_relaxed ); }
+	bool is_3d() const { return is_3d_.load( std::memory_order_acquire ); }
+	const DistanceModel& get_distance_model() const { return distance_model_; }
 	Vector3 get_3d_position() const
 	{
 		return Vector3(

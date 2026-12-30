@@ -1,5 +1,6 @@
 #pragma once
 
+#include <core/sound/DistanceModel.h>
 #include <type/type.h>
 
 #include <memory>
@@ -68,6 +69,7 @@ protected:
 	std::string name_;
 	std::string file_name_;
 	bool is_3d_sound_;
+	sound::DistanceModel distance_model_;	///< 3D の音の届き方
 
 	T max_volume_;						///< 最大ボリューム
 	T volume_fade_;						///< フェード ( 毎フレームの加算値 )
@@ -86,6 +88,10 @@ public:
 	/// 3D Sound
 	void set_3d_sound( bool x = true ) { is_3d_sound_ = x; }
 	virtual bool is_3d_sound() const { return is_3d_sound_; }
+
+	/// 3D の音の届き方（load の前に決める）
+	void set_distance_model( const sound::DistanceModel& model ) { distance_model_ = model; }
+	const sound::DistanceModel& get_distance_model() const { return distance_model_; }
 	
 	/// ファイルを読み込む
 	virtual bool load( const char* );

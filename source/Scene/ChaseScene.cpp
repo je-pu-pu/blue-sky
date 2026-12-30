@@ -2,6 +2,7 @@
 #include "ChaseSceneParts.h"
 #include "NavMeshBoxes.h"
 
+#include <blue_sky/chase/ChaseSoundFile.h>
 #include <blue_sky/chase/ChaseStageLayoutLarge.h>
 #include <blue_sky/ecs/chase/ChaseGame.h>
 #include <blue_sky/ecs/chase/Floor.h>
@@ -175,6 +176,12 @@ void ChaseScene::load_sounds()
 	// 追いかけっこの音は、すべてこのステージのために作ったもの（tools/chase_assets/make_chase_assets.py）
 	auto* sm = get_sound_manager();
 
+	// 位置のある音は、種類ごとの届き方（media/chase/sound.toml）を付けて読む。鳴らす側は、距離のことを考えなくてよい
+	const auto reaches = chase_stage::load_sound_file( chase_stage::SOUND_FILE );
+	for ( const auto& w : reaches.warnings ) { debug_log( "[Chase] " + w ); }
+	hum_reach_ = reaches.get( "hum" ).silent;
+	auto load_3d = [&] ( const char* name, const string_t& file, const char* kind ) { sm->load_3d_sound( name, file.c_str(), reaches.get( kind ) ); };
+
 	// 自分
 	for ( const auto kind : ecs::floor_kind::all )    // 足音 : 床の素材 × しゃがむ・歩く・走る × 左右
 	{
@@ -203,41 +210,41 @@ void ChaseScene::load_sounds()
 	for ( const char* sound : { "binoculars-up", "binoculars-down", "binoculars-zoom" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
 	sm->load( "can-pick",    "chase-can-pick" );
 	sm->load( "can-throw",   "chase-can-throw" );
-	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break", "bottle-break" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
+	for ( const char* sound : { "can-kick", "can-hit", "can-roll", "pot-tip", "pot-break", "bottle-break" } ) { load_3d( sound, string_t( "chase-" ) + sound, "object" ); }
 	for ( const char* sound : { "sling-pull", "sling-shot", "stone-pick", "zipline", "zipline-grab", "rewind", "cloth", "item-pick", "umbrella-close", "climb", "sling-slack" } ) { sm->load( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	for ( const char* sound : { "stone-hit", "robot-clang", "switch", "bell", "bell-great" } ) { sm->load_3d_sound( sound, ( string_t( "chase-" ) + sound ).c_str() ); }
-	sm->load_3d_sound( "firework", "chase-rat-firework" );
-	sm->load_3d_sound( "smoke",    "chase-smoke" );
+	for ( const char* sound : { "stone-hit", "robot-clang", "switch" } ) { load_3d( sound, string_t( "chase-" ) + sound, "object" ); }
+	for ( const char* sound : { "bell", "bell-great" } ) { load_3d( sound, string_t( "chase-" ) + sound, "alarm" ); }
+	load_3d( "firework", "chase-rat-firework", "bang" );
+	load_3d( "smoke",    "chase-smoke", "object" );
 
 	// 町の仕掛け
-	sm->load_3d_sound( "alarm",    "chase-alarm" ); // 警報（気づかれた所・触れた仕掛けの位置）
+	load_3d( "alarm", "chase-alarm", "alarm" ); // 警報（気づかれた所・触れた仕掛けの位置）
 	sm->load( "gate-close",  "chase-gate-close" );
 	sm->load( "gate-open",   "chase-gate-open" );
 	sm->load( "hide-locker", "chase-hide-metal" );  // ゴミ箱・車・トタン板の出入り
 	sm->load( "hide-boxes",  "chase-hide-boxes" );  // 段ボールの束の出入り
 
 	// ロボット。敵ごとに別の音として読む（同じ名前だと、2 体目が鳴らしたときに 1 体目の音が切れる）
-	sm->load_3d_sound( "neutralize", "chase-robot-down" );
+	load_3d( "neutralize", "chase-robot-down", "object" );
 	for ( std::size_t i = 0; i < focus_objects_.enemies; ++i )
 	{
-		auto load = [&] ( const char* sound, const string_t& file ) { sm->load_3d_sound( ( string_t( sound ) + "-" + std::to_string( i ) ).c_str(), file.c_str() ); };
+		auto load = [&] ( const char* sound, const string_t& file, const char* kind ) { load_3d( ( string_t( sound ) + "-" + std::to_string( i ) ).c_str(), file, kind ); };
 		for ( const auto kind : ecs::floor_kind::all )    // 床の素材で変わるので、見えなくても居場所の見当がつく
 		{
-			for ( const char* foot : { "-1", "-2" } ) { const string_t step = string_t( "step-" ) + ecs::floor_kind::get_name( kind ) + foot; load( step.c_str(), "chase-robot-" + step ); }
+			for ( const char* foot : { "-1", "-2" } ) { const string_t step = string_t( "step-" ) + ecs::floor_kind::get_name( kind ) + foot; load( step.c_str(), "chase-robot-" + step, "step" ); }
 		}
-		load( "chasing", "chase-robot-run" );       // 追ってきている間、敵の位置から鳴り続ける
-		load( "hum",     "chase-robot-hum" );       // 体の動力のうなり。近くにいる間、鳴り続ける
-		load( "reach",   "chase-robot-reach" );     // 手が届いて、腕を伸ばす
-		load( "aim",     "chase-gun-aim" );         // 構える : 腕が上がるにつれて高くなり、こちらを向ききると「カチッ」
-		load( "unaim",   "chase-gun-lost" );        // 狙えなくなった : うなりが下がって、力が抜ける
-		load( "shot",    "chase-gun-shot" );
-		for ( const char* sound : { "rapid1", "rapid2", "rapid3" } ) { load( sound, "chase-gun-rapid" ); }    // 連射。順に鳴らして、前の弾の響きを切らない
+		load( "chasing", "chase-robot-run", "chase" );       // 追ってきている間、敵の位置から鳴り続ける
+		load( "hum",     "chase-robot-hum", "hum" );       // 体の動力のうなり。近くにいる間、鳴り続ける
+		load( "reach",   "chase-robot-reach", "object" );     // 手が届いて、腕を伸ばす
+		load( "aim",     "chase-gun-aim", "aim" );         // 構える : 腕が上がるにつれて高くなり、こちらを向ききると「カチッ」
+		load( "unaim",   "chase-gun-lost", "aim" );        // 狙えなくなった : うなりが下がって、力が抜ける
+		load( "shot",    "chase-gun-shot", "gun" );
+		for ( const char* sound : { "rapid1", "rapid2", "rapid3" } ) { load( sound, "chase-gun-rapid", "gun" ); }    // 連射。順に鳴らして、前の弾の響きを切らない
 
 		// 独り言 : 低い声と高い声の 2 種類を、交互に使う
-		for ( const char* line : { "calm-1", "calm-2", "what", "where", "comeout", "found", "wait", "escape", "lost", "giveup", "mistake", "stolen", "fallen", "caught" } )
-		{
-			load( line, string_t( "chase-voice-" ) + ( i % 2 == 0 ? "a-" : "b-" ) + line );
-		}
+		const string_t voice = string_t( "chase-voice-" ) + ( i % 2 == 0 ? "a-" : "b-" );
+		for ( const char* line : { "calm-1", "calm-2", "what", "where", "lost", "giveup", "mistake" } ) { load( line, voice + line, "talk" ); }
+		for ( const char* line : { "comeout", "found", "wait", "escape", "stolen", "fallen", "caught" } )   { load( line, voice + line, "shout" ); }    // 仲間やプレイヤーに向けて叫ぶ
 	}
 
 	if ( auto* bgm = sm->load_music( "bgm", "chase-wind" ) ) { bgm->play( true ); }    // 青空の下の風
@@ -303,7 +310,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::SentrySystem >( phase::SENTRY, physics, time );
 	manager->add_system< ecs::EnemyFootstepSystem >( phase::ENEMY_FOOTSTEP, time );
 	manager->add_system< ecs::EnemyVoiceSystem >( phase::ENEMY_VOICE, time );
-	manager->add_system< ecs::EnemyMotorSystem >( phase::ENEMY_MOTOR );
+	manager->add_system< ecs::EnemyMotorSystem >( phase::ENEMY_MOTOR, hum_reach_ );
 
 	manager->add_system< ecs::FallDamageSystem >( phase::FALL_DAMAGE, time );
 	manager->add_system< ecs::HealthTimerSystem >( phase::HEALTH_TIMER, time );
@@ -311,7 +318,7 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::HealthSystem >( phase::HEALTH, time );
 	manager->add_system< ecs::PlayerSpeedSystem >( phase::PLAYER_SPEED );
 	manager->add_system< ecs::CatchSystem >( phase::CATCH, physics, time );
-	manager->add_system< ecs::SoundMuffleSystem >( phase::SOUND_MUFFLE, physics, time );
+	manager->add_system< ecs::SoundMuffleSystem >( phase::SOUND_MUFFLE, physics, time, get_sound_manager() );
 	manager->add_system< ecs::SoundSystem >( phase::SOUND, & sound_context_ );
 
 	manager->add_system< core::ecs::RenderSystem >( phase::RENDER, graphics, time, style_lab_.get() );

@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include <core/sound/DistanceModel.h>
 #include <core/type.h>
 #include <core/ResourceManager.h>
 #include <atomic>
@@ -79,7 +80,7 @@ private:
 	 * 同じ名前で同じファイルなら使い回す（force_reload なら読み直す）。同じ名前で別のファイル・読み直しなら、
 	 * ハンドルの番号を変えずに中身を差し替え、古い音を解放する
 	 */
-	Sound* load_from_path( const char* name, const string_t& file_path, bool is_3d, bool force_reload = false );
+	Sound* load_from_path( const char* name, const string_t& file_path, bool is_3d, bool force_reload = false, const sound::DistanceModel& model = {} );
 
 public:
 	SoundManager( SoundEngine* );
@@ -98,7 +99,8 @@ public:
 	void pop_group();
 
 	Sound* load( const char*, const char* = 0 );
-	Sound* load_3d_sound( const char*, const char* = 0 );
+	/// 位置のある音を読む。model : 音の届き方（決めなければ、2m から 45m まで、まっすぐ小さくなる）
+	Sound* load_3d_sound( const char* name, const char* file_name = 0, const sound::DistanceModel& model = {} );
 	/// replace なら、読み込み済みでも読み直す（ハンドルの番号はそのまま。古い音は解放する）
 	Sound* load_music( const char* name, const char* file_name = 0, bool replace = false );
 

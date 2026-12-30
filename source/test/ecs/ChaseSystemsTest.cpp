@@ -42,7 +42,6 @@
 #include <blue_sky/ecs/system/chase/TrailSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowAimSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
-#include <blue_sky/chase/ChasePresence.h>
 #include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/ecs/system/chase/EnemyMotorSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
@@ -353,10 +352,10 @@ TEST( ChaseSystemsTest, 手が届いてから捕まるまでに_腕を伸ばす�
 	EXPECT_EQ( g.run.end, ChaseRunComponent::End::Caught );
 }
 
-TEST( ChaseSystemsTest, 近くの敵は体のうなりで分かり_近いほど大きく_倒すと静かになる )
+TEST( ChaseSystemsTest, 近くの敵は体のうなりで分かり_届かない距離では鳴らさず_倒すと静かになる )
 {
 	ChaseFixture f;
-	f.manager.add_system< EnemyMotorSystem >( 1 );
+	f.manager.add_system< EnemyMotorSystem >( 1, 13.f );
 	auto g = f.game();
 	auto& enemy = g.enemies[ 0 ];
 	auto& requests = f.enemy->get_component< SoundComponent >()->requests;
@@ -369,16 +368,13 @@ TEST( ChaseSystemsTest, 近くの敵は体のうなりで分かり_近いほど�
 	};
 	EXPECT_EQ( volume_at( 20.f ), 0.f );
 	EXPECT_GT( volume_at( 8.f ), 0.f );
-	EXPECT_GT( volume_at( 3.f ), volume_at( 8.f ) * 2.f );
+	EXPECT_FLOAT_EQ( volume_at( 3.f ), volume_at( 8.f ) ) << "近いほど大きくするのは、音のエンジンの仕事（DistanceModel）";
 
 	enemy.perception.downed = true;
 	requests.clear();
 	f.run( 1 );
 	ASSERT_EQ( requests.size(), 1u );
 	EXPECT_EQ( requests[ 0 ].action, SoundComponent::Action::STOP );
-
-	namespace presence = blue_sky::chase_presence;
-	EXPECT_GT( presence::get_step_volume( 4.f ), presence::get_step_volume( 15.f ) * 2.f ) << "足音も、近づくとはっきり大きくなる";
 }
 
 TEST( ChaseSystemsTest, スイッチを切られた敵は_時間がたっても警報が鳴っても起きない )

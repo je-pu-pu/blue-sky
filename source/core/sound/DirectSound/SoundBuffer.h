@@ -22,7 +22,7 @@ private:
 public:
 	SoundBuffer( DirectSoundBuffer* );
 
-	void init_3d_sound() override;
+	void init_3d_sound( const DistanceModel& ) override;
 
 	void* lock( size_t, size_t ) override;
 	void unlock() override;

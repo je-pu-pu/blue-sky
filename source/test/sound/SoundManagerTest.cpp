@@ -93,3 +93,21 @@ TEST( SoundManagerTest, グループを外すとそのグループで読んだ�
 	EXPECT_TRUE( m.get_sound_handle( "none" ).is_null() );
 	EXPECT_EQ( nullptr, m.resolve( core::SoundHandle() ) );
 }
+
+TEST( SoundManagerTest, 3Dの音は種類の届き方で鳴り_届き方が変わると読み直す )
+{
+	CurrentPathScope path;
+	FakeSoundEngine engine;
+	core::sound::SoundManager manager( & engine );
+
+	const core::sound::DistanceModel talk{ 3.f, 25.f, 0.3f, true };
+	auto* sound = manager.load_3d_sound( "a", "chase-voice-a-calm-1", talk );
+	EXPECT_EQ( FakeSoundBuffer::last_model, talk );
+	EXPECT_EQ( manager.load_3d_sound( "a", "chase-voice-a-calm-1", talk ), sound );
+	EXPECT_NE( manager.load_3d_sound( "a", "chase-voice-a-calm-1" ), sound );
+	EXPECT_EQ( FakeSoundBuffer::last_model, core::sound::DistanceModel() );
+
+	// 少しずつ読む長い音（512KB より大きい）にも、位置と届き方が付く
+	manager.load_3d_sound( "bell", "chase-bell-great", talk );
+	EXPECT_EQ( FakeSoundBuffer::last_model, talk );
+}

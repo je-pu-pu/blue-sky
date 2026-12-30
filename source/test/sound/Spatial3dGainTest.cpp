@@ -21,7 +21,7 @@ struct Gains
 Gains gains_at( const Vector3& source )
 {
 	Gains g;
-	SoundEngine::compute_3d_gains( source, Vector3( 0.f, 0.f, 0.f ), Vector3( 0.f, 0.f, 1.f ), Vector3( 0.f, 1.f, 0.f ), 2.f, 45.f, g.l, g.r );
+	SoundEngine::compute_3d_gains( source, Vector3( 0.f, 0.f, 0.f ), Vector3( 0.f, 0.f, 1.f ), Vector3( 0.f, 1.f, 0.f ), core::sound::DistanceModel(), g.l, g.r );
 	return g;
 }
 

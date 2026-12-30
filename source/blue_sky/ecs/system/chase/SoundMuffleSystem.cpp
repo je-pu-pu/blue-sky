@@ -5,6 +5,8 @@
 #include <core/TimeManager.h>
 #include <core/ecs/EntityManager.h>
 #include <core/physics/PhysicsManager.h>
+#include <core/sound/Sound.h>
+#include <core/sound/SoundManager.h>
 
 #include <algorithm>
 #include <cmath>
@@ -38,7 +40,7 @@ void SoundMuffleSystem::update()
 			if ( is_new ) { found = sound.muffles.insert( found, { request.name } ); }
 			const bool is_moved = ( position - found->position ).length() > 2.f;    // 同じ音が、離れた所で鳴り直した
 			found->position = position;
-			if ( is_new || is_moved ) { found->amount = found->goal = get_blocked_rate( * game, position ); found->check_timer = 0.1f; }
+			if ( is_new || is_moved ) { found->amount = found->goal = get_blocked_rate( * game, position, found->name ); found->check_timer = 0.1f; }
 		}
 
 		for ( auto& muffle : sound.muffles )
@@ -47,18 +49,19 @@ void SoundMuffleSystem::update()
 			if ( muffle.check_timer <= 0.f )
 			{
 				muffle.check_timer = 0.1f;
-				muffle.goal = get_blocked_rate( * game, muffle.position );
+				muffle.goal = get_blocked_rate( * game, muffle.position, muffle.name );
 			}
 			muffle.amount += ( muffle.goal - muffle.amount ) * ( 1.f - std::exp( -dt / 0.12f ) );    // 角を曲がると、なめらかに開ける
 		}
 	}
 }
 
-float SoundMuffleSystem::get_blocked_rate( const chase::Game& game, const Vector& position ) const
+float SoundMuffleSystem::get_blocked_rate( const chase::Game& game, const Vector& position, const string_t& name ) const
 {
 	const Vector ear = game.player.get_eye();
 	const float distance = ( position - ear ).length();
-	if ( distance < 2.f || distance > 46.f ) { return 0.f; }    // 自分の音と、遠すぎて鳴らない音は、調べない
+	const auto* sound = sound_manager_ ? sound_manager_->get_sound( name.c_str() ) : nullptr;
+	if ( distance < 2.f || distance > ( sound ? sound->get_distance_model() : core::sound::DistanceModel() ).silent ) { return 0.f; }    // 自分の音と、遠すぎて鳴らない音は、調べない
 
 	auto is_blocked = [&] ( const Vector& from, const Vector& to ) { return physics_manager_->ray_test_closest( from, to, & game.player.body.handle ).hit; };
 	auto to_source = [&] ( float height )    // 床や、音を出した物そのものには当てない

@@ -89,6 +89,7 @@ private:
 	void set_glow( core::ecs::Entity& entity, std::size_t object, core::graphics::ShaderHandle shader, const core::Color& color );    ///< 働きかけられる物として、見ているときに光らせる
 
 	StageKind kind_;
+	float hum_reach_ = 0.f;							///< ロボットのうなりが届く距離 (m)。load_sounds で決まる
 	ecs::chase::FocusObjects focus_objects_;		///< 働きかけられる物の通し番号
 	std::map< std::pair< chase_stage::Paint, chase_stage::Skin >, core::graphics::ModelHandle > shared_models_;		///< 模様ごとに使い回すモデル
 

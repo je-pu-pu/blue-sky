@@ -146,7 +146,6 @@ void GamePlayScene::render_to_display() const
 	get_graphics_manager()->clear_default_view();
 
 	get_graphics_manager()->set_default_render_target();
-	get_graphics_manager()->set_default_viewport();
 	render_for_eye( 0.f, true );
 }
 
@@ -442,6 +441,7 @@ void GamePlayScene::render_debug_shadow_map_window() const
 		return;
 	}
 
+	const auto screen = get_graphics_manager()->keep_render_target();
 	get_graphics_manager()->set_viewport( 0.f, 0, get_width() / 4.f * get_graphics_manager()->get_shadow_map()->get_cascade_levels(), get_height() / 4.f );
 
 	// シェーダー・矩形はハンドルから引く（引けなければ描かない）
@@ -453,9 +453,6 @@ void GamePlayScene::render_debug_shadow_map_window() const
 		debug_texture_shader->set_texture_at( 0, get_graphics_manager()->get_shadow_map()->get_texture() );
 		debug_texture_shader->render_model( rectangle );
 	}
-
-	get_graphics_manager()->set_default_viewport();
-
 }
 
 } // namespace blue_sky

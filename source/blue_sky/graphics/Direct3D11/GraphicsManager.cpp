@@ -17,6 +17,7 @@
 #include <blue_sky/DebugLog.h>
 #include <core/graphics/Direct3D11/GlyphAtlas.h>
 #include <core/graphics/Direct3D11/Texture.h>
+#include <core/graphics/Direct3D11/RenderTargetScope.h>
 #include <core/graphics/Direct3D11/RenderTargetTexture.h>
 #include <core/graphics/Direct3D11/BackBufferTexture.h>
 #include <core/graphics/Direct3D11/Axis.h>
@@ -136,11 +137,6 @@ std::vector< GraphicsManager::DisplayMode > GraphicsManager::get_available_displ
 	return result;
 }
 
-void GraphicsManager::set_default_viewport()
-{
-	direct_3d_->set_default_viewport();
-}
-
 void GraphicsManager::set_viewport( float_t x, float_t y, float_t w, float_t h, float_t min_d, float_t max_d )
 {
 	direct_3d_->set_viewport( x, y, w, h, min_d, max_d );
@@ -166,9 +162,14 @@ GraphicsManager::BackBufferTexture* GraphicsManager::get_back_buffer_texture()
 	return direct_3d_->get_back_buffer_texture();
 }
 
-void GraphicsManager::set_default_render_target( bool clear )
+void GraphicsManager::set_default_render_target( bool with_depth_stencil )
 {
-	direct_3d_->set_default_render_target( clear );
+	direct_3d_->set_default_render_target( with_depth_stencil );
+}
+
+std::unique_ptr< core::graphics::RenderTargetScope > GraphicsManager::keep_render_target()
+{
+	return std::make_unique< core::graphics::direct_3d_11::RenderTargetScope >( direct_3d_ );
 }
 
 
@@ -589,7 +590,6 @@ void GraphicsManager::setup_rendering()
 	clear_default_view();
 
 	set_default_render_target();
-	set_default_viewport();
 
 	update_constant_buffers();
 }
@@ -642,24 +642,6 @@ void GraphicsManager::set_input_layout( const InputLayout* input_layout ) const
 void GraphicsManager::set_primitive_topology( PrimitiveTopology primitive_topology ) const
 {
 	direct_3d_->getImmediateContext()->IASetPrimitiveTopology( core::graphics::direct_3d_11::to_d3d_primitive_topology( primitive_topology ) );
-}
-
-/**
- * デプスステンシルを設定する
- *
- */
-void GraphicsManager::set_depth_stencil() const
-{
-	direct_3d_->set_default_render_target( true );
-}
-
-/**
- * デプスステンシルの設定を解除する
- *
- */
-void GraphicsManager::unset_depth_stencil() const
-{
-	direct_3d_->set_default_render_target( false );
 }
 
 /**

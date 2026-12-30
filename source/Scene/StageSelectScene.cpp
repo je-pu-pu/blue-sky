@@ -141,7 +141,6 @@ void StageSelectScene::render()
 	Color bg_color = page_ < get_max_story_page() ? Color::from_256( 0xFF, 0xAA, 0x11 ) : Color::from_256( 0x99, 0xEE, 0xFF );
 
 	get_graphics_manager()->set_default_render_target();
-	get_graphics_manager()->set_default_viewport();
 
 	get_graphics_manager()->clear_default_view( bg_color );
 

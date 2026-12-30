@@ -366,6 +366,7 @@ void DebugScene::render()
 			}
 
 			// モーションベクトルパス: シーン深度を再利用して速度 RT に描画し読み出す ( 真の動き / MSAA 可 )
+			const auto scene_target = get_graphics_manager()->keep_render_target();
 			velocity_texture_->clear( Color( 0.f, 0.f, 0.f, 0.f ) );
 			get_graphics_manager()->set_render_target( velocity_texture_.get() );
 			get_graphics_manager()->render_objects_velocity();
@@ -374,9 +375,6 @@ void DebugScene::render()
 			wchar_t motion_path[ 64 ];
 			swprintf_s( motion_path, L"dump/motion_%04d.raw", frame_dump_index_ );
 			get_graphics_manager()->save_texture_raw( velocity_texture_.get(), motion_path );
-
-			// レンダーターゲットを元に戻す
-			get_graphics_manager()->set_render_target( render_result_texture_.get() );
 		}
 
 		frame_dump_index_++;
@@ -401,15 +399,14 @@ void DebugScene::render()
 
 	if ( get_input()->press( Input::Button::B ) )
 	{
-		get_graphics_manager()->unset_depth_stencil();
+		const auto screen = get_graphics_manager()->keep_render_target();
+		get_graphics_manager()->set_default_render_target( false );    // 深度を読むので外す
 
 		// MSAA のときは深度テクスチャがマルチサンプルなので Sprite では描けない（描くにはマルチサンプルのテクスチャを読む Sprite のシェーダーを足す）
 		get_graphics_manager()->get_sprite()->begin();
 		get_graphics_manager()->get_sprite()->draw( win::Rect( get_width() / 4, get_height() / 4, get_width() / 4 * 3, get_height() / 4 * 3 ), get_graphics_manager()->get_depth_texture() );
 		// get_graphics_manager()->get_sprite()->draw( win::Rect( get_width() / 4.f, get_height() / 4.f, get_width() / 4.f * 3.f, get_height() / 4.f * 3.f ), get_graphics_manager()->get_texture( "2x2" ) );
 		get_graphics_manager()->get_sprite()->end();
-
-		get_graphics_manager()->set_depth_stencil();
 	}
 
 	std::stringstream ss;

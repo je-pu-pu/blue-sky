@@ -1686,6 +1686,12 @@
     <ClInclude Include="core\graphics\ShaderSlots.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
+    <ClInclude Include="core\graphics\RenderTargetScope.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\Direct3D11\RenderTargetScope.h">
+      <Filter>core\graphics\Direct3D11</Filter>
+    </ClInclude>
     <ClInclude Include="core\graphics\ShaderResource.h">
       <Filter>core\graphics</Filter>
     </ClInclude>

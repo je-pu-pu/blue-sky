@@ -100,6 +100,7 @@ public:
 	BackBufferTexture* get_back_buffer_texture() override { return nullptr; }
 	void set_render_target( RenderTarget* ) override { }
 	void set_default_render_target( bool ) override { }
+	std::unique_ptr< core::graphics::RenderTargetScope > keep_render_target() override { return nullptr; }
 	void setup_rendering() override { }
 	void render_background() const override { }
 	const InputLayout* get_input_layout( const char_t* ) const override { return nullptr; }

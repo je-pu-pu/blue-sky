@@ -38,6 +38,7 @@ SunShadowSystem::~SunShadowSystem()
 
 void SunShadowSystem::update()
 {
+	auto previous_target = graphics_manager_->keep_render_target();
 	const Vector light = graphics_manager_->get_light_direction();
 
 	if ( ! light_ || ( * light_ - light ).length() > 0.0001f )
@@ -52,7 +53,7 @@ void SunShadowSystem::update()
 	const Vector center = graphics_manager_->get_camera_position() + Vector( forward.x(), 0.f, forward.z() ) * ( near_range * 0.35f );
 	const auto near_view = whole_view_.make_around( center, near_range, near_size );
 	render( * near_texture_, near_view, false );
-	graphics_manager_->set_default_render_target( false );    // 描く先のままでは、シェーダーから読めない
+	previous_target.reset();    // 描く先のままでは、シェーダーから読めない
 
 	ConstantBufferData data;
 	data.near_matrix = near_view.get_matrix();

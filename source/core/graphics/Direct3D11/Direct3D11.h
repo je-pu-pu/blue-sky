@@ -163,8 +163,7 @@ public:
 	void clear_render_target_view( ID3D11RenderTargetView*, const Color& = DEFAULT_CLEAR_COLOR );
 	void clear_depth_stencil_view( ID3D11DepthStencilView* );
 
-	void set_default_render_target( bool = true );
-	void set_default_viewport();
+	void set_default_render_target( bool with_depth_stencil = true );
 
 	/**
 	 * 描画の状態を既定に戻す（設計上の問題 B18）
@@ -179,8 +178,8 @@ public:
 	/// バックバッファ（今のフレームの描画結果）を PNG に保存する（開発用。画面がロック中でも描画結果を確かめられる）
 	bool save_back_buffer_to_png( const wchar_t* file_name );
 
-	/// 描画先と深度を結ぶ（読む側に残った同じテクスチャは外す）
-	void bind_render_targets( ID3D11RenderTargetView*, ID3D11DepthStencilView* );
+	/// 描画先・深度・範囲をひと組で結ぶ（読む側に残った同じテクスチャは外す）
+	void bind_render_targets( ID3D11RenderTargetView*, ID3D11DepthStencilView*, const D3D11_VIEWPORT& );
 
 	void set_render_target( RenderTargetTexture* );
 	void set_render_target( BackBufferTexture* );

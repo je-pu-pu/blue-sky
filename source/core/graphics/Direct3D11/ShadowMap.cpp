@@ -127,12 +127,9 @@ void ShadowMap::set_eye_position( const Vector& eye )
  */
 void ShadowMap::ready_to_render_shadow_map()
 {
-	ID3D11ShaderResourceView* shader_resource_view[] = { 0 };
-	direct_3d_->getImmediateContext()->PSSetShaderResources( shader_slot::texture::SHADOW_MAP, 1, shader_resource_view );
-
 	direct_3d_->getImmediateContext()->ClearDepthStencilView( depth_stencil_view_.get(), D3D11_CLEAR_DEPTH, 1.f, 0 );
 
-	direct_3d_->bind_render_targets( nullptr, depth_stencil_view_.get() );
+	direct_3d_->bind_render_targets( nullptr, depth_stencil_view_.get(), viewport_list_[ 0 ] );
 }
 
 /**

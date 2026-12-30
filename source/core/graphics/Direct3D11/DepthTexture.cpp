@@ -33,11 +33,9 @@ DepthTexture::~DepthTexture()
 
 void DepthTexture::begin_rendering()
 {
-	direct_3d_->bind_render_targets( nullptr, depth_stencil_view_.get() );    // 読む側に結ばれていれば外れる
-	direct_3d_->getImmediateContext()->ClearDepthStencilView( depth_stencil_view_.get(), D3D11_CLEAR_DEPTH, 1.f, 0 );
-
 	const CD3D11_VIEWPORT viewport( 0.f, 0.f, static_cast< float >( size_ ), static_cast< float >( size_ ) );
-	direct_3d_->getImmediateContext()->RSSetViewports( 1, & viewport );
+	direct_3d_->bind_render_targets( nullptr, depth_stencil_view_.get(), viewport );    // 読む側に結ばれていれば外れる
+	direct_3d_->getImmediateContext()->ClearDepthStencilView( depth_stencil_view_.get(), D3D11_CLEAR_DEPTH, 1.f, 0 );
 }
 
 void DepthTexture::bind_to_ps( uint_t slot ) const

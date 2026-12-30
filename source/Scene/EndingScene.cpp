@@ -191,7 +191,6 @@ void EndingScene::render()
 	update_constant_buffer_for_sprite_frame( line_type_, drawing_accent_scale_ );
 
 	get_graphics_manager()->set_default_render_target();
-	get_graphics_manager()->set_default_viewport();
 
 	get_graphics_manager()->clear_default_view( Color::from_256( 0xFF, 0xAA, 0x11 ) );
 

@@ -601,8 +601,6 @@ void Direct3D11::clear_default_view( const Color& color )
 	clear_back_buffer_view( color );
 	clear_depth_stencil_view();
 
-	// set_default_render_target();
-	// set_default_viewport();
 }
 
 /**
@@ -646,22 +644,13 @@ void Direct3D11::clear_depth_stencil_view( ID3D11DepthStencilView* view )
 }
 
 /**
- * 通常のレンダーターゲットを設定する
+ * 通常のレンダーターゲットを設定する（範囲は画面全体）
  *
  * @param bool デプスステンシルビューを同時に設定する
  */
 void Direct3D11::set_default_render_target( bool with_depth_stencil )
 {
-	bind_render_targets( back_buffer_texture_->get_render_target_view(), with_depth_stencil ? depth_stencil_view_.get() : nullptr );
-}
-
-/**
- * 通常のビューポートを設定する
- *
- */
-void Direct3D11::set_default_viewport()
-{
-	immediate_context_->RSSetViewports( 1, & viewport_ );
+	bind_render_targets( back_buffer_texture_->get_render_target_view(), with_depth_stencil ? depth_stencil_view_.get() : nullptr, viewport_ );
 }
 
 Pixel2DSpace Direct3D11::get_2d_space() const
@@ -706,16 +695,15 @@ void Direct3D11::reset_render_state()
 	immediate_context_->PSSetShaderResources( 0, D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT, null_views );
 
 	set_default_render_target();
-	set_default_viewport();
 }
 
 /**
- * 描画先と深度を結ぶ。読む側に結ばれたままの同じテクスチャは、先に外す
+ * 描画先・深度・範囲をひと組で結ぶ。範囲だけ前の描画先のまま残ることが無いよう、いつも一緒に決める。読む側に結ばれたままの同じテクスチャは、先に外す
  *
  * 描き終えたテクスチャは次に使うシェーダーが読むまで読む側に残るので、もう一度描き先にするときに外さないと、
  * D3D11 が警告を出してから外す（毎フレーム、手描き風と粒・光の輪の深度で起きていた）
  */
-void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view, ID3D11DepthStencilView* view )
+void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view, ID3D11DepthStencilView* view, const D3D11_VIEWPORT& viewport )
 {
 	com_ptr< ID3D11Resource > targets[ 2 ];
 
@@ -744,6 +732,7 @@ void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view
 	}
 
 	immediate_context_->OMSetRenderTargets( 1, & render_target_view, view );
+	immediate_context_->RSSetViewports( 1, & viewport );
 }
 
 /**
@@ -753,12 +742,13 @@ void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view
  */
 void Direct3D11::set_render_target( RenderTargetTexture* texture )
 {
-	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get() );
+	const CD3D11_VIEWPORT viewport( 0.f, 0.f, static_cast< float >( texture->get_width() ), static_cast< float >( texture->get_height() ) );
+	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get(), viewport );
 }
 
 void Direct3D11::set_render_target( BackBufferTexture* texture )
 {
-	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get() );
+	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get(), viewport_ );
 }
 
 /**

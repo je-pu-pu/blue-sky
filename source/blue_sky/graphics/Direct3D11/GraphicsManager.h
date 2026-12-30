@@ -77,9 +77,6 @@ protected:
 	void set_input_layout( const InputLayout* ) const override;
 	void set_primitive_topology( PrimitiveTopology ) const override;
 
-	void set_depth_stencil() const override;
-	void unset_depth_stencil() const override;
-
 	[[nodiscard]] ShadowMap* create_shadow_map( uint_t size ) const override;
 	[[nodiscard]] Line* create_line() override;
 	[[nodiscard]] Texture* load_texture_file( const char_t* ) const override;
@@ -99,7 +96,6 @@ public:
 
 	// void update() override;
 
-	void set_default_viewport() override;
 	void set_viewport( float_t x, float_t y, float_t w, float_t h, float_t min_d = 0.f, float_t max_d = 1.f ) override;
 
 	RenderTargetTexture* create_render_target_texture() override;
@@ -107,7 +103,8 @@ public:
 	RenderTargetTexture* create_render_target_texture( PixelFormat, const RenderTargetTextureOptions& ) override;
 
 	BackBufferTexture* get_back_buffer_texture() override;
-	void set_default_render_target( bool clear = true ) override;
+	void set_default_render_target( bool with_depth_stencil = true ) override;
+	std::unique_ptr< core::graphics::RenderTargetScope > keep_render_target() override;
 
 	std::unique_ptr< core::graphics::ConstantBuffer > create_constant_buffer( size_t size, int slot, ConstantBufferUsage usage = ConstantBufferUsage::DEFAULT ) override;
 	std::unique_ptr< core::graphics::InstanceBuffer > create_instance_buffer() override;

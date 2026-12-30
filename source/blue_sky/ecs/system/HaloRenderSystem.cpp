@@ -97,6 +97,7 @@ void HaloRenderSystem::update()
 	shader->set_float( "depth_sample_count", static_cast< float >( sample_count ) );
 
 	// 深度を読むので、描いている間だけ描画先から深度を外す
+	const auto screen = graphics_manager_->keep_render_target();
 	graphics_manager_->set_default_render_target( false );
 	graphics_manager_->set_input_layout( "sprite" );
 	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::TRIANGLE_LIST );
@@ -128,8 +129,6 @@ void HaloRenderSystem::update()
 		else                         { add_halo_vertices( vertices_, from, to, halo.radius, eye, right, color ); }
 	}
 	draw( core, half_width );
-
-	graphics_manager_->set_default_render_target( true );
 }
 
 } // namespace blue_sky::ecs

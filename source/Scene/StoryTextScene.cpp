@@ -287,7 +287,6 @@ void StoryTextScene::render()
 	// text
 	{
 		get_graphics_manager()->set_default_render_target( false );
-		get_graphics_manager()->set_default_viewport();
 
 		core::graphics::TextStyle text_style{ text_color_, text_border_color_, 2.f };
 		text_style.h_align = core::graphics::HAlign::CENTER;

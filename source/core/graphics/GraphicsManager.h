@@ -6,6 +6,7 @@
 #include <core/graphics/PrimitiveTopology.h>
 #include <core/graphics/ConstantBuffer.h>
 #include <core/graphics/DepthTexture.h>
+#include <core/graphics/RenderTargetScope.h>
 #include <core/graphics/RenderTargetTextureOptions.h>
 #include <core/ResourceManager.h>
 #include <core/math/Vector.h>
@@ -157,7 +158,11 @@ public:
 
 	virtual BackBufferTexture* get_back_buffer_texture() = 0;
 	virtual void set_render_target( RenderTarget* );
-	virtual void set_default_render_target( bool clear = true ) = 0;
+	/// 画面を描く先にする。深度を読むシェーダーで描く間は、with_depth_stencil を false にして深度を外す
+	virtual void set_default_render_target( bool with_depth_stencil = true ) = 0;
+
+	/// 今の描く先・奥行き・範囲を覚える。返した物が壊れるときに、元へ戻る
+	[[nodiscard]] virtual std::unique_ptr< RenderTargetScope > keep_render_target() = 0;
 
 	virtual void setup_rendering() = 0;
 	virtual void render_background() const = 0;

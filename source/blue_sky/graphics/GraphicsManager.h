@@ -212,8 +212,6 @@ public:
 	void setup_shadow_map( uint_t size );
 	void unset_shadow_map();
 
-
-	virtual void set_default_viewport() = 0;
 	virtual void set_viewport( float_t x, float_t y, float_t w, float_t h, float_t min_d = 0.f, float_t max_d = 1.f ) = 0;
 
 	// Model
@@ -404,9 +402,6 @@ public:
 	
 	const ConstantBuffer* get_current_object_constant_buffer() const { return current_object_constant_buffer_; }
 	const ConstantBuffer* get_current_skinning_constant_buffer() const { return current_skinning_constant_buffer_; }
-
-	virtual void set_depth_stencil() const = 0;
-	virtual void unset_depth_stencil() const = 0;
 
 	virtual void setup_rendering() override;
 

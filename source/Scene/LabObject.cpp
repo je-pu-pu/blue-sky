@@ -55,7 +55,8 @@ void LabObject::bind( sol::state& lua )
 		"add_point", & LabObject::add_point,
 		"add_point_cube", & LabObject::add_point_cube,
 		"erase_points", & LabObject::erase_points,
-		"clear_points", & LabObject::clear_points
+		"clear_points", & LabObject::clear_points,
+		"point_count", & LabObject::point_count
 	);
 }
 
@@ -131,6 +132,7 @@ void LabObject::set_position( float_t x, float_t y, float_t z ) { transform().se
 void LabObject::move( float_t x, float_t y, float_t z ) { transform().set_position( transform().get_position() + Vector( x, y, z, 0.f ) ); }
 void LabObject::set_rotation( float_t x, float_t y, float_t z ) { transform().set_rotation( make_rotation( x, y, z ) ); }
 void LabObject::rotate( float_t x, float_t y, float_t z ) { transform().set_rotation( transform().get_rotation() * make_rotation( x, y, z ) ); }
+void LabObject::set_transform( const Vector& position, const Quaternion& rotation ) { transform().set_position( position ); transform().set_rotation( rotation ); }
 void LabObject::set_label( const string_t& text ) { set_label_( id_, text ); }
 
 void LabObject::set_visible( bool v )
@@ -352,6 +354,11 @@ void LabObject::clear_points()
 	auto& list = vertex_list( "clear_points" );
 	list.vertices.clear();
 	list.is_changed = true;
+}
+
+size_t LabObject::point_count() const
+{
+	return vertex_list( "point_count" ).get_vertex_count();
 }
 
 } // namespace blue_sky

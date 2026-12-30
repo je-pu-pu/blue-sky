@@ -5,7 +5,8 @@ local PENS = {
 	"white-hard-round-rect-pen", "white-hard-round-rect-stroke-pen", "arrow-pen",
 }
 
-local FIXED, PER_STROKE, PER_POINT = "そのまま", "1 筆ごとに変わる", "点ごとに変わる"
+local FIXED, PER_STROKE, PER_POINT, RAINBOW = "そのまま", "1 筆ごとに変わる", "点ごとに変わる", "虹の順に変わる"
+local SKIES = { "sky-box-sky", "sky-box-3", "sky-box-star-2", "sky-box-moon" }
 
 params = {
 	side  = { "立方体の 1 辺の点の数", 1, 100, 100 },
@@ -19,11 +20,17 @@ params = {
 	r     = { "筆の色 赤", 0, 1, 0 },
 	g     = { "筆の色 緑", 0, 1, 0 },
 	b     = { "筆の色 青", 0, 1, 0 },
-	color = { "色の変え方", { FIXED, PER_STROKE, PER_POINT } },
+	color = { "色の変え方", { FIXED, PER_STROKE, PER_POINT, RAINBOW } },
+	sway  = { "描くほど色がずれる幅", 0, 0.1, 0.02 },
+	plane = { "描く面に板を出す", false },
+	alpha = { "板の濃さ", 0, 1, 0.3 },
+	sky   = { "空", SKIES },
 	clear = { "全部消す" },
 }
 
-local points, cursor				-- 描いた点・筆の先の印
+local points, cursor, plane			-- 描いた点・筆の先の印・描く面の板
+local sky_name
+local hue = 0
 local side, dot, pen_image
 local last = {}						-- 前に描いた点
 local is_drawing = false
@@ -32,23 +39,42 @@ local cr, cg, cb = 0, 0, 0
 function setup()
 	camera( 2.4, 30, 20 )
 	camera_lens( 90 )
-	background( 0.62, 0.78, 0.90 )
 
 	points, cursor = add_points(), add_points()
 	points:set_shader( "drawing_point" )
 	cursor:set_shader( "drawing_point" )
+
+	plane = add_model( "plane" )
+	plane:set_shader( "unicolor" )
+end
+
+-- 色相（0 から 1）を、鮮やかな色にする
+local function rainbow( h )
+	local function level( shift ) return math.min( math.max( math.abs( ( h + shift ) % 1 * 6 - 3 ) - 1, 0 ), 1 ) end
+	return level( 0 ), level( 2 / 3 ), level( 1 / 3 )
+end
+
+local function sway( c )
+	return math.min( math.max( c + ( math.random() * 2 - 1 ) * params.sway, 0 ), 1 )
 end
 
 local function choose_color()
 	if params.color == FIXED then
-		cr, cg, cb = params.r, params.g, params.b
+		if not is_drawing then cr, cg, cb = params.r, params.g, params.b end
+		cr, cg, cb = sway( cr ), sway( cg ), sway( cb )
+	elseif params.color == RAINBOW then
+		hue = ( hue + 0.005 ) % 1
+		cr, cg, cb = rainbow( hue )
 	elseif params.color == PER_POINT or not is_drawing then
 		cr, cg, cb = math.random(), math.random(), math.random()
 	end
 end
 
 local function draw()
-	local x, y, z, pressure, is_eraser = pen( params.depth )
+	local x, y, z, pressure, is_eraser, azimuth, altitude = pen( params.depth )
+
+	show_text( string.format( "場所 %.2f, %.2f, %.2f\n押す強さ %.2f\n傾き %.0f, %.0f\n点 %d 個", x, y, z, pressure, azimuth, altitude, points:point_count() ) )
+
 	local size = pressure * pressure * params.width
 
 	cursor:clear_points()
@@ -80,9 +106,18 @@ function update( dt )
 		points:add_point_cube( side, dot )
 	end
 
+	if params.sky ~= sky_name then
+		sky_name = params.sky
+		sky( sky_name )
+	end
+
+	plane:set_visible( params.plane )
+	plane:set( "color", params.r, params.g, params.b, params.alpha )
+	place_on_pen_plane( plane, params.depth )
+
 	if params.clear then points:clear_points() end
 
 	use_left_drag( params.draw )
 	cursor:set_visible( params.draw )
-	if params.draw then draw() end
+	if params.draw then draw() else show_text( "" ) end
 end

@@ -55,6 +55,7 @@ public:
 	void move( float_t x, float_t y, float_t z );
 	void set_rotation( float_t x, float_t y, float_t z );		///< 度
 	void rotate( float_t x, float_t y, float_t z );				///< 度
+	void set_transform( const Vector& position, const Quaternion& rotation );
 	void set_visible( bool );
 	void set_label( const string_t& );
 
@@ -77,6 +78,7 @@ public:
 	void add_point_cube( int side_count, float_t size );		///< 1 辺が 2 の立方体に、場所ごとに違う色の点を詰める（端は暗くする）
 	void erase_points( float_t x, float_t y, float_t z, float_t radius );
 	void clear_points();
+	size_t point_count() const;
 };
 
 } // namespace blue_sky

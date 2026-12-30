@@ -15,8 +15,8 @@ params = {
 	roll  = { "回転 z（度）", -180, 180, 0 },
 
 	fov   = { "視野の角度（度）", 1, 170, 60 },
-	near  = { "映る距離の近い方", 0.05, 20, 0.05 },
-	far   = { "映る距離の遠い方", 21, 1500, 1500 },
+	near  = { "映る距離の近い方", 0.05, 3000, 0.05 },
+	far   = { "映る距離の遠い方", 0.1, 3000, 1500 },
 }
 
 local models = {}		-- 一度置いたモデル（名前 → 物）
@@ -61,5 +61,5 @@ function update( dt )
 
 	models[ shown_model ]:set_position( params.x, params.y, params.z )
 	models[ shown_model ]:set_rotation( params.pitch, params.yaw, params.roll )
-	camera_lens( params.fov, params.near, params.far )
+	camera_lens( params.fov, params.near, math.max( params.far, params.near + 0.05 ) )
 end

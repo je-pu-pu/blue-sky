@@ -62,11 +62,14 @@ private:
 		Vector position;			///< 描く面の上の位置
 		float_t pressure = 0.f;		///< 押す強さ（0 : 離している 〜 1）
 		bool is_eraser = false;		///< 消す側か
+		float_t azimuth = 0.f;		///< ペンの傾く向き
+		float_t altitude = 0.f;		///< ペンの立て具合
 	};
 
-	/// 見る位置（原点の周りを回る）
+	/// 見る位置（中心の周りを回る）
 	struct Orbit
 	{
+		Vector center = Vector( 0.f, 0.f, 0.f );
 		float_t distance = 4.f;
 		float_t yaw = 0.f;		///< 横（度）
 		float_t pitch = 10.f;	///< 見下ろす角度（度）
@@ -83,6 +86,7 @@ private:
 	std::unique_ptr< ClonedResources >	resources_;	///< 今の表現が作ったモデルとシェーダー
 	std::vector< core::ecs::EntityId >	objects_;	///< 今の表現が作った物
 	std::vector< Label >				labels_;
+	string_t							text_;						///< 画面の左下に出す文字
 
 	core::ecs::TransformComponent*		camera_transform_ = nullptr;
 	core::ecs::CameraComponent*			camera_component_ = nullptr;
@@ -109,6 +113,7 @@ private:
 	std::vector< string_t > find_model_names() const;
 	std::vector< string_t > find_model_shader_names() const;
 	Pen get_pen( float_t depth ) const;
+	Vector get_pen_plane_center( float_t depth ) const;
 
 	void update_camera();
 	void render_window();

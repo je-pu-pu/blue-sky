@@ -5,6 +5,7 @@
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/GameMain.h>
 #include <blue_sky/GameObjectRef.h>
+#include <blue_sky/Input.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/lab/LabScript.h>
 #include <blue_sky/dev/DevOptions.h>
@@ -48,6 +49,8 @@ namespace
 constexpr float_t WATCH_INTERVAL = 0.5f;		///< ファイルが変わったかを調べる間隔（秒）
 constexpr const char_t* SHADER_LIBRARY = "media/shader";
 constexpr const char_t* MODEL_DIRECTORY = "media/model";
+constexpr float_t MOVE_SPEED = 6.f;				///< キーで見る位置を動かす速さ（m／秒）
+constexpr float_t FAST_MOVE_SPEED = 18.f;
 constexpr float_t DEFAULT_FOV = 30.f;			///< 正面から見た形がゆがまないように、狭くする
 const Color DEFAULT_BACKGROUND( 0.62f, 0.78f, 0.90f, 1.f );
 
@@ -79,6 +82,8 @@ LabScene::LabScene( GameMain& game_main )
 	, directory_( std::filesystem::u8path( get_game_main()->get_dev_options().lab_directory ) )
 	, background_( DEFAULT_BACKGROUND )
 {
+	get_graphics_manager()->load_paper_textures();		// 紙の模様を使う見た目のため
+
 	get_entity_manager()->add_system< ecs::ObjectAnimationSystem >( 0 );
 	get_entity_manager()->add_system< ecs::ObjectRenderDataSystem >( 0, get_graphics_manager() );
 	get_entity_manager()->add_system< core::ecs::ParticleSystem >( 0 );
@@ -108,6 +113,7 @@ LabScene::LabScene( GameMain& game_main )
 LabScene::~LabScene()
 {
 	script_.reset();
+	if ( get_graphics_manager()->is_sky_box_set() ) { get_graphics_manager()->unset_sky_box(); }
 	get_graphics_manager()->set_light_direction( core::graphics::LightDirection::get_default() );
 }
 
@@ -205,6 +211,8 @@ void LabScene::open( const string_t& folder )
 
 	current_ = folder;
 	background_ = DEFAULT_BACKGROUND;
+	text_.clear();
+	if ( get_graphics_manager()->is_sky_box_set() ) { get_graphics_manager()->unset_sky_box(); }
 	is_left_drag_used_ = false;
 	* camera_component_ = { };
 	camera_component_->fov = DEFAULT_FOV;
@@ -249,7 +257,7 @@ void LabScene::bind( sol::state& lua )
 
 	lua.set_function( "camera", [this] ( float_t distance, sol::optional< float_t > yaw, sol::optional< float_t > pitch )
 	{
-		if ( ! is_view_kept_ ) { orbit_ = { distance, yaw.value_or( 0.f ), pitch.value_or( 0.f ) }; }
+		if ( ! is_view_kept_ ) { orbit_ = { Vector( 0.f, 0.f, 0.f ), distance, yaw.value_or( 0.f ), pitch.value_or( 0.f ) }; }
 	} );
 
 	lua.set_function( "camera_lens", [this] ( float_t fov, sol::optional< float_t > near_clip, sol::optional< float_t > far_clip )
@@ -268,8 +276,16 @@ void LabScene::bind( sol::state& lua )
 	lua.set_function( "pen", [this] ( sol::optional< float_t > depth )
 	{
 		const auto pen = get_pen( depth.value_or( 0.f ) );
-		return std::make_tuple( pen.position.x(), pen.position.y(), pen.position.z(), pen.pressure, pen.is_eraser );
+		return std::make_tuple( pen.position.x(), pen.position.y(), pen.position.z(), pen.pressure, pen.is_eraser, pen.azimuth, pen.altitude );
 	} );
+
+	lua.set_function( "place_on_pen_plane", [this] ( LabObject& plane, float_t depth )
+	{
+		plane.set_transform( get_pen_plane_center( depth ), make_rotation( -90.f, 0.f, 0.f ) * camera_transform_->transform.get_rotation() );
+	} );
+
+	lua.set_function( "show_text", [this] ( const string_t& text ) { text_ = text; } );
+	lua.set_function( "sky", [this] ( const string_t& name ) { get_graphics_manager()->set_sky_box( name.c_str() ); } );
 
 	lua.set_function( "background", [this] ( float_t r, float_t g, float_t b ) { background_ = Color( r, g, b, 1.f ); } );
 	lua.set_function( "light", [this] ( float_t x, float_t y, float_t z )
@@ -342,10 +358,16 @@ core::ecs::EntityId LabScene::add_vertex_list( const ecs::VertexListComponent::L
 	return entity->get_id();
 }
 
+/// ペンで描く面（見ている向きに垂直）の中心。depth は、見る中心から奥へ動かす距離
+Vector LabScene::get_pen_plane_center( float_t depth ) const
+{
+	return camera_transform_->transform.get_position() + camera_transform_->transform.forward() * ( orbit_.distance + depth );
+}
+
 /**
  * ペン（ペンタブレットかマウス）の今の状態
  *
- * @param depth 描く面の奥行き。原点を通り、見ている向きに垂直な面から、奥へ動かす距離
+ * @param depth 描く面の奥行き（get_pen_plane_center）
  */
 LabScene::Pen LabScene::get_pen( float_t depth ) const
 {
@@ -359,14 +381,20 @@ LabScene::Pen LabScene::get_pen( float_t depth ) const
 	const float_t x = io.MousePos.x / get_width() * 2.f - 1.f, y = 1.f - io.MousePos.y / get_height() * 2.f;
 
 	Pen pen;
-	pen.position = transform.get_position() + transform.forward() * distance + transform.right() * ( x * half_width ) + transform.up() * ( y * half_height );
+	pen.position = get_pen_plane_center( depth ) + transform.right() * ( x * half_width ) + transform.up() * ( y * half_height );
+
+	// ペンの番号は、1 が描く側、2 が消す側。ペンを使っていなければ 0 で、マウスは筆圧の代わりに半分の強さにする
+	const auto* tablet = get_game_main()->get_app()->get_tablet();
+	const int cursor = tablet ? tablet->get_cursor_index() : 0;
+
+	if ( tablet )
+	{
+		pen.azimuth = tablet->get_azimuth();
+		pen.altitude = tablet->get_altitude();
+	}
 
 	if ( ! io.WantCaptureMouse && ImGui::IsMouseDown( ImGuiMouseButton_Left ) )
 	{
-		// ペンの番号は、1 が描く側、2 が消す側。ペンを使っていなければ 0 で、マウスは筆圧の代わりに半分の強さにする
-		const auto* tablet = get_game_main()->get_app()->get_tablet();
-		const int cursor = tablet ? tablet->get_cursor_index() : 0;
-
 		pen.pressure = cursor == 0 ? 0.5f : tablet->get_pressure();
 		pen.is_eraser = cursor == 2;
 	}
@@ -436,7 +464,7 @@ void LabScene::watch_files()
 	}
 }
 
-/// マウスで見る位置を動かす（ドラッグで回る・ホイールで近づく）
+/// 見る位置を動かす（ドラッグで回る・ホイールで近づく・移動のキーで中心ごと動く）
 void LabScene::update_camera()
 {
 	const auto& io = ImGui::GetIO();
@@ -454,7 +482,16 @@ void LabScene::update_camera()
 
 	auto& transform = camera_transform_->transform;
 	transform.set_rotation( make_rotation( orbit_.pitch, orbit_.yaw, 0.f ) );
-	transform.set_position( transform.forward() * -orbit_.distance );
+
+	const auto* input = get_input();
+	const float_t step = ( input->press( Input::Button::R2 ) ? FAST_MOVE_SPEED : MOVE_SPEED ) * get_elapsed_time();
+	const auto axis = [&] ( Input::Button plus, Input::Button minus ) { return ( float_t( input->press( plus ) ) - float_t( input->press( minus ) ) ) * step; };
+
+	orbit_.center += transform.right() * axis( Input::Button::RIGHT, Input::Button::LEFT );
+	orbit_.center += transform.up() * axis( Input::Button::L, Input::Button::L2 );
+	orbit_.center += transform.forward() * axis( Input::Button::UP, Input::Button::DOWN );
+
+	transform.set_position( orbit_.center - transform.forward() * orbit_.distance );
 }
 
 string_t LabScene::get_error() const
@@ -490,10 +527,16 @@ void LabScene::render()
 
 	graphics_manager->setup_rendering();
 	graphics_manager->clear_default_view( background_ );
+	graphics_manager->render_background();		// sky で空を決めたとき
+	get_entity_manager()->render();				// 線・点・粒。半透明のモデル（案内の板など）を重ねられるように、先に描く
 	graphics_manager->render_object_meshes();
-	get_entity_manager()->render();
 
 	render_labels();
+
+	if ( ! text_.empty() )
+	{
+		graphics_manager->draw_text( 14.f, get_height() * 0.6f, static_cast< float_t >( get_width() ), static_cast< float_t >( get_height() ), text_.c_str(), Color::White );
+	}
 }
 
 /// 物の下に名前を書く
@@ -586,7 +629,9 @@ void LabScene::render_window()
 	}
 
 	ImGui::Separator();
-	ImGui::Text( "%lu fps ・ 描く命令 %u 回", get_main_loop()->get_last_fps(), get_graphics_manager()->get_draw_count() );
+	const auto& eye = camera_transform_->transform.get_position();
+	ImGui::Text( "%lu fps ・ 描く命令 %u 回 ・ パス %u", get_main_loop()->get_last_fps(), get_graphics_manager()->get_draw_count(), get_graphics_manager()->get_pass_count() );
+	ImGui::Text( "%.1f 秒 ・ 目の位置 %.1f, %.1f, %.1f", get_total_elapsed_time(), eye.x(), eye.y(), eye.z() );
 	ImGui::End();
 
 	if ( script_ && ! script_->get_parameters().empty() )

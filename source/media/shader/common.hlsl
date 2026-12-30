@@ -85,14 +85,6 @@ struct VS_SKIN_INPUT
 	float4 Weight   : WEIGHT;
 };
 
-struct PS_INPUT
-{
-	float4 Position : SV_POSITION;
-	float3 Normal   : NORMAL0;
-	float2 TexCoord : TEXCOORD0;
-	float4 Color    : COLOR0;
-};
-
 struct PS_SHADOW_INPUT
 {
 	float4 Position : SV_POSITION;
@@ -192,22 +184,16 @@ float3 common_wv_norm( float3 input )
 }
 
 /**
- * シャドウマップのテクスチャ座標を返す
- *
- * モデルのローカル座標系での頂点座標を引数に取り、指定されたカスケードレベルのシャドウマップのテクスチャ座標を返す
- * ( 光源をカメラと見立てたときの座標に変換し、最終的に UV 座標系に変換する )
+ * シャドウマップのテクスチャ座標を返す（光源をカメラと見立てたときの座標に変換し、UV に直す）
  *
  * 頂点シェーダーで UV まで変換する（補間の誤差で影がずれるようなら、光の空間の座標までにして UV への変換をピクセルシェーダーで行う）
  * 
- * @param pos ローカル座標系での頂点座標
+ * @param world_position 世界の座標
  * @param csm_level カスケードレベル
  */
-float4 common_shadow_texcoord_w( float4 pos, int csm_level, matrix world )
+float4 common_shadow_texcoord( float4 world_position, int csm_level )
 {
-	float4 shadow_texcoord = pos;
-
-	shadow_texcoord = common_mul_world( shadow_texcoord, world );
-	shadow_texcoord = mul( shadow_texcoord, ShadowViewProjection[ csm_level ] );
+	float4 shadow_texcoord = mul( world_position, ShadowViewProjection[ csm_level ] );
 		
 	shadow_texcoord /= shadow_texcoord.w;
 	
@@ -215,11 +201,6 @@ float4 common_shadow_texcoord_w( float4 pos, int csm_level, matrix world )
 	shadow_texcoord.y = ( -shadow_texcoord.y + 1.f ) / 2.f;
 
 	return shadow_texcoord;
-}
-
-float4 common_shadow_texcoord( float4 pos, int csm_level )
-{
-	return common_shadow_texcoord_w( pos, csm_level, World );
 }
 
 /**
@@ -373,3 +354,5 @@ float4 ps_common_sample_matcap_pos_norm_uv( COMMON_POS_NORM_UV input ) : SV_Targ
 	// return common_sample_matcap( common_v_norm( input.Normal + normal_texture.Sample( texture_sampler, input.TexCoord ) ) );
 	return common_sample_matcap( input.Normal );
 }
+
+#include "object_vertex.hlsl"

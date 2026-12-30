@@ -25,6 +25,24 @@
 		TECHNIQUE_SHADERS( CompileShader( vs_5_0, vs() ), NULL, NULL, NULL, CompileShader( ps_5_0, ps() ) ) \
 	} }
 
+/**
+ * 物体の描き方を、ふつうの版（名前）・骨で動く版（名前_skin）・同じ物をまとめて描く版（名前_instanced）の 3 つ作る
+ *
+ *   TECHNIQUE_OBJECT( 名前, 出力の型, 頂点から出力を作る関数, ピクセルシェーダー, 混ぜ方, 奥行きの扱い, 面の扱い )
+ *
+ * 頂点から出力を作る関数は、世界に置いた頂点（object_vertex.hlsl の OBJECT_VERTEX）を受け取る
+ */
+#define TECHNIQUE_OBJECT( name, output, make, ps, blend, depth, rasterizer ) \
+	OBJECT_VERTEX_SHADERS( name, output, make ) \
+	TECHNIQUE( name, vs_##name, ps, blend, depth, rasterizer ) \
+	TECHNIQUE( name##_skin, vs_##name##_skin, ps, blend, depth, rasterizer ) \
+	TECHNIQUE( name##_instanced, vs_##name##_instanced, ps, blend, depth, rasterizer )
+
+#define OBJECT_VERTEX_SHADERS( name, output, make ) \
+	output vs_##name( COMMON_POS_NORM_UV input ) { return make( get_object_vertex( input ) ); } \
+	output vs_##name##_skin( VS_SKIN_INPUT input ) { return make( get_object_vertex( input ) ); } \
+	output vs_##name##_instanced( COMMON_POS_NORM_UV input, uint instance_id : SV_InstanceID ) { return make( get_object_vertex( input, instance_id ) ); }
+
 /// 幾何シェーダー（点や線から面を作る）を挟む
 #define TECHNIQUE_GEOMETRY( name, vs, gs, ps, blend, depth, rasterizer ) \
 	technique11 name { pass main { \

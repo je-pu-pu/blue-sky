@@ -441,7 +441,7 @@ TEST( EffectParserTest, TechniqueNamesAreUniqueAndComplete )
 	}
 
 	// エンジンが名前で引く technique がそろっている
-	for ( const char* name : { "main", "skin", "sprite", "sprite_color", "sprite_premultiplied", "msdf_text", "drawing_point", "drawing_line", "point_sprite", "main2d" } )
+	for ( const char* name : { "main", "main_skin", "sprite", "sprite_color", "sprite_premultiplied", "msdf_text", "drawing_point", "drawing_line", "point_sprite", "main2d" } )
 	{
 		EXPECT_TRUE( file_of_technique.contains( name ) ) << name;
 	}

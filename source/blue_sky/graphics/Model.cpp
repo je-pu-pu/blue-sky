@@ -10,15 +10,16 @@ namespace blue_sky::graphics
 /**
  * このモデル用のシェーダーを作成する
  * 
- * 影の有無とスキニングの有無でシェーダーを選ぶ（モデルごとに別のシェーダーを使いたいときは、読み込んだ後で set_shader_at で差し替える）
+ * 影の有無でシェーダーを選ぶ（モデルごとに別のシェーダーを使いたいときは、読み込んだ後で set_shader_at で差し替える）
  */
 Model::Shader* Model::create_shader( GraphicsManager* graphics_manager ) const
 {
-	const char_t* name = graphics_manager->is_shadow_enabled()
-		? ( is_skin_mesh() ? "skin_with_shadow" : "main_with_shadow" )
-		: ( is_skin_mesh() ? "flat_skin" : "flat" );
+	return graphics_manager->create_shader< Material >( get_shader_name( graphics_manager->is_shadow_enabled() ? "main_with_shadow" : "flat" ).c_str() );
+}
 
-	return graphics_manager->create_shader< Material >( name );
+string_t Model::get_shader_name( const string_t& name ) const
+{
+	return is_skin_mesh() ? name + "_skin" : name;
 }
 
 bool Model::get_cull_sphere( Vector3& center, float_t& radius ) const

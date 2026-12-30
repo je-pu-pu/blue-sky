@@ -3,10 +3,13 @@
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/GameMain.h>
+#include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/lab/LabScript.h>
 #include <blue_sky/dev/DevOptions.h>
+#include <blue_sky/ecs/component/AnimationComponent.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
+#include <blue_sky/ecs/system/ObjectAnimationSystem.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
@@ -19,6 +22,7 @@
 
 #include <common/math.h>
 
+#include <boost/algorithm/string/join.hpp>
 #include <boost/algorithm/string/replace.hpp>
 #include <imgui.h>
 
@@ -124,9 +128,10 @@ public:
 	void set_visible( bool v ) { get< ecs::ObjectRenderComponent >().is_visible = get< ecs::ObjectRenderComponent >().is_mesh_visible = v; }
 	void set_label( const string_t& text ) { set_label_( id_, text ); }
 
-	/// 見た目を替える。物の色の画像は引き継ぐ
-	void set_shader( const string_t& name )
+	/// 見た目を替える。物の色の画像は引き継ぐ。骨のあるモデルなら、骨で動く版を選ぶ
+	void set_shader( const string_t& look )
 	{
+		const string_t name = model().get_shader_name( look );
 		const auto* original = graphics_manager_->find_shader( name.c_str() );
 
 		if ( ! original )
@@ -146,6 +151,28 @@ public:
 
 			model().set_shader_at( n, shader );
 		}
+	}
+
+	/// 骨のあるモデルの動きを、繰り返し再生する
+	void play_animation( const string_t& name, sol::optional< float_t > speed )
+	{
+		const auto* entity = entity_manager_->find( id_ );
+		const auto* animation = entity ? entity->get_component< ecs::AnimationComponent >() : nullptr;
+
+		if ( ! animation )
+		{
+			throw std::runtime_error( "このモデルには動きがありません" );
+		}
+
+		const auto* set = animation->player->get_skinning_animation_set();
+
+		if ( ! set->get_skinning_animation( name.c_str() ) )
+		{
+			throw std::runtime_error( "動き " + name + " がありません（使える名前 : " + boost::algorithm::join( set->get_skinning_animation_names(), "・" ) + "）" );
+		}
+
+		animation->player->play( name.c_str(), false, true );
+		animation->player->set_speed( speed.value_or( 1.f ) );
 	}
 
 	/// シェーダーの cbuffer Material の値を変える
@@ -183,6 +210,7 @@ LabScene::LabScene( GameMain& game_main )
 	, directory_( std::filesystem::u8path( get_game_main()->get_dev_options().lab_directory ) )
 	, background_( DEFAULT_BACKGROUND )
 {
+	get_entity_manager()->add_system< ecs::ObjectAnimationSystem >( 0 );
 	get_entity_manager()->add_system< ecs::ObjectRenderDataSystem >( 0, get_graphics_manager() );
 
 	auto* camera = get_entity_manager()->create_entity();
@@ -321,6 +349,7 @@ void LabScene::open( const string_t& folder )
 			"rotate", & LabObject::rotate,
 			"set_visible", & LabObject::set_visible,
 			"set_label", & LabObject::set_label,
+			"play_animation", & LabObject::play_animation,
 			"set_shader", & LabObject::set_shader,
 			"set", & LabObject::set,
 			"set_texture", & LabObject::set_texture
@@ -384,8 +413,10 @@ core::ecs::EntityId LabScene::add_model( const string_t& model_name, const Vecto
 	transform->transform.set_position( position );
 
 	auto* render = entity->add_component< ecs::ObjectRenderComponent >();
-	render->model = resources_->add( model );
 	render->object_constant_buffer = graphics_manager->create_constant_buffer( sizeof( ObjectConstantBufferData ), ObjectConstantBuffer::SLOT, core::graphics::ConstantBufferUsage::DYNAMIC );
+
+	resources_->add( model );
+	GameObjectRef( get_entity_manager(), graphics_manager, entity->get_id() ).set_model( model );	// 骨のあるモデルなら、動きの再生も付く
 
 	objects_.push_back( entity->get_id() );
 
@@ -460,6 +491,8 @@ void LabScene::update()
 			debug_log( "[Lab] " + script_->get_error() );
 		}
 	}
+
+	get_entity_manager()->update();
 
 	update_camera();
 	render_window();

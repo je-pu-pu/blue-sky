@@ -97,6 +97,9 @@ public:
 
 	/// このモデル用のシェーダーを作る（作る先の GraphicsManager は呼ぶ側が渡す。以前は core::Service から取っていた）
 	virtual Shader* create_shader( GraphicsManager* graphics_manager ) const;
+
+	/// 見た目の名前から、このモデルで使うシェーダーの名前を返す（骨があれば、骨で動く版の「名前_skin」）
+	string_t get_shader_name( const string_t& name ) const;
 	virtual string_t get_texture_file_path_by_texture_name( const char* ) const;
 
 	/// テクスチャを登録する名前（既定はテクスチャ名そのまま。"front" のような汎用的な名前が他と衝突するモデルは接頭辞を付ける）

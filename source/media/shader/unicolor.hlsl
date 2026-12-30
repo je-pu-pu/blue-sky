@@ -32,7 +32,7 @@ COMMON_POS_UV_COLOR vs_lit_unicolor( COMMON_POS_NORM_UV input )
 
 	output.Position = common_wvp_pos( input.Position );
 	output.TexCoord = input.TexCoord;
-	output.Color = dot( -Light.xyz, input.Normal ) * 0.5f + 0.75f; // 面の向きで陰影（0.25..1.25）
+	output.Color = dot( -Light.xyz, common_w_norm( input.Normal ) ) * 0.5f + 0.75f; // 面の向きで陰影（0.25..1.25）
 
 	return output;
 }

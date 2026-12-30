@@ -117,7 +117,7 @@ void ScriptBindings::bind( ScriptManager& script, const Targets& targets )
 	script.set_function( "make_model_unique", [] ( GameObjectRef* o ) { return require_not_nil( o, "make_model_unique" )->make_model_unique(); } );
 
 	// GrahpicsManager
-	script.set_function( "setup_shadow_map", [graphics_manager] ( uint_t level = 3, uint_t size = 1024 ) { graphics_manager->setup_shadow_map( level, size ); } );
+	script.set_function( "setup_shadow_map", [graphics_manager] ( uint_t size = 1024 ) { graphics_manager->setup_shadow_map( size ); } );
 	script.set_function( "set_sky_box", [graphics_manager] ( const char_t* name ) { graphics_manager->set_sky_box( name ); } );
 	script.set_function( "unset_sky_box", [graphics_manager] () { graphics_manager->unset_sky_box(); } );
 	script.set_function( "set_ground", [graphics_manager] ( const char_t* name ) { graphics_manager->set_ground( name ); } );

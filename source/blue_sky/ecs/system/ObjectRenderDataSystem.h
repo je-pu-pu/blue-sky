@@ -5,6 +5,7 @@
 #include <core/ecs/component/TransformComponent.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
 #include <core/graphics/Frustum.h>
+#include <core/graphics/ShadowMap.h>
 #include <core/ConstantBuffers.h>
 
 #include <cstdint>
@@ -61,8 +62,7 @@ public:
 	/// 影のカスケード level の範囲に掛かる（その段のシャドウマップに描く）
 	static constexpr std::uint8_t visible_in_shadow_cascade( int level ) { return static_cast< std::uint8_t >( 2 << level ); }
 
-	/// 影のカスケードの数の上限（core::graphics::ShadowMap::MaxCascadeLevels と同じ）
-	static constexpr int MaxShadowCascades = 4;
+	static constexpr int MaxShadowCascades = core::graphics::ShadowMap::MaxCascadeLevels;
 
 	static constexpr std::uint32_t NoInstance = 0xFFFFFFFF;
 

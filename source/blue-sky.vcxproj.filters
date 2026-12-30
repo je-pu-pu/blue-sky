@@ -1818,9 +1818,6 @@
     <ClInclude Include="core\ecs\component\TransformComponent.h">
       <Filter>core\ecs\component</Filter>
     </ClInclude>
-    <ClInclude Include="core\graphics\NullTexture.h">
-      <Filter>core\graphics</Filter>
-    </ClInclude>
     <ClInclude Include="blue_sky\graphics\shader\UnicolorShader.h">
       <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>

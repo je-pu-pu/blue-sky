@@ -8,19 +8,14 @@
 namespace core::graphics::direct_3d_11
 {
 
-static const float light_y = 500.f;
-
-ShadowMap::ShadowMap( Direct3D11* direct_3d, uint_t cascade_levels, size_t size )
+ShadowMap::ShadowMap( Direct3D11* direct_3d, size_t size )
 	: direct_3d_( direct_3d )
 	, shader_resource_( create_typed_constant_buffer< ConstantBuffer >( direct_3d ) )
-	, cascade_levels_( cascade_levels )
 {
-	assert( cascade_levels_ <= MaxCascadeLevels );
-
 	{
 		D3D11_TEXTURE2D_DESC texture_desc = { 0 };
 
-		texture_desc.Width = size * cascade_levels_;
+		texture_desc.Width = size * MaxCascadeLevels;
 		texture_desc.Height = size;
 		texture_desc.MipLevels = 1;
 		texture_desc.ArraySize = 1;
@@ -59,7 +54,7 @@ ShadowMap::ShadowMap( Direct3D11* direct_3d, uint_t cascade_levels, size_t size 
 		texture_.reset( new direct_3d_11::Texture( direct_3d_, view ) );
 	}
 
-	viewport_list_.resize( cascade_levels_ );
+	viewport_list_.resize( MaxCascadeLevels );
 
 	int n = 0;
 
@@ -122,7 +117,8 @@ void ShadowMap::set_eye_position( const Vector& eye )
 	Vector at( eye.x(), eye.y(), eye.z(), 1.f );
 	Vector up( 0.f, 0.f, 1.f, 0.f );
 
-	view_matrix_.set_look_at( light_position_, at, up );
+	// 光もカメラと一緒に動かし、どこへ歩いても影の向きが変わらないようにする
+	view_matrix_.set_look_at( Vector( eye.x() + light_position_.x(), eye.y() + light_position_.y(), eye.z() + light_position_.z(), 1.f ), at, up );
 }
 
 /**
@@ -161,7 +157,7 @@ void ShadowMap::ready_to_render_shadow_map_with_cascade_level( uint_t level )
  */
 void ShadowMap::ready_to_render_scene()
 {
-	for ( int n = 0; n < cascade_levels_; n++ )
+	for ( int n = 0; n < MaxCascadeLevels; n++ )
 	{
 		shader_resource_->data().shadow_view_projection[ n ] = get_view_projection_matrix( n );
 	}

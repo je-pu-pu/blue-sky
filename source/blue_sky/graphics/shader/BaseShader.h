@@ -83,13 +83,11 @@ protected:
 	/// テクスチャのスロットを引く（空・解放済みなら nullptr）
 	Texture* resolve_texture( const TextureSlot& slot ) const { return slot.get( * graphics_manager_ ); }
 
-	/// テクスチャのスロットをピクセルシェーダーに結ぶ（空・解放済みなら結ばない）
+	/// テクスチャのスロットをピクセルシェーダーに結ぶ（空・解放済みなら白。前に描いた物の画像を残さない）
 	void bind_texture_to_ps( const TextureSlot& slot, uint_t n ) const
 	{
-		if ( Texture* t = resolve_texture( slot ) )
-		{
-			t->bind_to_ps( n );
-		}
+		const Texture* t = resolve_texture( slot );
+		( t ? t : graphics_manager_->get_white_texture() )->bind_to_ps( n );
 	}
 
 	/**

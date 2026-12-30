@@ -13,7 +13,7 @@ namespace core::graphics
 class VertexGroup
 {
 public:
-	using Index		= std::uint16_t;
+	using Index		= std::uint32_t;
 	using IndexList	= std::vector< Index >;
 
 private:

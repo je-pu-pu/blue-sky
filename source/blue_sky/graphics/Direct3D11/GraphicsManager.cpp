@@ -316,9 +316,9 @@ std::unique_ptr< core::graphics::ObjectInstanceBuffer > GraphicsManager::create_
 	return std::make_unique< core::graphics::direct_3d_11::ObjectInstanceBuffer >( direct_3d_ );
 }
 
-GraphicsManager::ShadowMap* GraphicsManager::create_shadow_map( uint_t level, uint_t size ) const
+GraphicsManager::ShadowMap* GraphicsManager::create_shadow_map( uint_t size ) const
 {
-	return new core::graphics::direct_3d_11::ShadowMap( direct_3d_, level, size );
+	return new core::graphics::direct_3d_11::ShadowMap( direct_3d_, size );
 }
 
 /**
@@ -339,7 +339,16 @@ GraphicsManager::Line* GraphicsManager::create_line()
  */
 GraphicsManager::Texture* GraphicsManager::load_texture_file( const char_t* file_path ) const
 {
-	return direct_3d_->load_texture( file_path );
+	// 画像 1 枚が読めないだけで、モデルやシーンの全部を失敗にしない（呼ぶ側には nullptr を返し、理由はログに残す）
+	try
+	{
+		return direct_3d_->load_texture( file_path );
+	}
+	catch ( const std::exception& e )
+	{
+		debug_log( string_t( "[Graphics] 画像を読めませんでした : " ) + file_path + "（" + e.what() + "）" );
+		return nullptr;
+	}
 }
 
 GraphicsManager::Texture* GraphicsManager::load_texture_file_premultiplied( const char_t* file_path ) const

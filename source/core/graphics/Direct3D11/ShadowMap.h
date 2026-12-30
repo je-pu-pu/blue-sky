@@ -17,8 +17,6 @@ namespace core::graphics::direct_3d_11
 class ShadowMap : public graphics::ShadowMap
 {
 public:
-	static const int MaxCascadeLevels = 4;
-
 	using Vector		= Vector;
 	using Matrix		= Matrix;
 	using MatrixList	= Matrix[ MaxCascadeLevels ];
@@ -28,7 +26,7 @@ public:
 
 	struct ConstantBufferData
 	{
-		Matrix shadow_view_projection[ 3 ];
+		Matrix shadow_view_projection[ MaxCascadeLevels ];
 		float_t view_depth_per_cascade_level[ 4 ] = { 0.f };
 	};
 
@@ -41,15 +39,13 @@ private:
 	std::unique_ptr< ConstantBuffer >		shader_resource_;
 	std::unique_ptr< Texture >				texture_;
 
-	int							cascade_levels_;			///< CSM のレベル数
-
 	com_ptr< ID3D11Texture2D >			depth_stencil_texture_;
 	com_ptr< ID3D11DepthStencilView >	depth_stencil_view_;
 
 	ViewportList				viewport_list_;
 
 	// 以前は static で、全インスタンス（作り直したゲームのものも含む）が光の位置と行列を共有していた
-	Vector						light_position_;			///< ( 0, 0, 0 ) を向く sun
+	Vector						light_position_;			///< カメラから見た、光の位置
 
 	Matrix						view_matrix_;
 	MatrixList					projection_matrix_list_;
@@ -62,7 +58,7 @@ protected:
 	void on_projection_changed() override { update_projection(); }
 
 public:
-	ShadowMap( Direct3D11*, uint_t, size_t );
+	ShadowMap( Direct3D11*, size_t );
 	virtual ~ShadowMap();
 
 	void ready_to_render_shadow_map() override;
@@ -71,12 +67,12 @@ public:
 	void ready_to_render_scene() override;
 	void bind_to_render_scene() const override;
 
-	int get_cascade_levels() const override { return cascade_levels_; }
+	int get_cascade_levels() const override { return MaxCascadeLevels; }
 
 	/// ready_to_render_shadow_map_with_cascade_level がシェーダーに渡すのと同じ行列（光の位置・カメラの位置・カスケードの幅から）
 	bool get_cascade_view_projection( uint_t level, Matrix& view_projection ) const override
 	{
-		if ( level >= static_cast< uint_t >( cascade_levels_ ) )
+		if ( level >= MaxCascadeLevels )
 		{
 			return false;
 		}

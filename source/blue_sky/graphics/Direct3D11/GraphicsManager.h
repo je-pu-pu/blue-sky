@@ -80,7 +80,7 @@ protected:
 	void set_depth_stencil() const override;
 	void unset_depth_stencil() const override;
 
-	[[nodiscard]] ShadowMap* create_shadow_map( uint_t, uint_t ) const override;
+	[[nodiscard]] ShadowMap* create_shadow_map( uint_t size ) const override;
 	[[nodiscard]] Line* create_line() override;
 	[[nodiscard]] Texture* load_texture_file( const char_t* ) const override;
 	[[nodiscard]] Texture* load_texture_file_premultiplied( const char_t* ) const override;

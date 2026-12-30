@@ -111,7 +111,7 @@ private:
 	TextureManager				texture_manager_;
 	SkinningAnimationSetManager skinning_animation_set_manager_;
 
-	Texture*					null_texture_ = nullptr;
+	std::unique_ptr< Texture >	white_texture_;		///< 画像の無い物に貼る、白 1 画素のテクスチャ
 
 	/// GameMain が渡す依存（以前は GameMain のシングルトンから引いていた。設計上の問題 B28）
 	core::ecs::EntityManager*	entity_manager_ = nullptr;		///< ゲームの物体の描画の部品を持つ（以前は ActiveObjectManager を持ち、その一覧を回していた）
@@ -149,7 +149,7 @@ protected:
 	bool_t load_mesh( Model*, const char_t* name );
 	bool_t load_line( Model*, const char_t* nmae );
 
-	[[nodiscard]] virtual ShadowMap* create_shadow_map( uint_t, uint_t ) const = 0;
+	[[nodiscard]] virtual ShadowMap* create_shadow_map( uint_t size ) const = 0;
 	[[nodiscard]] virtual Line* create_line() = 0;	///< Line はテクスチャを読み込むので const ではない（自分を Line に渡す）
 	[[nodiscard]] virtual Texture* load_texture_file( const char_t* ) const = 0;
 
@@ -209,7 +209,7 @@ public:
 	/// システムが対応する表示解像度のリストを返す
 	virtual std::vector< DisplayMode > get_available_display_modes() const = 0;
 
-	void setup_shadow_map( uint_t, uint_t );
+	void setup_shadow_map( uint_t size );
 	void unset_shadow_map();
 
 
@@ -339,7 +339,7 @@ public:
 
 	/// 別スレッドの読み込みで、まだ終わっていないものの数
 	virtual size_t get_async_load_count() const = 0;
-	Texture* get_null_texture() { return null_texture_; }
+	const Texture* get_white_texture() const { return white_texture_.get(); }
 
 	/// 既定のシェーダー・シャドウマップ用シェーダー・画面全体の矩形を準備する
 	void setup_default_shaders();

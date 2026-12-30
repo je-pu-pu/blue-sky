@@ -207,14 +207,7 @@ bool ObjFileLoader::load( const char_t* file_name )
 
 			if ( ! texture_name.empty() )
 			{
-				try
-				{
-					shader->set_texture_at( 0, load_texture( texture_name.c_str() ) );
-				}
-				catch ( ... )
-				{
-					COMMON_THROW_EXCEPTION_MESSAGE( texture_name );
-				}
+				shader->set_texture_at( 0, load_texture( texture_name.c_str() ) );
 			}
 		}
 	}
@@ -222,24 +215,18 @@ bool ObjFileLoader::load( const char_t* file_name )
 	// !!!
 	if ( texture_name.empty() )
 	{
-		try
-		{
-			boost::filesystem::path path( file_name );
-			auto* texture = load_texture( path.stem().string().c_str() );
+		// 同じ名前の画像があれば貼る（無いのは誤りではない。シェーダーをシーンが付けるモデルもある）
+		const string_t name = boost::filesystem::path( file_name ).stem().string();
+		auto* texture = boost::filesystem::exists( get_model()->get_texture_file_path_by_texture_name( name.c_str() ) ) ? load_texture( name.c_str() ) : nullptr;
 
-			if ( texture )
+		if ( texture )
+		{
+			if ( ! shader )
 			{
-				if ( ! shader )
-				{
-					shader = create_shader();
-				}
-
-				shader->set_texture_at( 0, texture );
+				shader = create_shader();
 			}
-		}
-		catch ( ... )
-		{
 
+			shader->set_texture_at( 0, texture );
 		}
 	}
 

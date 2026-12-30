@@ -538,7 +538,6 @@
     <ClInclude Include="core\graphics\InputLayout.h" />
     <ClInclude Include="core\graphics\Mesh.h" />
     <ClInclude Include="core\graphics\Model.h" />
-    <ClInclude Include="core\graphics\NullTexture.h" />
     <ClInclude Include="core\graphics\OculusRift.h" />
     <ClInclude Include="core\graphics\NeuralStylizer.h" />
     <ClInclude Include="core\graphics\PixelFormat.h" />

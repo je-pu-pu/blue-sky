@@ -14,7 +14,7 @@ namespace core::graphics
 class ShadowMap
 {
 public:
-	static const int MaxCascadeLevels = 4;
+	static constexpr int MaxCascadeLevels = 3;	///< カスケードの数（common_const.hlsl の ShadowMapCascadeLevels と同じ）
 
 	using Vector	= Vector;
 	using Texture	= Texture;
@@ -22,7 +22,7 @@ public:
 	/// 既定の値（以前 Direct3D11 の ShadowMap::set_light_position に直接書かれていた値）
 	static constexpr float_t default_near_clip = 1.f;
 	static constexpr float_t default_far_clip = 500.f;
-	static constexpr float_t default_cascade_width[ MaxCascadeLevels ] = { 10.f, 50.f, 150.f, 9999.f };
+	static constexpr float_t default_cascade_width[ MaxCascadeLevels ] = { 10.f, 50.f, 150.f };
 
 	/// カスケードごとの、シーンの描画でそのカスケードを使う深さの範囲（幅に掛ける割合）
 	static constexpr float_t view_depth_per_cascade_width = 0.3f;
@@ -30,7 +30,7 @@ public:
 private:
 	float_t near_clip_ = default_near_clip;		///< 光から見た投影の near clip
 	float_t far_clip_ = default_far_clip;		///< 光から見た投影の far clip（地面が範囲外になるときは大きくする）
-	float_t cascade_width_[ MaxCascadeLevels ] = { default_cascade_width[ 0 ], default_cascade_width[ 1 ], default_cascade_width[ 2 ], default_cascade_width[ 3 ] };	///< カスケードごとの、光から見た投影の幅
+	float_t cascade_width_[ MaxCascadeLevels ] = { default_cascade_width[ 0 ], default_cascade_width[ 1 ], default_cascade_width[ 2 ] };	///< カスケードごとの、光から見た投影の幅
 
 protected:
 	/// 投影の設定（near / far clip・カスケードの幅）が変わったときに呼ばれる。実装は投影行列を作り直す

@@ -140,7 +140,6 @@ TEST( ShadowMapSettingsTest, 既定は以前の固定値と同じ )
 	EXPECT_FLOAT_EQ( s.get_cascade_width( 0 ), 10.f );
 	EXPECT_FLOAT_EQ( s.get_cascade_width( 1 ), 50.f );
 	EXPECT_FLOAT_EQ( s.get_cascade_width( 2 ), 150.f );
-	EXPECT_FLOAT_EQ( s.get_cascade_width( 3 ), 9999.f );
 	EXPECT_FLOAT_EQ( s.get_view_depth_for_cascade( 1 ), 50.f * 0.3f );
 }
 

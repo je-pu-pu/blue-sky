@@ -25,7 +25,6 @@ protected:
 public:
 	LitInstancedShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "main", const char_t* effect_technique_name = "lit_instanced" )
 		: BaseShader( graphics_manager )
-		, texture_( * get_graphics_manager(), get_graphics_manager()->get_null_texture() )
 		, render_setting_( graphics_manager, input_layout_name, effect_technique_name )
 	{
 

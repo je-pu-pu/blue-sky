@@ -50,7 +50,6 @@ public:
 	 */
 	FlatShader( GraphicsManager* graphics_manager, const char_t* input_layout_name = "main", const char_t* effect_technique_name = "flat", const char_t* instanced_effect_technique_name = nullptr )
 		: BaseShader( graphics_manager )
-		, texture_( * get_graphics_manager(), get_graphics_manager()->get_null_texture() )
 		, render_setting_( graphics_manager, input_layout_name, effect_technique_name )
 	{
 		if ( instanced_effect_technique_name )

@@ -17,7 +17,6 @@
 #include <core/graphics/Frustum.h>
 
 #include <core/graphics/Shader.h>
-#include <core/graphics/NullTexture.h>
 #include <core/graphics/RenderTargetTexture.h>
 #include <core/graphics/BackBufferTexture.h>
 
@@ -40,7 +39,6 @@ namespace blue_sky::graphics
 GraphicsManager::GraphicsManager()
 	: screen_color_rectangle_( std::make_unique< Model >() )
 	, post_effect_rectangle_( std::make_unique< Model >() )
-	, null_texture_( texture_manager_.create< core::graphics::NullTexture >() )
 {
 	
 }
@@ -50,9 +48,9 @@ GraphicsManager::~GraphicsManager()
 
 }
 
-void GraphicsManager::setup_shadow_map( uint_t levels, uint_t size )
+void GraphicsManager::setup_shadow_map( uint_t size )
 {
-	shadow_map_.reset( create_shadow_map( levels, size ) );
+	shadow_map_.reset( create_shadow_map( size ) );
 		
 	shadow_map_shader_->set_constant_buffer( shadow_map_->get_constant_buffer() );
 	shadow_map_skin_shader_->set_constant_buffer( shadow_map_->get_constant_buffer() );
@@ -433,6 +431,10 @@ void GraphicsManager::unload_named_texture( const char_t* name )
  */
 void GraphicsManager::setup_default_shaders()
 {
+	constexpr std::uint8_t white[] = { 255, 255, 255, 255 };
+	white_texture_ = create_texture( core::graphics::PixelFormat::R8G8B8A8_UNORM, 1, 1 );
+	update_texture( white_texture_.get(), white );
+
 	create_default_shaders();
 	select_shadow_map_shaders();
 	setup_screen_rectangles();

@@ -193,7 +193,7 @@ PS_SHADOW_INPUT vs_skin_with_shadow( VS_SKIN_INPUT input )
 		output.ShadowTexCoord[ n ] = common_shadow_texcoord( output.ShadowTexCoord[ n ], n );
 	}
 
-	output.Depth = common_wv_pos( input.Position ).z;
+	output.Depth = common_wv_pos( common_skinning_pos( input.Position, input.Bone, input.Weight ) ).z;
 
 	return output;
 }

@@ -73,7 +73,7 @@ GamePlayScene::GamePlayScene( GameMain& game_main )
 	// ShadowMap（以前はステージの設定 graphics.shadow-map-enabled も見ていたが、ステージを読む前に見ていたので常に既定の true だった）
 	if ( get_config()->get( "graphics.shadow-map-enabled", 1 ) != 0 )
 	{
-		get_graphics_manager()->setup_shadow_map( get_config()->get( "graphics.shadow-map-cascade-levels", 3 ), get_config()->get( "graphics.shadow-map-size", 1024 ) );
+		get_graphics_manager()->setup_shadow_map( get_config()->get( "graphics.shadow-map-size", 1024 ) );
 	}
 
 	// Physics

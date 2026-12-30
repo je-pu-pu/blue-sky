@@ -9,6 +9,7 @@
 #include <Scene/DebugScene.h>
 #include <Scene/CanvasTestScene.h>
 #include <Scene/Canvas3DScene.h>
+#include <Scene/LabScene.h>
 #include <Scene/TransformTestScene.h>
 #include <Scene/ParticleSystemTestScene.h>
 #include <Scene/GeometryShaderCanvasTestScene.h>
@@ -44,6 +45,7 @@ void SceneManager::register_all_scene()
 	register_scene< DebugScene >();
 	register_scene< CanvasTestScene >();
 	register_scene< Canvas3DScene >();
+	register_scene< LabScene >();
 	register_scene< TransformTestScene >();
 	register_scene< ParticleSystemTestScene >();
 	register_scene< GeometryShaderCanvasTestScene >();

@@ -122,6 +122,7 @@ public:
 	bool save_texture_raw( const Texture*, const wchar_t* file_name ) const override;
 
 	void refresh_all_shaders() override;
+	std::vector< string_t > load_shaders( const std::vector< string_t >& directories ) override;
 
 	void set_sky_box( const char_t* ) override;
 	void unset_sky_box() override;

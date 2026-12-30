@@ -343,6 +343,15 @@ std::string get_shader_directory()
 	return ( std::filesystem::path( __FILE__ ).parent_path() / "../../media/shader" ).lexically_normal().string();
 }
 
+/// ゲームのシェーダーと、表現の実験室のシェーダーの全部
+std::vector< std::string > get_shader_files()
+{
+	auto files = direct_3d_11::Effect::find_files( get_shader_directory() );
+	const auto lab = direct_3d_11::Effect::find_files( ( std::filesystem::path( get_shader_directory() ) / "../lab" ).lexically_normal().string() );
+	files.insert( files.end(), lab.begin(), lab.end() );
+	return files;
+}
+
 /// シェーダーのファイル 1 つを、読んでコンパイルする
 class ShaderFileTest : public testing::TestWithParam< std::string >
 {
@@ -410,11 +419,11 @@ TEST_P( ShaderFileTest, ParsesAndCompilesWithoutWarning )
 	}
 }
 
-INSTANTIATE_TEST_CASE_P( MediaShader, ShaderFileTest, testing::ValuesIn( direct_3d_11::Effect::find_files( get_shader_directory() ) ),
+INSTANTIATE_TEST_CASE_P( MediaShader, ShaderFileTest, testing::ValuesIn( get_shader_files() ),
 	[] ( const testing::TestParamInfo< std::string >& info )
 	{
 		std::string name = std::filesystem::path( info.param ).lexically_relative( get_shader_directory() ).replace_extension().generic_string();
-		std::replace( name.begin(), name.end(), '/', '_' );
+		std::replace_if( name.begin(), name.end(), [] ( unsigned char c ) { return ! std::isalnum( c ); }, '_' );
 		return name;
 	} );
 
@@ -422,7 +431,7 @@ TEST( EffectParserTest, TechniqueNamesAreUniqueAndComplete )
 {
 	std::map< std::string, std::string > file_of_technique;
 
-	for ( const auto& path : direct_3d_11::Effect::find_files( get_shader_directory() ) )
+	for ( const auto& path : get_shader_files() )
 	{
 		for ( const auto& t : parse( direct_3d_11::Effect::preprocess( path, get_shader_directory() ) ).techniques )
 		{

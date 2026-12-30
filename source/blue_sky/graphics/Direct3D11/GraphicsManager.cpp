@@ -340,6 +340,23 @@ void GraphicsManager::refresh_all_shaders()
 	direct_3d_->setup_sprite( this );
 }
 
+std::vector< string_t > GraphicsManager::load_shaders( const std::vector< string_t >& directories )
+{
+	std::vector< string_t > files;
+
+	for ( const auto& directory : directories )
+	{
+		const auto list = core::graphics::direct_3d_11::Effect::find_files( directory );
+		files.insert( files.end(), list.begin(), list.end() );
+	}
+
+	const auto errors = direct_3d_->get_effect()->load( files );
+
+	refresh_all_shaders();
+
+	return errors;
+}
+
 /**
  * 空・地面のモデルが使っているメッシュとシェーダーを解放する
  *

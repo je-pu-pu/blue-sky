@@ -173,6 +173,7 @@
     <ClCompile Include="test\scene\ChaseStageLayoutTest.cpp" />
     <ClCompile Include="test\scene\SceneStackTest.cpp" />
     <ClCompile Include="test\dev\DevOptionsTest.cpp" />
+    <ClCompile Include="test\lab\LabScriptTest.cpp" />
     <ClCompile Include="test\sound\OggVorbisFileTest.cpp" />
     <ClCompile Include="test\sound\PlaybackRateTest.cpp" />
     <ClCompile Include="test\sound\BeatTrackerTest.cpp" />

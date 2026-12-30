@@ -332,6 +332,13 @@ public:
 	void select_default_post_effect_shader();	///< ポストエフェクトを既定に戻す
 	virtual void refresh_all_shaders();
 
+	/**
+	 * フォルダーの中のシェーダー（.fx）を全部読む（変わったファイルだけを読み直す）
+	 *
+	 * 新しい technique は、同じ名前の材質になる。読めなかったファイルの理由を返す（そのファイルは、前に読んだもののまま）
+	 */
+	virtual std::vector< string_t > load_shaders( const std::vector< string_t >& directories ) = 0;
+
 	void load_paper_textures();
 
 	void set_paper_texture_type( int_t ) override;

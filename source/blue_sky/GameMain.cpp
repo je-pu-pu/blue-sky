@@ -195,14 +195,14 @@ void GameMain::create_direct_3d()
  */
 void GameMain::reload_shaders()
 {
-	for ( const auto& error : direct_3d_->get_effect()->load( Direct3D::Effect::find_files( SHADER_DIRECTORY ) ) )
+	if ( ! graphics_manager_ )
 	{
-		debug_log( "[Shader] 読めないので、前のシェーダーのまま続けます : " + error );
+		return;
 	}
 
-	if ( graphics_manager_ )
+	for ( const auto& error : graphics_manager_->load_shaders( { SHADER_DIRECTORY } ) )
 	{
-		graphics_manager_->refresh_all_shaders();
+		debug_log( "[Shader] 読めないので、前のシェーダーのまま続けます : " + error );
 	}
 }
 

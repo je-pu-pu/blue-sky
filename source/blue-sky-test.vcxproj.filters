@@ -7,6 +7,9 @@
     <Filter Include="test\dev">
       <UniqueIdentifier>{86adbf2e-50fb-4014-a878-f6bfe7322ff7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="test\lab">
+      <UniqueIdentifier>{5b0c6f0e-7a51-4c4e-9d0b-00000000001d}</UniqueIdentifier>
+    </Filter>
     <Filter Include="test\stage">
       <UniqueIdentifier>{8b53b4a8-622b-4f23-880d-988d608def6b}</UniqueIdentifier>
     </Filter>
@@ -107,6 +110,9 @@
     </ClCompile>
     <ClCompile Include="test\dev\DevOptionsTest.cpp">
       <Filter>test\dev</Filter>
+    </ClCompile>
+    <ClCompile Include="test\lab\LabScriptTest.cpp">
+      <Filter>test\lab</Filter>
     </ClCompile>
     <ClCompile Include="test\ecs\PhysicsSyncSystemTest.cpp">
       <Filter>test\ecs</Filter>

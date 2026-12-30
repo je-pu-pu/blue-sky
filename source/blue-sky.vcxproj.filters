@@ -220,6 +220,9 @@
     <ClCompile Include="blue_sky\dev\DevOptions.cpp">
       <Filter>blue_sky\dev</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\lab\LabScript.cpp">
+      <Filter>blue_sky\lab</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\PhysicsSyncSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
@@ -327,6 +330,9 @@
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\Canvas3DScene.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Scene\LabScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
     <ClCompile Include="Scene\EndingScene.cpp">
@@ -1133,6 +1139,9 @@
     <ClInclude Include="blue_sky\dev\DevOptions.h">
       <Filter>blue_sky\dev</Filter>
     </ClInclude>
+    <ClInclude Include="blue_sky\lab\LabScript.h">
+      <Filter>blue_sky\lab</Filter>
+    </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\PhysicsBodyComponent.h">
       <Filter>blue_sky\ecs\component</Filter>
     </ClInclude>
@@ -1321,6 +1330,9 @@
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\Canvas3DScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\LabScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\EndingScene.h">
@@ -2272,6 +2284,9 @@
     </Filter>
     <Filter Include="blue_sky\dev">
       <UniqueIdentifier>{83d0482a-65cc-4d38-bd04-c4bf1f8f08d3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="blue_sky\lab">
+      <UniqueIdentifier>{5b0c6f0e-7a51-4c4e-9d0b-000000000018}</UniqueIdentifier>
     </Filter>
     <Filter Include="blue_sky\stage">
       <UniqueIdentifier>{c4bcdf4f-eca7-45b2-9b1f-1865b14e4a82}</UniqueIdentifier>

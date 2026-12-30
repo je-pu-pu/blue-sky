@@ -108,6 +108,8 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		}
 	}
 
+	o.lab_directory = non_empty( get_environment( "BLUE_SKY_LAB_DIRECTORY" ) ).value_or( o.lab_directory );
+
 	// "シーン[:ステージ]" を , で並べる
 	if ( const auto sequence = non_empty( get_environment( "BLUE_SKY_DEBUG_SCENE_SEQUENCE" ) ) )
 	{

@@ -5,6 +5,7 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 namespace core
 {
@@ -16,11 +17,10 @@ namespace core
  * - enqueue( 仕事, 終わったときの処理 ) : 仕事は作業スレッドで、終わったときの処理はメインスレッドの dispatch_completed で呼ぶ
  * - GPU のリソースの作成・シーンの組み立てなど、メインスレッドでしかできないことは「終わったときの処理」に書く
  * - 作業スレッドは COM（MTA）を初期化してから仕事をする（WIC の画像の展開が使う）
- * - 破棄すると、残りの仕事を捨てて作業スレッドを止める（実行中の 1 件は終わるまで待つ）
+ * - 破棄すると、残りの仕事を捨てて作業スレッドを止める（実行中の仕事は終わるまで待つ）
  *
- * まだ使う側が無い : これを使うのは GraphicsManager の start_texture_load_async（テクスチャの別スレッド読み込み）だけで、
- * それを呼ぶ load_named_texture_premultiplied_async もまだどこからも呼ばれていない。シーンの読み込みは同期のまま
- * （「読み込み中」を 1 回描いてから読む）。非同期の読み込みを使うのは後続の作業。仕組みはテスト（AsyncLoaderTest）付きで残す。
+ * 使っているのは StrokeRenderer（筆のデータ作り）と GraphicsManager の start_texture_load_async（テクスチャ。まだ呼ぶ側が無い）。
+ * シーンの読み込みは同期のまま（「読み込み中」を 1 回描いてから読む）
  */
 class AsyncLoader
 {
@@ -35,12 +35,13 @@ private:
 	std::deque< std::function< void() > > completed_;
 	size_t running_ = 0;
 	bool stop_ = false;
-	std::thread worker_;
+	std::vector< std::thread > workers_;
 
 	void run();
 
 public:
-	AsyncLoader();
+	/// @param worker_count 作業スレッドの数（2 以上なら、終わる順は積んだ順と限らない）
+	explicit AsyncLoader( size_t worker_count = 1 );
 	~AsyncLoader();
 
 	AsyncLoader( const AsyncLoader& ) = delete;

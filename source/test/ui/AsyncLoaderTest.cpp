@@ -53,6 +53,22 @@ TEST( AsyncLoaderTest, 結果の処理はdispatch_completedを呼ぶまで呼ば
 	EXPECT_TRUE( done );
 }
 
+TEST( AsyncLoaderTest, 作業スレッドの数だけ同時に仕事をする )
+{
+	core::AsyncLoader loader( 2 );
+	std::atomic< int > started = 0;
+	int sum = 0;
+
+	// 2 つがそろうまで終わらない仕事。1 つずつしか動かなければ、いつまでも終わらない
+	for ( int n = 1; n <= 2; ++n )
+	{
+		loader.enqueue< int >( [&started, n] { started++; while ( started < 2 ) { std::this_thread::yield(); } return n; }, [&sum] ( int r ) { sum += r; } );
+	}
+	loader.wait_all();
+
+	EXPECT_EQ( 3, sum );
+}
+
 TEST( AsyncLoaderTest, 破棄すると残りの仕事を捨てて止まる )
 {
 	std::atomic< int > count = 0;

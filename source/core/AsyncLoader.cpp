@@ -6,10 +6,12 @@
 namespace core
 {
 
-AsyncLoader::AsyncLoader()
-	: worker_( [this] { run(); } )
+AsyncLoader::AsyncLoader( size_t worker_count )
 {
-
+	for ( size_t n = 0; n < worker_count; ++n )
+	{
+		workers_.emplace_back( [this] { run(); } );
+	}
 }
 
 AsyncLoader::~AsyncLoader()
@@ -22,9 +24,9 @@ AsyncLoader::~AsyncLoader()
 
 	cv_.notify_all();
 
-	if ( worker_.joinable() )
+	for ( auto& worker : workers_ )
 	{
-		worker_.join();
+		worker.join();
 	}
 }
 

@@ -8,10 +8,10 @@
 #include <core/graphics/VertexBuffer.h>
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <iterator>
 #include <string>
+#include <thread>
 
 namespace blue_sky::graphics::stroke
 {
@@ -27,6 +27,7 @@ constexpr std::size_t MAX_SCALED_STROKE_COUNT = 300000;
 StrokeRenderer::StrokeRenderer( GraphicsManager* graphics_manager )
 	: graphics_manager_( graphics_manager )
 	, constant_buffer_( std::make_unique< ConstantBufferTyped< StrokeConstantBufferData, 7 > >( graphics_manager->create_constant_buffer( sizeof( StrokeConstantBufferData ), 7 ) ) )
+	, builder_( std::max( 1u, std::thread::hardware_concurrency() / 2 ) )	// ゲームと音のために、半分は空けておく
 {
 
 }
@@ -38,8 +39,8 @@ StrokeRenderer::~StrokeRenderer()
 
 const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* mesh, const Vector& size )
 {
-	const std::array< float_t, 3 > axes = { size.x(), size.y(), size.z() };
-	StrokeMesh& entry = stroke_meshes_[ { mesh, axes } ];
+	const StrokeMeshKey key = { mesh, { size.x(), size.y(), size.z() } };
+	StrokeMesh& entry = stroke_meshes_[ key ];
 
 	if ( entry.source != mesh->get_surface() )
 	{
@@ -48,10 +49,9 @@ const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* m
 		entry.cells.clear();
 
 		// 作るのに時間がかかる（大きなメッシュでは 1 秒を超える）ので、別のスレッドで作る（その間も画面を止めない）
-		const bool is_scaled = axes != std::array< float_t, 3 > { 1.f, 1.f, 1.f };
-
-		entry.building = std::async( std::launch::async, [surface = mesh->get_surface(), axes, is_scaled]
+		builder_.enqueue< StrokeData >( [surface = mesh->get_surface(), axes = key.second]
 		{
+			const bool is_scaled = axes != std::array< float_t, 3 > { 1.f, 1.f, 1.f };
 			StrokeOptions options;
 
 			if ( is_scaled )
@@ -63,28 +63,30 @@ const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* m
 			data.strokes = build_strokes( is_scaled ? scale_surface( * surface, axes ) : * surface, options );
 			data.cells = sort_into_cells( data.strokes );
 			return data;
-		} );
-	}
-
-	// できていれば受け取る
-	if ( entry.building.valid() && entry.building.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::timeout )
-	{
-		const auto begin = std::chrono::steady_clock::now();
-		auto data = entry.building.get();
-		entry.cells = std::move( data.cells );
-
-		if ( ! data.strokes.empty() )
-		{
-			entry.vertex_buffer = graphics_manager_->create_static_vertex_buffer( sizeof( Stroke ), data.strokes.size(), data.strokes.data() );
-		}
-
-		const auto elapsed = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now() - begin ).count();
-
-		debug_log( "[Stroke] 筆のデータを作りました : 三角形 " + std::to_string( mesh->get_surface()->size() ) + " → 筆 " + std::to_string( data.strokes.size() )
-			+ "（" + std::to_string( data.strokes.size() * sizeof( Stroke ) / 1024 ) + " KB・区画 " + std::to_string( entry.cells.size() ) + "・画面を止めた時間 " + std::to_string( elapsed ) + " ミリ秒）" );
+		}, [this, key, source = entry.source] ( StrokeData data ) { store( key, source, std::move( data ) ); } );
 	}
 
 	return entry;
+}
+
+void StrokeRenderer::store( const StrokeMeshKey& key, const std::shared_ptr< const void >& source, StrokeData data )
+{
+	StrokeMesh& entry = stroke_meshes_[ key ];
+
+	if ( entry.source != source )
+	{
+		return;		// 作っている間に、メッシュが読み直された
+	}
+
+	entry.cells = std::move( data.cells );
+
+	if ( ! data.strokes.empty() )
+	{
+		entry.vertex_buffer = graphics_manager_->create_static_vertex_buffer( sizeof( Stroke ), data.strokes.size(), data.strokes.data() );
+	}
+
+	debug_log( "[Stroke] 筆のデータを作りました : 筆 " + std::to_string( data.strokes.size() )
+		+ "（" + std::to_string( data.strokes.size() * sizeof( Stroke ) / 1024 ) + " KB・区画 " + std::to_string( entry.cells.size() ) + "・残り " + std::to_string( builder_.get_pending_count() ) + "）" );
 }
 
 bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const CellView& view, bool& needs_split ) const
@@ -138,6 +140,8 @@ bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const CellView& vi
 
 void StrokeRenderer::update()
 {
+	builder_.dispatch_completed();
+
 	const auto& frame = graphics_manager_->get_frame_render_data()->data();
 
 	// 視点は、ビュー行列の逆（右・上・前・位置が並ぶ）から取る

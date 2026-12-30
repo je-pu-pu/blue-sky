@@ -5,9 +5,10 @@
 #include <blue_sky/graphics/stroke/HandCamera.h>
 #include <blue_sky/graphics/stroke/StrokeBuilder.h>
 
+#include <core/AsyncLoader.h>
+
 #include <array>
 #include <cstddef>
-#include <future>
 #include <map>
 #include <memory>
 #include <vector>
@@ -94,7 +95,6 @@ private:
 		std::shared_ptr< const void > source;	///< 元にした面（メッシュが読み直されると別のものになるので、作り直す）
 		std::unique_ptr< core::graphics::VertexBuffer > vertex_buffer;
 		std::vector< StrokeCell > cells;
-		std::future< StrokeData > building;		///< 別のスレッドで作っている途中のデータ（できるまでは下塗りだけが見える）
 	};
 
 	GraphicsManager* graphics_manager_;
@@ -112,7 +112,13 @@ private:
 	HandCamera hand_camera_;
 	float_t last_time_ = 0.f;
 
+	core::AsyncLoader builder_;			///< 筆のデータを作る別のスレッド（できるまでは下塗りだけが見える。最後に置き、破棄では先に止める）
+
+	/// 形の筆のデータ（無ければ作り始め、空のまま返す）
 	const StrokeMesh& get_stroke_mesh( const Mesh*, const Vector& size );
+
+	/// 別のスレッドで作ったデータを、GPU に置く
+	void store( const StrokeMeshKey&, const std::shared_ptr< const void >& source, StrokeData );
 
 	/// 区画の判定に使う値（区画は 1 フレームに何万回も調べるので、物体ごと・フレームごとに 1 回だけ求めておく）
 	struct CellView

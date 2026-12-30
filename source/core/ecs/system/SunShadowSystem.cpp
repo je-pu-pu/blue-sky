@@ -1,6 +1,7 @@
 #include "SunShadowSystem.h"
 
 #include <core/ecs/system/RenderSystem.h>
+#include <core/graphics/Frustum.h>
 #include <core/graphics/GraphicsManager.h>
 #include <core/graphics/Mesh.h>
 #include <core/graphics/Model.h>
@@ -13,7 +14,7 @@ namespace
 
 // sun_shadow.hlsl の register と同じ番号
 constexpr int constant_buffer_slot = 11;
-constexpr uint_t static_texture_slot = 8, dynamic_texture_slot = 9;
+constexpr uint_t near_texture_slot = 8, whole_texture_slot = 9;
 
 } // namespace
 
@@ -21,8 +22,8 @@ SunShadowSystem::SunShadowSystem( core::graphics::GraphicsManager* graphics_mana
 	: graphics_manager_( graphics_manager )
 	, lower_( lower )
 	, upper_( upper )
-	, static_texture_( graphics_manager->create_depth_texture( static_size ) )
-	, dynamic_texture_( graphics_manager->create_depth_texture( dynamic_size ) )
+	, near_texture_( graphics_manager->create_depth_texture( near_size ) )
+	, whole_texture_( graphics_manager->create_depth_texture( whole_size ) )
 	, constant_buffer_( graphics_manager->create_constant_buffer( sizeof( ConstantBufferData ), constant_buffer_slot ) )
 	, instance_buffer_( graphics_manager->create_instance_buffer() )
 {
@@ -42,44 +43,48 @@ void SunShadowSystem::update()
 	if ( ! light_ || ( * light_ - light ).length() > 0.0001f )
 	{
 		light_ = light;
-		static_view_ = core::graphics::SunView::make_to_cover( light, lower_, upper_ );
-		render( * static_texture_, static_view_, true );
+		whole_view_ = core::graphics::SunView::make_to_cover( light, lower_, upper_ );
+		render( * whole_texture_, whole_view_, true );
 	}
 
 	// 見ている方へずらし、前を広く取る
 	const Vector forward = graphics_manager_->get_camera_forward();
-	const Vector center = graphics_manager_->get_camera_position() + Vector( forward.x(), 0.f, forward.z() ) * ( dynamic_range * 0.35f );
-	const auto dynamic_view = static_view_.make_around( center, dynamic_range, dynamic_size );
-	render( * dynamic_texture_, dynamic_view, false );
+	const Vector center = graphics_manager_->get_camera_position() + Vector( forward.x(), 0.f, forward.z() ) * ( near_range * 0.35f );
+	const auto near_view = whole_view_.make_around( center, near_range, near_size );
+	render( * near_texture_, near_view, false );
 	graphics_manager_->set_default_render_target( false );    // 描く先のままでは、シェーダーから読めない
 
 	ConstantBufferData data;
-	data.static_matrix = static_view_.get_matrix();
-	data.static_texel_uv = 1.f / static_cast< float_t >( static_size );
-	data.static_texel = static_view_.get_texel_size( static_size );
-	data.dynamic_matrix = dynamic_view.get_matrix();
-	data.dynamic_texel_uv = 1.f / static_cast< float_t >( dynamic_size );
-	data.dynamic_texel = dynamic_view.get_texel_size( dynamic_size );
+	data.near_matrix = near_view.get_matrix();
+	data.near_texel_uv = 1.f / static_cast< float_t >( near_size );
+	data.near_texel = near_view.get_texel_size( near_size );
+	data.whole_matrix = whole_view_.get_matrix();
+	data.whole_texel_uv = 1.f / static_cast< float_t >( whole_size );
+	data.whole_texel = whole_view_.get_texel_size( whole_size );
 
 	constant_buffer_->update( & data );
 	constant_buffer_->bind_to_ps();
-	static_texture_->bind_to_ps( static_texture_slot );
-	dynamic_texture_->bind_to_ps( dynamic_texture_slot );
+	near_texture_->bind_to_ps( near_texture_slot );
+	whole_texture_->bind_to_ps( whole_texture_slot );
 }
 
-void SunShadowSystem::render( core::graphics::DepthTexture& texture, const core::graphics::SunView& view, bool is_static )
+void SunShadowSystem::render( core::graphics::DepthTexture& texture, const core::graphics::SunView& view, bool is_static_only )
 {
 	const Matrix sun = view.get_matrix();
+	const auto range = core::graphics::Frustum::from_view_projection( sun );
 
 	for ( auto& [ mesh, matrices ] : matrices_ ) { matrices.clear(); }
 
 	for ( const auto& i : get_component_list() )
 	{
-		if ( std::get< ShadowCasterComponent* >( i.second )->is_static != is_static ) { continue; }
+		if ( is_static_only && ! std::get< ShadowCasterComponent* >( i.second )->is_static ) { continue; }
+
+		const auto& transform = * std::get< TransformComponent* >( i.second );
+		if ( ! range.intersects_sphere( transform.transform.get_position(), RenderSystem::get_reach( transform ) ) ) { continue; }
 
 		if ( const auto* model = graphics_manager_->resolve_model( std::get< ModelComponent* >( i.second )->model ); model && model->get_mesh() )
 		{
-			matrices_[ model->get_mesh() ].push_back( RenderSystem::make_world_matrix( * std::get< TransformComponent* >( i.second ) ) * sun );
+			matrices_[ model->get_mesh() ].push_back( RenderSystem::make_world_matrix( transform ) * sun );
 		}
 	}
 

@@ -2,19 +2,19 @@
  * 太陽の影
  *
  * 太陽から見た奥行きの絵を 2 枚読む（描くのは core/ecs/system/SunShadowSystem）。
- * 動かない物の絵はステージの全体、動く物の絵は見ている所のまわりだけを写している。
+ * 近くの絵は見ている所のまわりを細かく、全体の絵はステージの動かない物だけを写している。
  * SunShadowSystem の無いシーンでは定数が 0 なので、影は出ない
  */
 cbuffer SunShadowConstantBuffer : register( b11 )
 {
-	row_major matrix SunShadowStatic;	// 世界 → 動かない物の絵
-	row_major matrix SunShadowDynamic;	// 世界 → 動く物の絵
-	float2 SunShadowStaticTexel;		// 1 画素の幅　x : 絵の上　y : 世界 (m)
-	float2 SunShadowDynamicTexel;
+	row_major matrix SunShadowNear;		// 世界 → 近くの絵
+	row_major matrix SunShadowWhole;	// 世界 → 全体の絵
+	float2 SunShadowNearTexel;			// 1 画素の幅　x : 絵の上　y : 世界 (m)
+	float2 SunShadowWholeTexel;
 };
 
-Texture2D sun_shadow_static_texture  : register( t8 );
-Texture2D sun_shadow_dynamic_texture : register( t9 );
+Texture2D sun_shadow_near_texture  : register( t8 );
+Texture2D sun_shadow_whole_texture : register( t9 );
 
 SamplerComparisonState sun_shadow_sampler
 {
@@ -42,8 +42,7 @@ float sun_shadow_sample( Texture2D map, matrix view_projection, float2 texel, fl
 		}
 	}
 
-	// 絵の端では、影をだんだん消す
-	return lerp( light, 1.f, smoothstep( 0.9f, 1.f, max( abs( p.x ), abs( p.y ) ) ) );
+	return light;
 }
 
 /// 日の当たる割合（0 : 陰　1 : 日なた）
@@ -51,11 +50,20 @@ float sun_light( float3 world, float3 normal )
 {
 	float light = 1.f;
 
-	[branch] if ( SunShadowStaticTexel.x > 0.f )
+	[branch] if ( SunShadowNearTexel.x > 0.f )
 	{
-		light = min(
-			sun_shadow_sample( sun_shadow_static_texture, SunShadowStatic, SunShadowStaticTexel, world, normal ),
-			sun_shadow_sample( sun_shadow_dynamic_texture, SunShadowDynamic, SunShadowDynamicTexel, world, normal ) );
+		// 近くの絵の端で、全体の絵へなめらかに移る
+		const float2 p = abs( common_mul_world( float4( world, 1.f ), SunShadowNear ).xy );
+		const float to_whole = smoothstep( 0.9f, 0.99f, max( p.x, p.y ) );
+
+		[branch] if ( to_whole < 1.f )
+		{
+			light = sun_shadow_sample( sun_shadow_near_texture, SunShadowNear, SunShadowNearTexel, world, normal );
+		}
+		[branch] if ( to_whole > 0.f )
+		{
+			light = lerp( light, sun_shadow_sample( sun_shadow_whole_texture, SunShadowWhole, SunShadowWholeTexel, world, normal ), to_whole );
+		}
 	}
 
 	return light;

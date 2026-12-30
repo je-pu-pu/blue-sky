@@ -74,6 +74,9 @@ public:
 	/// 物の world 行列（スケール → 回転 → 平行移動）
 	static Matrix make_world_matrix( const TransformComponent& );
 
+	/// 物の位置（中心か底の中心）から、いちばん遠い角までの長さより短くならない長さ (m)
+	static float_t get_reach( const TransformComponent& transform ) { return transform.scale.length(); }
+
 	/**
 	 * 描くか（遠すぎる物と、カメラのずっと後ろの物は描かない）
 	 *

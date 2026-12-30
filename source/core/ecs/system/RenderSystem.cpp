@@ -80,7 +80,7 @@ bool RenderSystem::is_in_range( const TransformComponent& transform, const Vecto
 	constexpr float behind_margin = 50.f;	// これより後ろの物は描かない
 
 	const Vector to_entity = transform.transform.get_position() - camera_position;
-	const float reach = transform.scale.length();	// 中心（か底の中心）から、いちばん遠い角までの長さより短くならない
+	const float reach = get_reach( transform );
 
 	return to_entity.length() <= max_distance + reach && to_entity.dot( camera_forward ) >= -( behind_margin + reach );
 }
@@ -160,10 +160,7 @@ void RenderSystem::update()
 				}
 
 				// テクスチャをバインド
-				if ( shader->get_texture_at( 0 ) )
-				{
-					instanced_shader->set_texture( shader->get_texture_at( 0 ) );
-				}
+				instanced_shader->set_texture( shader->get_texture_at( 0 ) );
 
 				// インスタンシングシェーダーを使用して描画
 				instanced_shader->render_instanced( model->get_mesh(), n, static_cast< uint_t >( instance_count ), instance_buffer_.get() );

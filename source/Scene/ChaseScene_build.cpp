@@ -255,6 +255,12 @@ void ChaseScene::create_tools()
 		band = get_id( box.entity );
 	}
 
+	// 自分の体は描かず、影も出さない。手に持った物の影で、自分の居る所が分かる（傘で降りるとき、地面に傘の影が見える）
+	for ( const auto id : { held->firework, held->smoke, held->slingshot, held->stone, held->umbrella_shaft, held->umbrella_canopy } )
+	{
+		get_entity_manager()->find( id )->add_component< ShadowCasterComponent >();
+	}
+
 	player_->add_component< ecs::ThrowAimComponent >();
 }
 

@@ -47,10 +47,10 @@ const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* m
 		entry.vertex_buffer.reset();
 		entry.cells.clear();
 
-		// 引き伸ばした箱は種類が多く、大きな壁もあって時間がかかるので、別のスレッドで作る（その間も画面を止めない）
+		// 作るのに時間がかかる（大きなメッシュでは 1 秒を超える）ので、別のスレッドで作る（その間も画面を止めない）
 		const bool is_scaled = axes != std::array< float_t, 3 > { 1.f, 1.f, 1.f };
 
-		entry.building = std::async( is_scaled ? std::launch::async : std::launch::deferred, [surface = mesh->get_surface(), axes, is_scaled]
+		entry.building = std::async( std::launch::async, [surface = mesh->get_surface(), axes, is_scaled]
 		{
 			StrokeOptions options;
 
@@ -66,7 +66,7 @@ const StrokeRenderer::StrokeMesh& StrokeRenderer::get_stroke_mesh( const Mesh* m
 		} );
 	}
 
-	// deferred（本編の物）はここで作る。別のスレッドの物は、できていれば受け取る
+	// できていれば受け取る
 	if ( entry.building.valid() && entry.building.wait_for( std::chrono::seconds( 0 ) ) != std::future_status::timeout )
 	{
 		const auto begin = std::chrono::steady_clock::now();

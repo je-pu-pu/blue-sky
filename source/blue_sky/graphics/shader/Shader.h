@@ -108,8 +108,9 @@ protected:
 		}
 
 		delete [] buffer_;
-		buffer_ = new uint8_t[ size ];
-		std::fill_n( buffer_, size, 0 );
+		const std::size_t buffer_size = ConstantBuffer::get_aligned_size( size );	// 定数バッファへは 16 バイト単位で写すので、端数があっても読めるように
+		buffer_ = new uint8_t[ buffer_size ];
+		std::fill_n( buffer_, buffer_size, static_cast< uint8_t >( 0 ) );
 
 		uint8_t* pointer = buffer_;
 

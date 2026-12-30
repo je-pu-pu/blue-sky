@@ -45,6 +45,11 @@ public:
 	using Axis					= core::graphics::direct_3d_11::Axis;
 
 private:
+	void release_resources_of( Model* model );
+
+	template< typename Char >
+	void queue_aligned_text( float_t, float_t, float_t, float_t, const Char*, const core::graphics::TextStyle& ) const;
+
 	Direct3D*										direct_3d_;
 	
 	std::unique_ptr< SkyBox >						sky_box_;
@@ -140,7 +145,6 @@ public:
 
 	void set_eye_position( const Vector& ) override;
 
-	void resolve_depth_texture() const override;
 	Texture* get_depth_texture() const override;
 	Sprite* get_sprite() const override;
 

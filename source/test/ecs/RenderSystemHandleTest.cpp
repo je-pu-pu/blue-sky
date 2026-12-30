@@ -126,7 +126,7 @@ struct RenderSystemFixture
 
 	RenderSystemFixture()
 	{
-		entity_manager.add_system< RenderSystem >( 1000, & graphics, nullptr );	// シェーダーが無いので時間は使わない
+		entity_manager.add_system< RenderSystem >( core::ecs::RENDER_PRIORITY, & graphics, nullptr );	// シェーダーが無いので時間は使わない
 	}
 
 	void add_entity( core::graphics::ModelHandle model )

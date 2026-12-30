@@ -1,6 +1,6 @@
 #include "EnemyMotorSystem.h"
 
-#include <Scene/ChasePresence.h>
+#include <blue_sky/chase/ChasePresence.h>
 #include <blue_sky/ecs/SoundRequest.h>
 
 #include <core/ecs/EntityManager.h>

@@ -1,21 +1,11 @@
 #include "EntityObject.h"
 
 #include <blue_sky/ecs/ObjectBody.h>
-#include <blue_sky/ecs/PlayerInventoryObject.h>
-#include <blue_sky/ecs/PlayerObject.h>
 #include <blue_sky/ecs/Flicker.h>
-#include <blue_sky/ecs/component/BalloonHoldComponent.h>
-#include <blue_sky/ecs/component/FlickerComponent.h>
-#include <blue_sky/ecs/component/GirlComponent.h>
-#include <blue_sky/ecs/component/PatrolComponent.h>
-#include <blue_sky/ecs/component/RobotBehaviorComponent.h>
 #include <blue_sky/ecs/component/PhysicsBodyComponent.h>
 #include <blue_sky/ecs/component/SimpleObjectComponent.h>
 #include <blue_sky/ecs/component/CollisionTraitsComponent.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
-#include <blue_sky/ecs/component/PickupComponent.h>
-#include <blue_sky/ecs/component/ContactCacheComponent.h>
-#include <blue_sky/ecs/component/SwitchComponent.h>
 #include <blue_sky/ecs/component/AnimationComponent.h>
 #include <core/animation/AnimationPlayer.h>
 
@@ -100,15 +90,6 @@ void EntityObject::stop_at_target_location( const core::Vector& target_location 
 {
 	set_location( target_location );
 	set_velocity( core::Vector::Zero );
-}
-
-void EntityObject::arrive_at_target_location()
-{
-	if ( auto* girl = entity_->get_component< GirlComponent >() )
-	{
-		set_velocity( core::Vector::Zero );
-		girl->float_base_location = get_location();
-	}
 }
 
 float_t EntityObject::get_direction_degree() const
@@ -253,7 +234,7 @@ void EntityObject::set_start_direction_degree( float_t degree )
 	}
 }
 
-void EntityObject::restart()
+void EntityObject::reset_to_start()
 {
 	if ( auto* traits = entity_->get_component< CollisionTraitsComponent >() )
 	{
@@ -288,7 +269,7 @@ void EntityObject::restart()
 
 		set_direction_degree( state_ ? state_->start_direction_degree : 0.f );
 
-		// 種類ごとのやり直し（以前は派生クラスの restart）
+		// 種類ごとに違う値（以前は派生クラスの restart が持っていた）
 		if ( state_ && state_->restart_mass >= 0.f )
 		{
 			object_body::set_mass( * body, state_->restart_mass );		// 以前の Goal::restart・Switch::restart
@@ -303,73 +284,6 @@ void EntityObject::restart()
 		{
 			object_body::set_friction( * body, state_->restart_friction );	// 以前の Switch::restart
 		}
-
-		if ( const auto* pickup = entity_->get_component< PickupComponent >(); pickup && pickup->disable_contact_on_pickup )
-		{
-			object_body::set_no_contact_response( * body, false );		// 以前の Rocket::restart（拾われたときに消した当たりの応答を戻す）
-		}
-
-		if ( const auto* throwable = entity_->get_component< ThrowableComponent >() )
-		{
-			// 以前の Stone::restart（石が薄い壁を貫通しないようにする。Bullet の連続衝突判定）
-			body->set_ccd( throwable->ccd_swept_sphere_radius, throwable->ccd_motion_threshold );
-		}
-	}
-
-	// スイッチは 切 に戻る（以前の BaseSwitch::restart）。通常のスイッチは "Off" のアニメーションにする（以前の Switch::restart）
-	if ( auto* s = entity_->get_component< SwitchComponent >() )
-	{
-		s->state = SwitchComponent::State::OFF;
-		s->requests.clear();
-
-		if ( auto* animation = entity_->get_component< AnimationComponent >(); s->has_feedback && animation && animation->player )
-		{
-			animation->player->play( "Off", false, false );
-		}
-	}
-
-	// 最近触れた物体を忘れる（以前の Ladder::restart・BaseSwitch::restart）
-	if ( auto* cache = entity_->get_component< ContactCacheComponent >() )
-	{
-		cache->cache.clear();
-	}
-
-	// 風船はつかまれていない状態に戻る（以前の Balloon::restart）
-	if ( auto* balloon = entity_->get_component< BalloonHoldComponent >() )
-	{
-		balloon->holder_id.reset();
-	}
-
-	// ゆらぎの大きさを戻す（以前の ActiveObject::restart）
-	if ( auto* flicker = entity_->get_component< FlickerComponent >() )
-	{
-		flicker->scale = 1.f;
-	}
-
-	// 少女は立ち、浮く中心は始めの位置（以前の Girl::restart）
-	if ( auto* girl = entity_->get_component< GirlComponent >() )
-	{
-		girl->mode = GirlComponent::Mode::STAND;
-		play_animation( "Stand", true, true );
-		girl->float_base_location = get_start_location();
-	}
-
-	// 敵は立ち、巡回の地点を作り直す（以前の Robot::restart）
-	if ( auto* robot = entity_->get_component< RobotBehaviorComponent >() )
-	{
-		robot->mode = RobotBehaviorComponent::Mode::STAND;
-		robot->timer = 0.f;
-		robot->look = RobotBehaviorComponent::Look::NORMAL;
-		robot->is_shutdown_requested = false;
-
-		play_animation( "Stand", false, true );
-
-		// 巡回の地点 : 始めの位置と、その 5 m 前
-		if ( auto* patrol = entity_->get_component< PatrolComponent >() )
-		{
-			patrol->current = 0;
-			patrol->waypoints = { get_location(), get_location() + ( get_front() * RobotBehaviorComponent::PatrolForwardDistance ) };
-		}
 	}
 
 	set_visible( true, true );
@@ -378,41 +292,16 @@ void EntityObject::restart()
 	{
 		render->is_hidden = false;
 	}
-
-	// プレイヤーの状態を戻し、回らない・摩擦 0・質量 50 にする（以前の Player::restart の、ActiveObject::restart の後の所）
-	if ( entity_->get_component< PlayerBehaviorComponent >() )
-	{
-		PlayerObject( entity_ ).restart();
-	}
-
-	// プレイヤーの持ち物を空にし、望遠鏡を 1 つ持つ（以前の Player::restart の持ち物の所）
-	if ( entity_->get_component< PlayerInventoryComponent >() )
-	{
-		PlayerInventoryObject( entity_ ).restart();
-	}
 }
 
-void EntityObject::kill()
+void EntityObject::disable()
 {
-	// プレイヤーは、音を止めて鳴らし、倒れるようにする（以前の Player::kill。スクリプトの kill も同じ）
-	if ( entity_->get_component< PlayerBehaviorComponent >() )
-	{
-		PlayerObject( entity_ ).kill();
-		return;
-	}
-
 	if ( auto* traits = entity_->get_component< CollisionTraitsComponent >() )
 	{
 		traits->is_dead = true;
 	}
 
 	set_visible( false, false );
-
-	// 風船は影響の無い所へ退く（以前の Balloon::kill）
-	if ( entity_->get_component< BalloonHoldComponent >() && is_valid() )
-	{
-		set_location( core::Vector( 0.f, -100.f, 0.f ) );
-	}
 }
 
 bool EntityObject::is_dead() const

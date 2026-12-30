@@ -1,6 +1,6 @@
 #include "EnemySearchSystem.h"
 
-#include <Scene/ChaseStageLayout.h>
+#include <blue_sky/chase/ChaseStageLayout.h>
 #include <blue_sky/ai/EnemyPerception.h>
 
 #include <core/TimeManager.h>
@@ -47,7 +47,7 @@ void EnemySearchSystem::search( chase::Game& game, chase::Enemy& enemy ) const
 	{
 		enemy.pursuit.reach_position = enemy.pursuit.known_position;
 		enemy.pursuit.climb_goal = find_climb_goal( game, enemy, enemy.pursuit.known_position );
-		enemy.pursuit.is_reachable = can_reach( game, enemy, enemy.pursuit.climb_goal.value_or( enemy.pursuit.known_position ) );
+		enemy.pursuit.is_reachable = can_reach( enemy, enemy.pursuit.climb_goal.value_or( enemy.pursuit.known_position ) );
 	}
 
 	// 屋根にいると知ったら、上がってくる。上がれない屋根なら、そこが見える所へ回って撃つ
@@ -182,7 +182,7 @@ void EnemySearchSystem::search_around( chase::Game& game, chase::Enemy& enemy ) 
 	{
 		const Vector point = get_point( i );
 		if ( std::hypot( point.x() - enemy.pursuit.known_position.x(), point.z() - enemy.pursuit.known_position.z() ) > search_radius || std::abs( point.y() - enemy.pursuit.known_position.y() ) > 2.f ) { continue; }
-		if ( std::find( enemy.pursuit.searched.begin(), enemy.pursuit.searched.end(), i ) != enemy.pursuit.searched.end() || ! stage.navmesh->find_path( pos, point, path ) || path.empty() || ( path.back() - point ).length() > 1.2f ) { continue; }
+		if ( std::find( enemy.pursuit.searched.begin(), enemy.pursuit.searched.end(), i ) != enemy.pursuit.searched.end() || ! navmesh_->find_path( pos, point, path ) || path.empty() || ( path.back() - point ).length() > 1.2f ) { continue; }
 
 		float length = 0.f;
 		Vector from = pos;
@@ -258,7 +258,7 @@ std::optional< core::math::Vector > EnemySearchSystem::find_climb_goal( const ch
 		auto get_length = [&] ( const Vector& goal )
 		{
 			std::vector< Vector > path;
-			if ( ! stage.navmesh->find_path( pos, goal, path ) ) { return 0.f; }
+			if ( ! navmesh_->find_path( pos, goal, path ) ) { return 0.f; }
 			float length = 0.f;
 			Vector from = pos;
 			for ( const auto& p : path ) { length += ( p - from ).length(); from = p; }
@@ -269,12 +269,10 @@ std::optional< core::math::Vector > EnemySearchSystem::find_climb_goal( const ch
 	return std::nullopt;
 }
 
-bool EnemySearchSystem::can_reach( const chase::Game& game, const chase::Enemy& enemy, const core::math::Vector& goal ) const
+bool EnemySearchSystem::can_reach( const chase::Enemy& enemy, const core::math::Vector& goal ) const
 {
-	auto& stage = game.stage;
-
 	std::vector< Vector > path;
-	if ( ! stage.navmesh->find_path( enemy.transform.transform.get_position(), goal, path ) || path.empty() ) { return false; }
+	if ( ! navmesh_->find_path( enemy.transform.transform.get_position(), goal, path ) || path.empty() ) { return false; }
 
 	// つながっていない所へは、途中までの道が返る
 	const Vector rest = goal - path.back();

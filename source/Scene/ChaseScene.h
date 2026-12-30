@@ -1,7 +1,9 @@
 #pragma once
 
+#include "ClonedResources.h"
 #include "Scene.h"
-#include "ChaseStageLayout.h"
+#include <blue_sky/chase/ChaseStageLayout.h>
+#include <blue_sky/ecs/chase/FocusObjects.h>
 
 #include <GameObject/GameObjectContext.h>
 
@@ -87,17 +89,16 @@ private:
 	void set_glow( core::ecs::Entity& entity, std::size_t object, core::graphics::ShaderHandle shader, const core::Color& color );    ///< 働きかけられる物として、見ているときに光らせる
 
 	StageKind kind_;
-	std::size_t enemy_count_ = 0;
+	ecs::chase::FocusObjects focus_objects_;		///< 働きかけられる物の通し番号
 	std::map< std::pair< chase_stage::Paint, chase_stage::Skin >, core::graphics::ModelHandle > shared_models_;		///< 模様ごとに使い回すモデル
 
 	ecs::ChaseStageComponent* stage_ = nullptr;		///< 配置（持ち主は EntityManager）
 	core::ecs::Entity* player_ = nullptr;
-	std::unique_ptr< core::nav::NavMesh > navmesh_;
+	core::nav::NavMesh navmesh_;		///< 敵が歩ける面。System に渡すので、System を足す前からある（中身は build_navmesh で作る）
 	std::unique_ptr< graphics::StyleLab > style_lab_;	///< 手描き風の表現（切っているときは何もしない）
 	GameObjectContext sound_context_;				///< SoundSystem に渡すもの（音だけ）
 
-	std::vector< core::graphics::ModelHandle > cloned_models_;		///< シーンを出るときに解放する
-	std::vector< core::graphics::ShaderHandle > cloned_shaders_;
+	ClonedResources cloned_resources_{ get_graphics_manager() };		///< 複製したモデルとシェーダー（シーンを出るときに解放する）
 };
 
 } // namespace blue_sky

@@ -34,7 +34,6 @@ class HaloRenderSystem : public core::ecs::System< core::ecs::TransformComponent
 public:
 	HaloRenderSystem( graphics::GraphicsManager* graphics_manager, const core::TimeManager* time_manager ) : graphics_manager_( graphics_manager ), time_manager_( time_manager ) { }
 
-	bool is_render_system() const override { return true; }
 	void update() override;
 
 private:

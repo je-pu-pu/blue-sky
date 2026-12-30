@@ -42,8 +42,8 @@
 #include <blue_sky/ecs/system/chase/TrailSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowAimSystem.h>
 #include <blue_sky/ecs/system/chase/ThrowSystem.h>
-#include <Scene/ChasePresence.h>
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChasePresence.h>
+#include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/ecs/system/chase/EnemyMotorSystem.h>
 #include <blue_sky/ecs/system/chase/EnemySenseSystem.h>
 #include <blue_sky/ecs/system/chase/ClimbSystem.h>
@@ -673,6 +673,20 @@ TEST( ChaseSystemsTest, 煙玉は_落ちた床の上に煙が立ち_5秒で消�
 	EXPECT_LT( smoke->transform.get_position().y(), -100.f );
 }
 
+TEST( ChaseSystemsTest, やり直すと_前の回の煙は残らない )
+{
+	ChaseFixture f;
+	auto g = f.game();
+	auto* smoke = chase::find_transform( g, g.stage.smoke_id );
+	smoke->transform.set_position( Vector( 0.f, 1.2f, 5.f ) );
+	g.player.tool.smoke_timer = 4.f;
+
+	chase::reset( f.physics, g );
+
+	EXPECT_EQ( g.player.tool.smoke_timer, 0.f );
+	EXPECT_LT( smoke->transform.get_position().y(), -100.f ) << "煙の球が残ると、見えない壁として視線を遮り続ける";
+}
+
 TEST( ChaseSystemsTest, 投げる操作は_どの道具も同じで_見えた飛ぶ道のとおりに飛ぶ )
 {
 	for ( const auto item : { ChaseItem::Firework, ChaseItem::Smoke, ChaseItem::Slingshot } )
@@ -1152,15 +1166,14 @@ TEST( ChaseSystemsTest, 見られずに隠れていれば_目の前を調べら�
 	{
 		ChaseFixture f;
 		f.manager.add_system< HidingSystem >( 1, & f.time );
-		f.manager.add_system< EnemySearchSystem >( 2, & f.physics, & f.time );
+		core::nav::NavMesh navmesh;
+		f.manager.add_system< EnemySearchSystem >( 2, & f.physics, & f.time, & navmesh );
 		const Vector at = position_of( f.enemy );
 		auto& h = f.game().stage.hideouts.emplace_back();
 		h.exit = h.inside = { at.x(), 0.f, at.z() };
 		h.rect = { at.x() - 0.4f, at.z() - 0.4f, at.x() + 0.4f, at.z() + 0.4f };
 		auto g = f.game();
 		auto& enemy = g.enemies[ 0 ];
-		core::nav::NavMesh navmesh;
-		g.stage.navmesh = & navmesh;
 		g.player.hiding.phase = HidingComponent::Phase::Inside;
 		g.player.hiding.is_seen = is_seen;
 		enemy.alert.state = AlertState::Searching;
@@ -1493,6 +1506,28 @@ TEST( ChaseSystemsTest, 瓶は_石が1つ当たるとその瓶だけ割れて_�
 	f.run( 1, 3 );
 	EXPECT_TRUE( front->get_component< NoisePropComponent >()->is_broken );
 	EXPECT_FALSE( back->get_component< NoisePropComponent >()->is_broken );
+}
+
+TEST( ChaseSystemsTest, 植木鉢も_石が当たると_その場で割れて遠くまで聞こえる )
+{
+	ChaseFixture f;
+	f.manager.add_system< NoisePropSystem >( 1, & f.physics, & f.time );
+	auto* hit = add_noise_prop( f, NoisePropComponent::Kind::Pot, Vector( 0.f, 2.f, 5.f ) );
+	auto* side = add_noise_prop( f, NoisePropComponent::Kind::Pot, Vector( 0.6f, 2.f, 5.f ) );
+
+	auto* stone = f.create( Vector( 0.05f, 2.1f, 5.1f ) );
+	auto* item = stone->add_component< ThrownItemComponent >();
+	item->item = ChaseItem::Slingshot;
+	item->phase = ThrownItemComponent::Phase::Flying;
+	item->last_position = Vector( 0.f, 2.1f, 4.5f );
+	item->velocity = Vector( 0.f, 0.f, 40.f );
+	f.run( 1 );
+
+	EXPECT_TRUE( hit->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_TRUE( ChaseFixture::has_sound( hit, "pot-break" ) );
+	EXPECT_GT( hit->get_component< PerceivableComponent >()->noise_loudness, 1.3f );
+	EXPECT_FALSE( side->get_component< NoisePropComponent >()->is_broken );
+	EXPECT_LT( item->velocity.length(), 3.f );
 }
 
 TEST( ChaseSystemsTest, 空き缶は_長く押すほど遠くへ飛び_右クリックでやめられる )
@@ -1953,15 +1988,14 @@ TEST( ChaseSystemsTest, 高い所の鐘が鳴ると_動かない見張りは_持
 	f.manager.add_system< BellSystem >( 1, & f.time );
 	f.manager.add_system< PerceptionSystem >( 1, & f.physics );
 	f.manager.add_system< EnemySenseSystem >( 1, & f.physics, & f.time );
-	f.manager.add_system< EnemySearchSystem >( 1, & f.physics, & f.time );
+	core::nav::NavMesh navmesh;
+	f.manager.add_system< EnemySearchSystem >( 1, & f.physics, & f.time, & navmesh );
 	set_sentry( f, false );
 	auto* bell = f.create( Vector( 20.f, 12.f, 10.f ) );
 	bell->add_component< BellComponent >()->loudness = 3.6f;
 	bell->add_component< PerceivableComponent >()->is_minor = true;
 	bell->add_component< SoundComponent >();
 	auto g = f.game();
-	core::nav::NavMesh navmesh;
-	g.stage.navmesh = & navmesh;
 	auto& enemy = g.enemies[ 0 ];
 	enemy.pursuit.is_reachable = true;
 	g.player.transform.transform.set_position( Vector( 0.f, 0.f, -30.f ) );

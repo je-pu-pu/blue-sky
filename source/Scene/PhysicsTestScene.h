@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ClonedResources.h"
 #include "Scene.h"
 #include <core/graphics/Model.h>
 
@@ -41,6 +42,7 @@ protected:
 
 	/// 落とす球のモデル（色違いの 3 つ。ハンドルで持つ。以前はファイルの外の生ポインタの配列で、シーンを出ても残った）
 	std::array< core::graphics::ModelHandle, 3 > sphere_models_;
+	ClonedResources cloned_resources_{ get_graphics_manager() };		///< 上の球と、その色のシェーダー（シーンを出るときに解放する）
 	TransformComponent* camera_transform_ = nullptr;
 	CameraComponent* camera_component_ = nullptr;
 

@@ -19,16 +19,13 @@ RenderSystem::RenderSystem( core::graphics::GraphicsManager* graphics_manager, c
 	: graphics_manager_( graphics_manager )
 	, time_manager_( time_manager )
 	, screen_filter_( screen_filter )
-	// , render_result_texture_1_( get_graphics_manager()->create_render_target_texture( core::graphics::PixelFormat::R8_UINT ) )
-	, render_result_texture_1_( get_graphics_manager()->create_render_target_texture() )
-	, render_result_texture_2_( get_graphics_manager()->create_render_target_texture() )
+	, render_result_texture_( get_graphics_manager()->create_render_target_texture() )
 	, instance_buffer_( get_graphics_manager()->create_instance_buffer() )
 	, object_constant_buffer_( get_graphics_manager()->create_constant_buffer( sizeof( core::ObjectConstantBufferData ), core::ObjectConstantBuffer::SLOT, core::graphics::ConstantBufferUsage::DYNAMIC ) )	// 描画ごとに書き換える
-	, noise_shader_( get_graphics_manager()->get_shader_handle( "post_effect_noise" ) )
 	, instanced_shader_( get_graphics_manager()->get_shader_handle( "lit_instanced" ) )
 	, beat_pulse_shader_( get_graphics_manager()->get_shader_handle( "post_effect_beat_pulse" ) )
 {
-	if ( noise_shader_.is_null() || beat_pulse_shader_.is_null() )
+	if ( beat_pulse_shader_.is_null() )
 	{
 		// 以前は毎フレーム引いて、無ければ落ちていた。今は無いものを使わずに描く
 		std::cout << "[RenderSystem] ポストエフェクトのシェーダーがありません（setup_default_shaders の前に作った）。ポストエフェクトを使わずに描きます" << std::endl;	// core は debug_log を知らない。GameMain が debug_log へ流す
@@ -90,13 +87,6 @@ bool RenderSystem::is_in_range( const TransformComponent& transform, const Vecto
 
 void RenderSystem::update()
 {
-	auto* noise_shader = resolve_shader( noise_shader_ );
-
-	if ( noise_shader )
-	{
-		noise_shader->set_float( "offset", time_manager_->get_total_elapsed_time() );
-	}
-
 	get_graphics_manager()->setup_rendering();
 
 	core::graphics::Shader* beat_pulse_shader = resolve_shader( beat_pulse_shader_ );
@@ -104,8 +94,8 @@ void RenderSystem::update()
 
 	if ( is_post_effect_enabled )
 	{
-		render_result_texture_1_->clear();
-		get_graphics_manager()->set_render_target( render_result_texture_1_.get() );
+		render_result_texture_->clear();
+		get_graphics_manager()->set_render_target( render_result_texture_.get() );
 	}
 
 	get_graphics_manager()->render_background();
@@ -122,7 +112,7 @@ void RenderSystem::update()
 		auto* transform = std::get< TransformComponent* >( i.second );
 		auto* model_component = std::get< ModelComponent* >( i.second );
 
-		if ( ! is_in_range( * transform, camera_position, camera_forward, culling_distance_ ) )
+		if ( ! is_in_range( * transform, camera_position, camera_forward, CULLING_DISTANCE ) )
 		{
 			continue;
 		}
@@ -201,42 +191,13 @@ void RenderSystem::update()
 
 		if ( auto* target = screen_filter_ ? screen_filter_->get_input_target() : nullptr )
 		{
-			get_graphics_manager()->render_post_effect( render_result_texture_1_.get(), target );
+			get_graphics_manager()->render_post_effect( render_result_texture_.get(), target );
 		}
 		else
 		{
-			get_graphics_manager()->render_post_effect( render_result_texture_1_.get() ); // 直接バックバッファへ
+			get_graphics_manager()->render_post_effect( render_result_texture_.get() ); // 直接バックバッファへ
 		}
 
-
-		/*
-		get_graphics_manager()->set_post_effect_shader( get_graphics_manager()->get_shader( "post_effect_hand_drawing" ) );
-		get_graphics_manager()->render_post_effect( render_result_texture_2_.get() );
-		*/
-
-		// get_graphics_manager()->set_post_effect_shader( get_graphics_manager()->get_shader( "post_effect_id_to_color" ) );
-		// get_graphics_manager()->render_post_effect( render_result_texture_1_.get(), render_result_texture_2_.get() );
-
-		// get_graphics_manager()->set_post_effect_shader( get_graphics_manager()->get_shader( "post_effect_hand_drawing" ) );
-
-		// ノイズシェーダーは無効化
-		// noise_shader->set_texture_at( 1, get_graphics_manager()->load_texture( "media/texture/noise.png" ) );
-		// get_graphics_manager()->set_post_effect_shader( noise_shader );
-		// get_graphics_manager()->render_post_effect( render_result_texture_2_.get() );
-	}
-
-	// get_graphics_manager()->render_fader();
-	// get_graphics_manager()->render_debug_bullet();
-	
-	// ImGUI によるシェーダーパラメター変更用 UI の自動描画
-	if ( noise_shader )
-	{
-		noise_shader->render_parameter_gui();
-	}
-
-	if ( beat_pulse_shader )
-	{
-		beat_pulse_shader->render_parameter_gui();
 	}
 }
 

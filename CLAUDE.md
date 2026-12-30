@@ -82,7 +82,7 @@ extern/common, game, win  ← 基盤層
   - コンポーネントはデータだけ（`std::function` や、処理を持つオブジェクトへのポインターを持たない）。System は物の種類ごとではなく働きごとに作り、ゲームの状態を持たない（持ってよいのはサービスへの参照・作業用の一覧・描画の資源）
   - 音は `sound_request::play( entity, "名前" )` で頼む（`SoundComponent` に書き、`SoundSystem` が鳴らす）。スイッチで起きるステージの動きは `StageActionComponent` に書かれ、シーンが行う
   - 値を読むだけなら部品を直接読む（`find( id )->get_component< T >()`）
-  - 1 つの物への操作（置く・跳ぶ・拾う など）は、部品を包む小さな窓口に置く : `ecs::EntityObject`・`PlayerObject`・`PlayerInventoryObject`・`move_to_target::`
+  - 1 つの物への操作（置く・跳ぶ・拾う など）は、部品を包む小さな窓口に置く : `ecs::EntityObject`・`PlayerObject`・`PlayerInventoryObject`・`move_to_target::`。物の種類ごとの決まり（やり直す・死なせる・目標地点に着いた）は `ecs::object_rules::` に置く
 - **本編の更新の順** : 段階の番号 `blue_sky/ecs/SystemPhase.h` を System の優先度にする。シーンは `ObjectUpdater`（`EntityManager::update( 最初, 最後 )` を段階の名前で呼ぶだけ）で、物理・カメラ・ゴールの判定を挟みながら段階を進める。当たりの決まりは `blue_sky/ecs/ContactRules.h`
 - **System の `update()` で動かない例外** : `ObjectRenderDataSystem`（描く一覧・カリング・定数の書き込み）は描く側の持ち物で、影とカメラの範囲が決まった後に GraphicsManager が呼ぶ
 
@@ -93,7 +93,7 @@ auto* entity = get_entity_manager()->create_entity();
 auto* transform = entity->add_component< TransformComponent >();
 // システムは必要なものをコンストラクタで受け取る（priority の後の引数が渡る。シーンの中なら近道で得る）
 get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), get_time_manager() );
-// 描く System（is_render_system）は update() ではなく、シーンの render() で get_entity_manager()->render() から動く
+// 描く System は、優先度を core::ecs::RENDER_PRIORITY 以上にする。update() ではなく、シーンの render() で get_entity_manager()->render() から動く
 ```
 
 ### ステージ
@@ -201,7 +201,7 @@ get_entity_manager()->add_system< RenderSystem >( 1000, get_graphics_manager(), 
 - 遊びながら作業を進める : 遊ぶ人の起動には `pwsh tools/play/play.ps1`（`-Configuration Release`・`-Scene`・`-Stage`・`-Style`）を使う。exe と素材の写しを `source/.build/play/` に作って起動するので、遊んでいる間もビルドと素材の作り直しができる。`BLUE_SKY_BACKGROUND=1` で起動したものは、遊んでいる窓と同時に動かせる（ミューテックスの名前が別。裏どうしは 1 つだけ）
 - 手描き風の表現 : 本編に `BLUE_SKY_STYLE=pencil`・`ink`・`watercolor`（テクスチャの細部を残す版は `pencil_detail`・`ink_detail`・`watercolor_detail`、筆で塗る `paint`・`focus`、筆を 1 本ずつ描く `stroke`・`stroke_lag`・水彩の版の `stroke_watercolor`・動画を撮るための太い輪郭の `stroke_outline`（F6 では選べない））を付けると、その表現を掛けて起動する（本編の中では F6 で切り替え、F7 で調整の窓。記録は doc/手描き風の表現の検証.md）
 
-- 追いかけっこのステージ : `BLUE_SKY_START_SCENE=enemy_ai_test_chase`（26m 四方）・`enemy_ai_test_chase_large`（100m 四方）。遊んでいる間は F8 で行き来する。コンポーネントと System は `component/chase`・`system/chase`（順は `ChasePhase.h`）、100m の配置は `source/media/chase/large.toml`（ビルドせずに直せる。書き方は `doc/追いかけっこのステージの書き方.md`）、26m は `source/Scene/ChaseStageLayout.h`、絵は `tools/chase_assets`。100m に手描き風の `stroke` を掛けるときは Release 版で（Debug 版は約 15fps）
+- 追いかけっこのステージ : `BLUE_SKY_START_SCENE=enemy_ai_test_chase`（26m 四方）・`enemy_ai_test_chase_large`（100m 四方）。遊んでいる間は F8 で行き来する。コンポーネントと System は `component/chase`・`system/chase`（順は `ChasePhase.h`）、100m の配置は `source/media/chase/large.toml`（ビルドせずに直せる。書き方は `doc/追いかけっこのステージの書き方.md`）、26m は `source/blue_sky/chase/ChaseStageLayout.cpp`、絵は `tools/chase_assets`。100m に手描き風の `stroke` を掛けるときは Release 版で（Debug 版は約 15fps）
 - 2012 年の canvas-3d の再現 : `BLUE_SKY_START_SCENE=canvas_3d`・`BLUE_SKY_START_STAGE=blue-sky-building-12`（`media/canvas_3d` の名前。後ろに `:run1`・`:run2` で筆の走りすぎ）。F7 で調整の窓
 
 ## Python ツール / 検証ハーネス (tools/)

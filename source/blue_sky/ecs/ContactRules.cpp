@@ -1,5 +1,6 @@
 #include "ContactRules.h"
 
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/EntityObject.h>
 #include <blue_sky/ecs/SoundRequest.h>
@@ -77,7 +78,7 @@ void on_collide_with_player( core::ecs::Entity& player, core::ecs::Entity& entit
 		if ( inventory.pick_up( pickup->kind ) )
 		{
 			EntityObject picked( & entity );
-			picked.kill();
+			object_rules::kill( entity );
 
 			if ( pickup->disable_contact_on_pickup && picked.get_rigid_body() )
 			{
@@ -91,7 +92,7 @@ void on_collide_with_player( core::ecs::Entity& player, core::ecs::Entity& entit
 	{
 		if ( inventory.pick_stone( GameObjectRef( entity.get_entity_manager(), nullptr, static_cast< core::ecs::EntityId >( entity.get_id() ) ) ) )
 		{
-			EntityObject( & entity ).kill();
+			object_rules::kill( entity );
 		}
 	}
 
@@ -162,7 +163,7 @@ void on_collide( core::ecs::Entity& a, core::ecs::Entity& b )
 		}
 
 		EntityObject object( & balloon );
-		object.kill();
+		object_rules::kill( balloon );
 		sound_request::play( object.get_entity(), "balloon-burst" );
 
 		return true;

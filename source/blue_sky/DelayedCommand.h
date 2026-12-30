@@ -56,7 +56,6 @@ public:
 	}
 
 	float_t get_interval() const { return interval_; }
-	int_t get_loop_count() const { return loop_count_; }
 	const stage::Action& get_action() const { return action_; }
 
 

@@ -140,12 +140,12 @@ protected:
 	void play_sound( const char*, bool = false, bool = true ) const;
 	void stop_sound( const char* ) const;
 
+	/// 3D の音を聞く位置と向きを、見ている人の目に合わせる（毎フレーム呼ぶ）
+	void set_sound_listener( const Transform& transform, const Vector& eye_offset ) const;
+
 	void update_constant_buffer_for_sprite_frame( int line_type, float_t drawing_accent_scale = 1.f );
 	
 	void bind_all_render_data() const;
-	void bind_game_render_data() const;
-	void bind_frame_render_data() const;
-	void bind_shared_object_render_data() const;
 
 	void render_technique( const char_t*, std::function< void() > ) const;
 	void render_fader() const;

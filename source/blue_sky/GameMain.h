@@ -193,6 +193,31 @@ private:
 	/// シーンの持ち物（SceneStack）を作る。シーンを作る・片付ける・画面に出す仕事を渡す
 	void create_scene_stack();
 
+	// --- 起動時の組み立て（コンストラクタが、この順に 1 回ずつ呼ぶ） ---
+	/// Direct3D と、シェーダーの読み直し
+	void create_direct_3d();
+
+	/// imgui（開発用の窓）
+	void create_imgui();
+
+	/// 入力
+	void create_input();
+
+	/// VR と、物理のデバッグ表示
+	void create_debug_draw();
+
+	/// 描画の窓口と、代わりのフォント
+	void create_graphics_manager();
+
+	/// 音
+	void create_sound();
+
+	/// ゲーム設定を読み、反映する
+	void load_settings();
+
+	/// UI の文字列と見た目
+	void load_ui_theme();
+
 public:
 	explicit GameMain( App& app );
 	virtual ~GameMain() override;

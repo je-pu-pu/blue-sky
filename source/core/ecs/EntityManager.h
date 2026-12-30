@@ -13,6 +13,7 @@
 #include <memory>
 #include <tuple>
 #include <algorithm>
+#include <limits>
 
 namespace core::ecs
 {
@@ -350,20 +351,14 @@ public:
 	 * EntityManager に追加されている全ての System を実行する
 	 *
 	 */
-	/// 描く System 以外を、優先度の順に動かす（シーンの update() から呼ぶ）
+	/// 更新の段階（優先度が RENDER_PRIORITY より小さい）の System を、優先度の順に動かす（シーンの update() から呼ぶ）
 	void update()
 	{
-		for ( auto& s : system_list_ )
-		{
-			if ( ! s->is_render_system() )
-			{
-				s->update();
-			}
-		}
+		update( std::numeric_limits< int >::min(), RENDER_PRIORITY - 1 );
 	}
 
 	/**
-	 * 描く System 以外のうち、優先度が first_priority 〜 last_priority のものだけを、優先度の順に動かす
+	 * 優先度が first_priority 〜 last_priority のものだけを、優先度の順に動かす
 	 *
 	 * フレームの途中に System でない仕事（物理を進める・カメラを動かす など）を挟むシーンが、段階ごとに分けて動かすのに使う
 	 *
@@ -374,7 +369,7 @@ public:
 	{
 		for ( auto& s : system_list_ )
 		{
-			if ( ! s->is_render_system() && s->get_priority() >= first_priority && s->get_priority() <= last_priority )
+			if ( s->get_priority() >= first_priority && s->get_priority() <= last_priority )
 			{
 				s->update();
 				after( * s );
@@ -387,16 +382,10 @@ public:
 		update( first_priority, last_priority, [] ( const BaseSystem& ) { } );
 	}
 
-	/// 描く System（is_render_system）を、優先度の順に動かす（シーンの render() から呼ぶ。画面のクリアの後）
+	/// 描く段階（優先度が RENDER_PRIORITY 以上）の System を、優先度の順に動かす（シーンの render() から呼ぶ。画面のクリアの後）
 	void render()
 	{
-		for ( auto& s : system_list_ )
-		{
-			if ( s->is_render_system() )
-			{
-				s->update();
-			}
-		}
+		update( RENDER_PRIORITY, std::numeric_limits< int >::max() );
 	}
 
 	/**

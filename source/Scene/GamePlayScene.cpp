@@ -1160,8 +1160,12 @@ void GamePlayScene::debug_log_actors()
 
 void GamePlayScene::update_clear()
 {
+	// 音が読めなかったときは、位置 0 のまま動かし、画面が暗くなったら次へ進む
+	Sound* fin_sound = get_sound_manager()->get_sound( "fin" );
+	const auto fin_position = fin_sound ? fin_sound->get_current_position() : 0.f;
+
 	Vector target_position = goal_.get_location();
-	target_position.set_z( target_position.z() - get_goal_camera_z_offset() + get_sound_manager()->get_sound( "fin" )->get_current_position() * get_goal_camera_z_speed() );
+	target_position.set_z( target_position.z() - get_goal_camera_z_offset() + fin_position * get_goal_camera_z_speed() );
 
 	get_player_ref().set_location( get_player_object().get_location() * ( 1.f - get_goal_position_lerp() ) + target_position * get_goal_position_lerp() );
 	get_player_actor().set_direction_degree( 0.f );
@@ -1171,22 +1175,14 @@ void GamePlayScene::update_clear()
 
 	get_fader()->fade_out( get_fade_speed_clear() );
 
-	Sound* fin_sound = get_sound_manager()->get_sound( "fin" );
-
-	if ( fin_sound )
+	if ( Sound* door_sound = get_sound_manager()->get_sound( "door" ); fin_sound && door_sound && fin_position >= get_door_sound_start() && fin_position <= get_door_sound_end() && ! door_sound->is_playing() )
 	{
-		if (
-			fin_sound->get_current_position() >= get_door_sound_start() &&
-			fin_sound->get_current_position() <= get_door_sound_end() &&
-			get_sound_manager()->get_sound( "door" ) && ! get_sound_manager()->get_sound( "door" )->is_playing() )
-		{
-			get_sound_manager()->get_sound( "door" )->play( false );
-		}
+		door_sound->play( false );
+	}
 
-		if ( ! fin_sound->is_playing() )
-		{
-			go_to_next_scene();
-		}
+	if ( fin_sound ? ! fin_sound->is_playing() : get_fader()->is_full_out() )
+	{
+		go_to_next_scene();
 	}
 }
 

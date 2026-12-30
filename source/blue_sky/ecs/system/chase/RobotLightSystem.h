@@ -20,7 +20,6 @@ class RobotLightSystem : public core::ecs::System< ChaseStageComponent, ChaseRun
 public:
 	RobotLightSystem( graphics::GraphicsManager* graphics_manager, core::physics::PhysicsManager* physics_manager ) : graphics_manager_( graphics_manager ), physics_manager_( physics_manager ) { }
 
-	bool is_render_system() const override { return true; }
 	void update() override;
 
 private:

@@ -7,6 +7,7 @@
 #include <d3d11.h>
 
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <memory>
 
@@ -59,6 +60,8 @@ private:
 
 	// 以前は生ポインタで、コンストラクタの途中で例外が出る（スワップチェーンを作れない など）とデバイスがリークしていた
 	com_ptr< ID3D11Device >			device_;				///< Direct3D 11 Device
+	com_ptr< ID3D11InfoQueue >		info_queue_;				///< 検査機能の知らせ（検査機能を使わないときは空）
+	std::unordered_set< std::string >	logged_debug_messages_;	///< ログに出した知らせ（同じ文は 1 回だけ出す）
 	com_ptr< ID3D11DeviceContext >	immediate_context_;		///< Direct3D 11 Device Context
 	com_ptr< IDXGISwapChain >		swap_chain_;			///< Direct3D 11 Swap Chain
 
@@ -83,6 +86,7 @@ private:
 	std::unique_ptr< Effect >	effect_;
 
 	void create_device( bool is_debug_layer_enabled );
+	void log_debug_messages();
 	
 	void create_swap_chain( IDXGIFactory1*, HWND, uint_t, uint_t, int, int );
 	
@@ -112,6 +116,8 @@ public:
 	void setup_sprite( const core::graphics::GraphicsManager* graphics_manager );
 
 	/// メッシュの頂点（位置 float3・法線 float3・UV float2）の中の UV の位置（バイト）。入力レイアウト "2d" が法線を読み飛ばすのに使う
+	static constexpr UINT TEXTURE_SLOT_COUNT = 10;		///< シェーダーがテクスチャに使う番号の数（t0〜t9。t10 より後は、物体ごとのデータの入れ物）
+
 	static constexpr UINT mesh_vertex_tex_coord_offset = sizeof( float ) * 6;
 
 	void create_default_input_layout();
@@ -173,6 +179,9 @@ public:
 	/// バックバッファ（今のフレームの描画結果）を PNG に保存する（開発用。画面がロック中でも描画結果を確かめられる）
 	bool save_back_buffer_to_png( const wchar_t* file_name );
 
+	/// 描画先と深度を結ぶ（読む側に残った同じテクスチャは外す）
+	void bind_render_targets( ID3D11RenderTargetView*, ID3D11DepthStencilView* );
+
 	void set_render_target( RenderTargetTexture* );
 	void set_render_target( BackBufferTexture* );
 
@@ -233,7 +242,6 @@ public:
 
 	BackBufferTexture* get_back_buffer_texture() { return back_buffer_texture_.get(); }
 
-	void resolve_depth_texture();
 	Texture* get_depth_texture() { return depth_texture_.get(); }
 
 	/** BAD functions */

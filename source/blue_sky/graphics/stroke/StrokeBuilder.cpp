@@ -222,16 +222,42 @@ void limit_by_edges( const Face& face, const Float3& center, const Float3& direc
 	}
 }
 
-} // namespace
-
-std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& source, const StrokeOptions& options )
+/// 0〜1 の乱数（種を決めておき、同じ形からはいつも同じ筆を作る）
+class Random
 {
-	std::vector< Stroke > strokes;
+public:
+	explicit Random( unsigned int seed ) : engine_( seed ) { }
 
-	// 頂点をまとめ、つぶれた三角形を除く
+	float operator () () { return unit_( engine_ ); }
+
+private:
+	std::mt19937 engine_;
+	std::uniform_real_distribution< float > unit_ { 0.f, 1.f };
+};
+
+/// 筆を置く表面 : 頂点をまとめた三角形と、つながった同じ向きの面
+struct Surface
+{
 	std::vector< Triangle > triangles;
-	std::map< PositionKey, int > vertex_map;
+	std::vector< Face > faces;
+	std::map< std::pair< int, int >, std::vector< int > > edge_map;		///< 辺（両端の頂点の番号）→ それを使う三角形
 	float total_area = 0.f;
+	float extent = 0.f;		///< 全体の大きさ（囲む箱の対角線）
+};
+
+/// 太さの段
+struct Levels
+{
+	float finest;			///< いちばん細い段の幅
+	int count;				///< 段の数（1 段ごとに幅が 2 倍）
+	float stroke_area;		///< 幅 1 の筆 1 本が受け持つ広さ
+};
+
+/// 頂点をまとめ、つぶれた三角形を除く
+Surface merge_vertices( const std::vector< SurfaceTriangle >& source )
+{
+	Surface surface;
+	std::map< PositionKey, int > vertex_map;
 	Float3 lower { 1e30f, 1e30f, 1e30f }, upper { -1e30f, -1e30f, -1e30f };
 
 	for ( const auto& s : source )
@@ -268,17 +294,21 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 			}
 		}
 
-		total_area += t.area;
-		triangles.push_back( t );
+		surface.total_area += t.area;
+		surface.triangles.push_back( t );
 	}
 
-	if ( triangles.empty() )
-	{
-		return strokes;
-	}
+	surface.extent = length( upper - lower );
 
-	// 辺を共有する、向きの近い三角形を 1 つの面にまとめる
-	std::map< std::pair< int, int >, std::vector< int > > edge_map;
+	return surface;
+}
+
+/// 辺を共有する、向きの近い三角形を 1 つの面にまとめる
+void group_faces( Surface& surface )
+{
+	auto& triangles = surface.triangles;
+	auto& faces = surface.faces;
+	auto& edge_map = surface.edge_map;
 
 	for ( int i = 0; i < static_cast< int >( triangles.size() ); ++i )
 	{
@@ -303,10 +333,6 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 		}
 	}
 
-	std::mt19937 random( 20121224 );
-	std::uniform_real_distribution< float > unit( 0.f, 1.f );
-
-	std::vector< Face > faces;
 	std::map< int, int > face_map;
 
 	for ( int i = 0; i < static_cast< int >( triangles.size() ); ++i )
@@ -324,32 +350,66 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 		Face& face = faces[ f->second ];
 		face.is_planar = face.is_planar && dot( face.normal, triangles[ i ].normal ) > 0.97f;
 	}
+}
 
-	// 面の端（同じ面の中では 1 回しか使われない辺）。折れていれば輪郭の線も引く
-	for ( const auto& [ key, users ] : edge_map )
+/// 辺の両端の位置
+std::pair< Float3, Float3 > get_edge_ends( const Triangle& triangle, const std::pair< int, int >& key )
+{
+	Float3 a { }, b { };
+
+	for ( int n = 0; n < 3; ++n )
 	{
-		Float3 a { }, b { };
+		if ( triangle.vertex[ n ] == key.first ) { a = triangle.p[ n ]; }
+		if ( triangle.vertex[ n ] == key.second ) { b = triangle.p[ n ]; }
+	}
 
-		for ( int n = 0; n < 3; ++n )
+	return { a, b };
+}
+
+/// 面の端の辺か（その面の中では、1 つの三角形だけが使う）
+bool is_face_edge( const Surface& surface, const std::vector< int >& users, int face )
+{
+	return std::count_if( users.begin(), users.end(), [&] ( int j ) { return surface.triangles[ j ].face == face; } ) == 1;
+}
+
+/// 面の端の辺を集め、面ごとに筆の向きを決める
+void set_up_faces( Surface& surface )
+{
+	for ( const auto& [ key, users ] : surface.edge_map )
+	{
+		const auto ends = get_edge_ends( surface.triangles[ users[ 0 ] ], key );
+
+		for ( const int i : users )
 		{
-			if ( triangles[ users[ 0 ] ].vertex[ n ] == key.first ) { a = triangles[ users[ 0 ] ].p[ n ]; }
-			if ( triangles[ users[ 0 ] ].vertex[ n ] == key.second ) { b = triangles[ users[ 0 ] ].p[ n ]; }
+			const int face = surface.triangles[ i ].face;
+
+			if ( is_face_edge( surface, users, face ) )
+			{
+				surface.faces[ face ].edges.push_back( ends );
+			}
 		}
+	}
+
+	for ( auto& face : surface.faces )
+	{
+		face.angle = choose_angle( face );
+	}
+}
+
+/// 輪郭の線 : 面の端と、折れ目に引く
+void add_outlines( std::vector< Stroke >& strokes, const Surface& surface, const StrokeOptions& options, Random& random )
+{
+	for ( const auto& [ key, users ] : surface.edge_map )
+	{
+		const auto [ a, b ] = get_edge_ends( surface.triangles[ users[ 0 ] ], key );
 
 		Float3 normal { 0.f, 0.f, 0.f };
 		bool is_crease = users.size() == 1;
 
 		for ( const int i : users )
 		{
-			const int face = triangles[ i ].face;
-
-			if ( std::count_if( users.begin(), users.end(), [&] ( int j ) { return triangles[ j ].face == face; } ) == 1 )
-			{
-				faces[ face ].edges.emplace_back( a, b );
-			}
-
-			normal = normal + triangles[ i ].normal;
-			is_crease = is_crease || dot( triangles[ i ].normal, triangles[ users[ 0 ] ].normal ) < 0.8f;
+			normal = normal + surface.triangles[ i ].normal;
+			is_crease = is_crease || dot( surface.triangles[ i ].normal, surface.triangles[ users[ 0 ] ].normal ) < 0.8f;
 		}
 
 		const float edge_length = length( b - a );
@@ -363,76 +423,78 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 		const int count = std::max( 1, static_cast< int >( std::ceil( edge_length / options.line_segment ) ) );
 		const float half = edge_length / count * 0.5f;
 		const Float3 direction = normalize( b - a );
-		const Float3 line_normal = length( normal ) > 0.01f ? normalize( normal ) : triangles[ users[ 0 ] ].normal;
+		const Float3 line_normal = length( normal ) > 0.01f ? normalize( normal ) : surface.triangles[ users[ 0 ] ].normal;
 
 		for ( int n = 0; n < count; ++n )
 		{
 			const Float3 center = a + direction * ( half * ( 2 * n + 1 ) );
-			strokes.push_back( make_stroke( center, line_normal, direction, half * 1.06f + std::min( 0.03f, half * 0.1f ), 0.01f, unit( random ), KIND_LINE ) );
+			strokes.push_back( make_stroke( center, line_normal, direction, half * 1.06f + std::min( 0.03f, half * 0.1f ), 0.01f, random(), KIND_LINE ) );
 
 			// 引き直した 2 本目（ところどころ）
-			if ( unit( random ) < 0.55f )
+			if ( random() < 0.55f )
 			{
-				strokes.push_back( make_stroke( center + direction * ( ( unit( random ) - 0.5f ) * half * 0.3f ), line_normal, direction, half * ( 0.7f + 0.4f * unit( random ) ), 0.007f, unit( random ), KIND_LINE ) );
+				strokes.push_back( make_stroke( center + direction * ( ( random() - 0.5f ) * half * 0.3f ), line_normal, direction, half * ( 0.7f + 0.4f * random() ), 0.007f, random(), KIND_LINE ) );
 			}
 		}
 	}
+}
 
-	for ( auto& face : faces )
+/// 太さの段を決める : 小さな物は細い筆から、広い物は数が上限に収まる太さから
+Levels choose_levels( const Surface& surface, const StrokeOptions& options )
+{
+	const float stroke_area = options.aspect * 0.7f / options.coverage;
+
+	float finest = std::min( options.finest_width, surface.extent * 0.06f );
+	finest = std::max( finest, std::sqrt( surface.total_area * 1.84f / ( stroke_area * static_cast< float >( std::max< std::size_t >( options.max_stroke_count, 1 ) ) ) ) );
+
+	const float coarsest = std::max( finest, std::min( options.coarsest_width, surface.extent * 0.2f ) );
+
+	return { finest, 1 + static_cast< int >( std::floor( std::log2( coarsest / finest ) + 0.001f ) ), stroke_area };
+}
+
+/// 塗りの筆 : 太い段から順に、面を敷き詰める
+void add_fills( std::vector< Stroke >& strokes, const Surface& surface, const Levels& levels, const StrokeOptions& options, Random& random )
+{
+	for ( int level = levels.count - 1; level >= 0; --level )
 	{
-		face.angle = choose_angle( face );
-	}
+		const float width = levels.finest * std::exp2( static_cast< float >( level ) );
+		const Kind kind = static_cast< Kind >( ( level == 0 ? KIND_FILL_FINEST : 0 ) | ( level == levels.count - 1 ? KIND_FILL_COARSEST : 0 ) );
+		float carry = random();	// 端数は次の三角形へ送る（小さな三角形が並ぶ所でも、全体の数が合うように）
 
-	// 太さの段を決める : 小さな物は細い筆から、広い物は数が上限に収まる太さから
-	const float extent = length( upper - lower );
-	const float stroke_area = options.aspect * 0.7f / options.coverage;		// 幅 1 の筆 1 本が受け持つ広さ
-
-	float finest = std::min( options.finest_width, extent * 0.06f );
-	finest = std::max( finest, std::sqrt( total_area * 1.84f / ( stroke_area * static_cast< float >( std::max< std::size_t >( options.max_stroke_count, 1 ) ) ) ) );
-
-	const float coarsest = std::max( finest, std::min( options.coarsest_width, extent * 0.2f ) );
-	const int level_count = 1 + static_cast< int >( std::floor( std::log2( coarsest / finest ) + 0.001f ) );
-
-	for ( int level = level_count - 1; level >= 0; --level )
-	{
-		const float width = finest * std::exp2( static_cast< float >( level ) );
-		const Kind kind = static_cast< Kind >( ( level == 0 ? KIND_FILL_FINEST : 0 ) | ( level == level_count - 1 ? KIND_FILL_COARSEST : 0 ) );
-		float carry = unit( random );	// 端数は次の三角形へ送る（小さな三角形が並ぶ所でも、全体の数が合うように）
-
-		for ( const auto& t : triangles )
+		for ( const auto& t : surface.triangles )
 		{
-			const Face& face = faces[ t.face ];
-			carry += t.area / ( stroke_area * width * width ) * ( level == 0 ? 1.5f : 1.f );
+			const Face& face = surface.faces[ t.face ];
+			carry += t.area / ( levels.stroke_area * width * width ) * ( level == 0 ? 1.5f : 1.f );
 
 			const Float3 u = get_tangent( t.normal );
 			const Float3 v = cross( t.normal, u );
 
 			for ( ; carry >= 1.f; carry -= 1.f )
 			{
-				float r1 = unit( random ), r2 = unit( random );
+				float r1 = random(), r2 = random();
 				if ( r1 + r2 > 1.f ) { r1 = 1.f - r1; r2 = 1.f - r2; }
 
 				Float3 center = t.p[ 0 ] + ( t.p[ 1 ] - t.p[ 0 ] ) * r1 + ( t.p[ 2 ] - t.p[ 0 ] ) * r2;
 
 				// 面の向きに沿わせ、たまに斜めに置く（そろいすぎると機械で引いたように見える）
-				const float angle = face.angle + ( unit( random ) - 0.5f ) * ( unit( random ) < 0.08f ? 1.2f : 0.5f );
+				const float angle = face.angle + ( random() - 0.5f ) * ( random() < 0.08f ? 1.2f : 0.5f );
 				Float3 direction = u * std::cos( angle ) + v * std::sin( angle );
 
 				// 面の端の近くは、端に沿って縁取る
 				Float3 edge;
 
-				if ( find_near_edge( face, center, width * 1.2f, edge ) && unit( random ) < 0.75f )
+				if ( find_near_edge( face, center, width * 1.2f, edge ) && random() < 0.75f )
 				{
-					const float tilt = ( unit( random ) - 0.5f ) * 0.2f;
+					const float tilt = ( random() - 0.5f ) * 0.2f;
 					direction = edge * std::cos( tilt ) + cross( t.normal, edge ) * std::sin( tilt );
 				}
 
 				direction = normalize( direction - t.normal * dot( direction, t.normal ) );
 				const Float3 side = cross( t.normal, direction );
 
-				const float half_length = width * options.aspect * 0.5f * ( 0.7f + 0.6f * unit( random ) );
-				const float half_width = width * 0.5f * ( 0.8f + 0.4f * unit( random ) );
-				const float overhang = std::min( width, 0.12f ) * options.overhang * unit( random );
+				const float half_length = width * options.aspect * 0.5f * ( 0.7f + 0.6f * random() );
+				const float half_width = width * 0.5f * ( 0.8f + 0.4f * random() );
+				const float overhang = std::min( width, 0.12f ) * options.overhang * random();
 
 				float reach[ 4 ] = { half_length, half_length, half_width, half_width };
 				limit_by_edges( face, center, direction, side, reach );
@@ -444,24 +506,24 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 
 				center = center + direction * ( ( reach[ 0 ] - reach[ 1 ] ) * 0.5f ) + side * ( ( reach[ 2 ] - reach[ 3 ] ) * 0.5f );
 
-				strokes.push_back( make_stroke( center, t.normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, ( reach[ 2 ] + reach[ 3 ] ) * 0.5f, unit( random ), kind ) );
+				strokes.push_back( make_stroke( center, t.normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, ( reach[ 2 ] + reach[ 3 ] ) * 0.5f, random(), kind ) );
 				strokes.back().normal[ 3 ] = pack_width( width );
 			}
 		}
 	}
+}
 
-	// 走りすぎる筆 : 塗りの筆より長く、面の端まで来たらそこを終点にする（そこから先へ走りすぎるのは stroke.hlsl の gs_stroke_line）。
-	// 乱数を分けて、塗りの筆の置き方を変えない
-	std::mt19937 run_random( 20121225 );
-
-	for ( int level = level_count - 1; level >= 0; --level )
+/// 走りすぎる筆 : 塗りの筆より長く、面の端まで来たらそこを終点にする（そこから先へ走りすぎるのは stroke.hlsl の gs_stroke_line）
+void add_runs( std::vector< Stroke >& strokes, const Surface& surface, const Levels& levels, const StrokeOptions& options, Random& random )
+{
+	for ( int level = levels.count - 1; level >= 0; --level )
 	{
-		const float width = finest * std::exp2( static_cast< float >( level ) );
-		const Kind kind = static_cast< Kind >( KIND_RUN | ( level == 0 ? KIND_FILL_FINEST : 0 ) | ( level == level_count - 1 ? KIND_FILL_COARSEST : 0 ) );
+		const float width = levels.finest * std::exp2( static_cast< float >( level ) );
+		const Kind kind = static_cast< Kind >( KIND_RUN | ( level == 0 ? KIND_FILL_FINEST : 0 ) | ( level == levels.count - 1 ? KIND_FILL_COARSEST : 0 ) );
 
 		const auto add_run = [&] ( const Face& face, const Float3& normal, const Float3& center, const Float3& direction )
 		{
-			const float half_length = width * options.aspect * ( 1.f + unit( run_random ) );
+			const float half_length = width * options.aspect * ( 1.f + random() );
 			float reach[ 4 ] = { half_length, half_length, width, width };
 			limit_by_edges( face, center, direction, cross( normal, direction ), reach );
 
@@ -470,35 +532,35 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 				return;		// 面が狭くて、筆を走らせられない
 			}
 
-			strokes.push_back( make_stroke( center + direction * ( ( reach[ 0 ] - reach[ 1 ] ) * 0.5f ), normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, width * 0.5f, unit( run_random ), kind ) );
+			strokes.push_back( make_stroke( center + direction * ( ( reach[ 0 ] - reach[ 1 ] ) * 0.5f ), normal, direction, ( reach[ 0 ] + reach[ 1 ] ) * 0.5f, width * 0.5f, random(), kind ) );
 			strokes.back().normal[ 3 ] = pack_width( width );
 		};
 
 		float carry = 0.f;
 
-		for ( const auto& t : triangles )
+		for ( const auto& t : surface.triangles )
 		{
-			const Face& face = faces[ t.face ];
+			const Face& face = surface.faces[ t.face ];
 			const Float3 u = get_tangent( t.normal );
 			const Float3 v = cross( t.normal, u );
 
-			carry += t.area / ( stroke_area * width * width ) * options.run_density;
+			carry += t.area / ( levels.stroke_area * width * width ) * options.run_density;
 
 			for ( ; carry >= 1.f; carry -= 1.f )
 			{
-				float r1 = unit( run_random ), r2 = unit( run_random );
+				float r1 = random(), r2 = random();
 				if ( r1 + r2 > 1.f ) { r1 = 1.f - r1; r2 = 1.f - r2; }
 
-				const float angle = face.angle + ( unit( run_random ) - 0.5f ) * 0.6f + ( unit( run_random ) < 0.5f ? 3.14159265f : 0.f );
+				const float angle = face.angle + ( random() - 0.5f ) * 0.6f + ( random() < 0.5f ? 3.14159265f : 0.f );
 				add_run( face, t.normal, t.p[ 0 ] + ( t.p[ 1 ] - t.p[ 0 ] ) * r1 + ( t.p[ 2 ] - t.p[ 0 ] ) * r2, u * std::cos( angle ) + v * std::sin( angle ) );
 			}
 
 			// 面の端 : 内側から外へ向かって渡す
 			for ( int n = 0; n < 3; ++n )
 			{
-				const auto& users = edge_map[ std::minmax( t.vertex[ n ], t.vertex[ ( n + 1 ) % 3 ] ) ];
+				const auto& users = surface.edge_map.at( std::minmax( t.vertex[ n ], t.vertex[ ( n + 1 ) % 3 ] ) );
 
-				if ( std::count_if( users.begin(), users.end(), [&] ( int j ) { return triangles[ j ].face == t.face; } ) != 1 )
+				if ( ! is_face_edge( surface, users, t.face ) )
 				{
 					continue;
 				}
@@ -518,15 +580,42 @@ std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& sourc
 				Float3 base = u * std::cos( face.angle ) + v * std::sin( face.angle );
 				base = std::abs( dot( base, outward ) ) > 0.5f ? base * ( dot( base, outward ) > 0.f ? 1.f : -1.f ) : outward;
 
-				for ( float x = unit( run_random ) * width * options.run_edge_interval; x < edge_length; x += width * options.run_edge_interval * ( 0.5f + unit( run_random ) ) )
+				for ( float x = random() * width * options.run_edge_interval; x < edge_length; x += width * options.run_edge_interval * ( 0.5f + random() ) )
 				{
-					const float tilt = ( unit( run_random ) - 0.5f ) * 0.7f;
+					const float tilt = ( random() - 0.5f ) * 0.7f;
 					const Float3 direction = base * std::cos( tilt ) + cross( t.normal, base ) * std::sin( tilt );
 					add_run( face, t.normal, a + along * x - outward * std::min( width * 0.5f, t.area / edge_length ), direction );
 				}
 			}
 		}
 	}
+}
+
+} // namespace
+
+std::vector< Stroke > build_strokes( const std::vector< SurfaceTriangle >& source, const StrokeOptions& options )
+{
+	std::vector< Stroke > strokes;
+
+	Surface surface = merge_vertices( source );
+
+	if ( surface.triangles.empty() )
+	{
+		return strokes;
+	}
+
+	group_faces( surface );
+	set_up_faces( surface );
+
+	const Levels levels = choose_levels( surface, options );
+
+	Random random( 20121224 );
+	add_outlines( strokes, surface, options, random );
+	add_fills( strokes, surface, levels, options, random );
+
+	// 乱数を分けて、走りすぎる筆の数を変えても塗りの筆の置き方が変わらないようにする
+	Random run_random( 20121225 );
+	add_runs( strokes, surface, levels, options, run_random );
 
 	return strokes;
 }

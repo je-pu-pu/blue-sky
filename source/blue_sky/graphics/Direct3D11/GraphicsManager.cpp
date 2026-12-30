@@ -388,6 +388,27 @@ void GraphicsManager::refresh_all_shaders()
 }
 
 /**
+ * 空・地面のモデルが使っているメッシュとシェーダーを解放する
+ *
+ * モデル自体は unique_ptr で持つが、メッシュとシェーダーはリソースの管理が持つので、モデルを捨てるだけでは残る
+ * （以前は、空を設定するシーンに入るたびに、シェーダー 6 個とメッシュ 1 個が溜まっていた）
+ */
+void GraphicsManager::release_resources_of( Model* model )
+{
+	if ( ! model )
+	{
+		return;
+	}
+
+	for ( size_t n = 0; n < model->get_shader_count(); n++ )
+	{
+		destroy_shader( model->get_shader_at( n ) );
+	}
+
+	release_mesh( model->get_mesh() );
+}
+
+/**
  * スカイボックスを設定する
  *
  * @param name スカイボックス名
@@ -406,6 +427,7 @@ void GraphicsManager::set_sky_box( const char_t* name )
 		unload_named_texture( SkyBox::get_texture_resource_name_of( face_name ).c_str() );
 	}
 
+	release_resources_of( sky_box_.get() );
 	sky_box_.reset( new SkyBox( name ) );
 	load_mesh( sky_box_.get(), "sky-box" );
 }
@@ -416,6 +438,7 @@ void GraphicsManager::set_sky_box( const char_t* name )
  */
 void GraphicsManager::unset_sky_box()
 {
+	release_resources_of( sky_box_.get() );
 	sky_box_.reset();
 	sky_box_render_data_.reset();
 }
@@ -453,6 +476,7 @@ void GraphicsManager::set_ground( const char_t* name )
  */
 void GraphicsManager::unset_ground()
 {
+	release_resources_of( ground_.get() );
 	ground_.reset();
 	ground_render_data_.reset();
 }
@@ -522,15 +546,6 @@ void GraphicsManager::set_eye_position( const Vector& pos )
 	{
 		sky_box_render_data_->data().world = Matrix().set_translation( pos );
 	}
-}
-
-/**
- * 
- *
- */
-void GraphicsManager::resolve_depth_texture() const
-{
-	direct_3d_->resolve_depth_texture();
 }
 
 GraphicsManager::Texture* GraphicsManager::get_depth_texture() const
@@ -704,8 +719,12 @@ void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float
 	draw_text( left, top, right, bottom, text, style );
 }
 
-void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float_t bottom, const char_t* text, const core::graphics::TextStyle& style ) const
+/// 文字列（char・wchar_t）を、矩形の中の寄せに合わせた位置に積む。フォントの準備ができていなければ何もしない
+template< typename Char >
+void GraphicsManager::queue_aligned_text( float_t left, float_t top, float_t right, float_t bottom, const Char* text, const core::graphics::TextStyle& style ) const
 {
+	get_sprite()->flush();		// 先に描いた Sprite が文字の下になるように
+
 	if ( ! msdf_text_renderer_ || ! msdf_text_renderer_->is_ready() )
 	{
 		return;
@@ -720,37 +739,27 @@ void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float
 	// 配置に要るときだけ測る（左寄せなら幅、上寄せなら高さは要らない。以前は描く前に必ず 2 回走査していた）
 	const bool need_w = resolved.h_align != core::graphics::HAlign::LEFT && resolved.h_align != core::graphics::HAlign::START;
 	const bool need_h = resolved.v_align != core::graphics::VAlign::TOP;
-	float_t text_w = need_w ? msdf_text_renderer_->measure_text_width( text, resolved.font_size ) : 0.f;
-	float_t text_h = need_h ? msdf_text_renderer_->measure_text_height( text, resolved.font_size ) : 0.f;
-	float_t x = align_x( left, right, text_w, resolved.h_align );
-	float_t y = align_y( top, bottom, text_h, resolved.v_align );
-
-	get_sprite()->flush();		// 先に描いた Sprite が文字の下になるように
-	msdf_text_renderer_->draw_text( x, y, text, resolved );
-	msdf_text_renderer_->flush();
-}
-
-void GraphicsManager::queue_text( float_t left, float_t top, float_t right, float_t bottom, const char_t* text, const core::graphics::TextStyle& style ) const
-{
-	get_sprite()->flush();		// 先に描いた Sprite が文字の下になるように
-
-	if ( ! msdf_text_renderer_ || ! msdf_text_renderer_->is_ready() )
-	{
-		return;
-	}
-
-	core::graphics::TextStyle resolved = style;
-	if ( resolved.font_size == 0.f )
-	{
-		resolved.font_size = default_font_size_;
-	}
-
-	const bool need_w = resolved.h_align != core::graphics::HAlign::LEFT && resolved.h_align != core::graphics::HAlign::START;
-	const bool need_h = resolved.v_align != core::graphics::VAlign::TOP;
 	const float_t text_w = need_w ? msdf_text_renderer_->measure_text_width( text, resolved.font_size ) : 0.f;
 	const float_t text_h = need_h ? msdf_text_renderer_->measure_text_height( text, resolved.font_size ) : 0.f;
 
 	msdf_text_renderer_->draw_text( align_x( left, right, text_w, resolved.h_align ), align_y( top, bottom, text_h, resolved.v_align ), text, resolved );
+}
+
+void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float_t bottom, const char_t* text, const core::graphics::TextStyle& style ) const
+{
+	queue_aligned_text( left, top, right, bottom, text, style );
+	flush_text();
+}
+
+void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float_t bottom, const wchar_t* text, const core::graphics::TextStyle& style ) const
+{
+	queue_aligned_text( left, top, right, bottom, text, style );
+	flush_text();
+}
+
+void GraphicsManager::queue_text( float_t left, float_t top, float_t right, float_t bottom, const char_t* text, const core::graphics::TextStyle& style ) const
+{
+	queue_aligned_text( left, top, right, bottom, text, style );
 }
 
 void GraphicsManager::start_texture_load_async( const string_t& file_path, std::function< void( Texture* ) > on_created )
@@ -845,32 +854,6 @@ void GraphicsManager::flush_text() const
 	{
 		msdf_text_renderer_->flush();
 	}
-}
-
-void GraphicsManager::draw_text( float_t left, float_t top, float_t right, float_t bottom, const wchar_t* text, const core::graphics::TextStyle& style ) const
-{
-	if ( ! msdf_text_renderer_ || ! msdf_text_renderer_->is_ready() )
-	{
-		return;
-	}
-
-	core::graphics::TextStyle resolved = style;
-	if ( resolved.font_size == 0.f )
-	{
-		resolved.font_size = default_font_size_;
-	}
-
-	// 配置に要るときだけ測る（左寄せなら幅、上寄せなら高さは要らない。以前は描く前に必ず 2 回走査していた）
-	const bool need_w = resolved.h_align != core::graphics::HAlign::LEFT && resolved.h_align != core::graphics::HAlign::START;
-	const bool need_h = resolved.v_align != core::graphics::VAlign::TOP;
-	float_t text_w = need_w ? msdf_text_renderer_->measure_text_width( text, resolved.font_size ) : 0.f;
-	float_t text_h = need_h ? msdf_text_renderer_->measure_text_height( text, resolved.font_size ) : 0.f;
-	float_t x = align_x( left, right, text_w, resolved.h_align );
-	float_t y = align_y( top, bottom, text_h, resolved.v_align );
-
-	get_sprite()->flush();		// 先に描いた Sprite が文字の下になるように
-	msdf_text_renderer_->draw_text( x, y, text, resolved );
-	msdf_text_renderer_->flush();
 }
 
 /**

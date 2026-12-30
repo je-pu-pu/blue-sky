@@ -19,7 +19,6 @@ class ChaseHudSystem : public core::ecs::System< ChaseStageComponent, ChaseRunCo
 public:
 	explicit ChaseHudSystem( graphics::GraphicsManager* graphics_manager ) : graphics_manager_( graphics_manager ) { }
 
-	bool is_render_system() const override { return true; }
 	void update() override;
 
 private:

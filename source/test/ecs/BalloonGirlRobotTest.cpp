@@ -2,6 +2,7 @@
 
 #include "ManualContext.h"
 
+#include <blue_sky/ecs/ObjectRules.h>
 #include <blue_sky/ObjectFactory.h>
 #include <blue_sky/GameObjectRef.h>
 #include <blue_sky/ecs/ContactRules.h>
@@ -395,7 +396,7 @@ TEST( BalloonGirlRobotTest, 少女が目標地点に着くと止まり_そこが
 	// 以前の Girl::on_arrive_at_target_location : 速度 0・浮く中心 = 今の位置
 	blue_sky::ecs::EntityObject object( f.entity( id ) );
 	object.stop_at_target_location( Vector( -5.f, 45.f, 25.f ) );
-	object.arrive_at_target_location();
+	blue_sky::ecs::object_rules::arrive_at_target( * f.entity( id ) );
 
 	EXPECT_TRUE( is_near( girl.get_velocity(), Vector::Zero ) );
 	EXPECT_TRUE( is_near( f.entity( id )->get_component< blue_sky::ecs::GirlComponent >()->float_base_location, Vector( -5.f, 45.f, 25.f ) ) );

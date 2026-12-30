@@ -11,6 +11,7 @@ cbuffer BoxSurfaceConstantBuffer : register( b10 )
 	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機（絵の左 2/3 が正面、右 1/3 が側面）　5 : 1 と同じだが、縦は世界の高さで階にそろえる
 	float BoxSurfaceGrime;		// 地面に近い所の暗さ (0..1)
 	float BoxSurfaceStorey;		// 建物の 1 階ぶんの高さ (m)。横の面の縦だけ、模様 1 枚をこの高さにする（0 なら BoxSurfaceTile と同じ）
+	float BoxSurfaceWeather;	// 広い壁の、年月のむら（0 で無し）。打ち継ぎごとの色の違い・大きなしみ・雨だれで、模様の繰り返しを目立たなくする
 };
 
 Texture2D box_side_texture : register( t0 );
@@ -111,6 +112,37 @@ BOX_SURFACE_PS_INPUT vs_box_surface( COMMON_POS_NORM_UV input )
 	return box_surface_vertex( input, World );
 }
 
+/// 格子の点ごとの、決まった乱数 (0..1)
+float box_surface_hash( float2 p )
+{
+	p = frac( p * float2( 0.1031f, 0.1030f ) );
+	p += dot( p, p.yx + 33.33f );
+	return frac( ( p.x + p.y ) * p.x );
+}
+
+/// なめらかなむら (0..1)
+float box_surface_noise( float2 p )
+{
+	const float2 i = floor( p ), f = frac( p ), t = f * f * ( 3.f - 2.f * f );
+	return lerp(
+		lerp( box_surface_hash( i ), box_surface_hash( i + float2( 1.f, 0.f ) ), t.x ),
+		lerp( box_surface_hash( i + float2( 0.f, 1.f ) ), box_surface_hash( i + float2( 1.f, 1.f ) ), t.x ), t.y );
+}
+
+/// 広い壁の、年月のむら（色に掛ける）。場所は世界の座標で決まるので、箱の切れ目でもつながる
+float3 box_surface_weather( float3 world )
+{
+	// 軸に沿った壁では、x か z の片方が動かないので、和が壁に沿った位置になる
+	const float2 p = float2( world.x + world.z + 200.f, world.y );
+
+	const float cast_block = box_surface_hash( floor( float2( p.x / 7.f, p.y / 6.4f ) ) + 11.f ) - 0.5f;		// コンクリートを打った区切りごとの色の違い
+	const float stain = box_surface_noise( p / float2( 6.f, 4.f ) ) * 0.65f + box_surface_noise( p / 1.7f + 31.f ) * 0.35f;
+	const float drip = smoothstep( 0.52f, 0.85f, box_surface_noise( float2( p.x / 0.45f, p.y / 9.f ) + 57.f ) ) * smoothstep( 0.25f, 0.8f, box_surface_noise( p / float2( 5.f, 7.f ) + 83.f ) );
+
+	const float3 dark = float3( 0.62f, 0.62f, 0.60f ), light = float3( 1.14f, 1.12f, 1.07f );
+	return ( lerp( dark, light, stain ) + cast_block * 0.16f ) * lerp( float3( 1.f, 1.f, 1.f ), float3( 0.60f, 0.57f, 0.52f ), drip );
+}
+
 float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
 {
 	const float3 side = box_side_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
@@ -121,6 +153,8 @@ float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
 
 	// 壁の足元にたまった汚れと暗がり
 	color *= 1.f - BoxSurfaceGrime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );
+
+	color *= lerp( float3( 1.f, 1.f, 1.f ), box_surface_weather( input.World ), BoxSurfaceWeather * ( 1.f - is_top ) );
 
 	return float4( color, 1.f );
 }

@@ -1,7 +1,7 @@
 #include "PlayerSpeedSystem.h"
 
-#include <Scene/ChaseLean.h>
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseLean.h>
+#include <blue_sky/chase/ChaseRun.h>
 
 #include <core/ecs/EntityManager.h>
 

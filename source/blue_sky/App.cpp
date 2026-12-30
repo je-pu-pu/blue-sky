@@ -323,34 +323,12 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 	}
 	case WM_INPUT:
 	{
-		// 入力の出来事（キー・マウスボタンの押す/離す・相対の移動量）。フレームの間に起きたことを順に渡す
-		App* app = this;
-		std::vector< blue_sky::raw_input::Event > events;
-
-		if ( app->game_ && blue_sky::raw_input::read( lp, app->raw_input_decoder_, events ) )
-		{
-			blue_sky::raw_input::dispatch( events, * app->game_, & blue_sky::debug_log );
-		}
-
+		on_raw_input( lp );
 		return DefWindowProc( hwnd, msg, wp, lp );		// WM_INPUT は DefWindowProc で後始末する
 	}
 	case WM_KEYDOWN:
 	{
-		// 押し続けによるキーリピートは、ファンクションキー（ミュート・フルスクリーンなどの切り替え）には渡さない
-		const bool is_repeat = ( lp & ( 1 << 30 ) ) != 0;
-		const bool is_function_key = wp >= VK_F1 && wp <= VK_F24;
-
-		// 押下の記録は Raw Input が使えるならそちらで行う（二重に記録しない）
-		if ( this->game_ && ! is_repeat && ! this->is_raw_input_enabled_ )
-		{
-			this->game_->on_raw_key_down( static_cast< int >( wp ) );
-		}
-
-		if ( this->game_ && ! ( is_repeat && is_function_key ) )
-		{
-			this->game_->on_special_key_down( static_cast< int >( wp ) );
-		}
-
+		on_key_down( wp, lp );
 		break;
 	}
 	case WM_LBUTTONDOWN:
@@ -367,23 +345,7 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 	}
 	case WM_SYSKEYDOWN:
 	{
-		if ( this->game_ && ! ( lp & ( 1 << 30 ) ) && ! this->is_raw_input_enabled_ )
-		{
-			this->game_->on_raw_key_down( static_cast< int >( wp ) );
-		}
-
-		// Alt+Enter : フルスクリーンの切り替え（DXGI の自動処理は止めてある）
-		if ( wp == VK_RETURN && ( lp & ( 1 << 29 ) ) && ! ( lp & ( 1 << 30 ) ) )
-		{
-			if ( this->game_ )
-			{
-				this->game_->on_toggle_full_screen();
-			}
-
-			return 0;
-		}
-
-		return DefWindowProc( hwnd, msg, wp, lp );
+		return on_system_key_down( wp, lp ) ? 0 : DefWindowProc( hwnd, msg, wp, lp );
 	}
 	case WM_SYSCOMMAND:
 	{
@@ -397,43 +359,7 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 	}
 	case WM_IME_COMPOSITION:
 	{
-		// 変換中の文字を UI に見せる（確定した文字は DefWindowProc が WM_CHAR にして届ける）
-		if ( ( lp & GCS_COMPSTR ) && this->game_ )
-		{
-			std::u32string composition;
-
-			if ( HIMC imc = ImmGetContext( hwnd ) )
-			{
-				const LONG bytes = ImmGetCompositionStringW( imc, GCS_COMPSTR, nullptr, 0 );
-
-				if ( bytes > 0 )
-				{
-					std::wstring w( static_cast< size_t >( bytes ) / sizeof( wchar_t ), L'\0' );
-					ImmGetCompositionStringW( imc, GCS_COMPSTR, w.data(), bytes );
-
-					// UTF-16 → UTF-32（サロゲートペアを組み立てる）
-					for ( size_t i = 0; i < w.size(); i++ )
-					{
-						const char32_t c = w[ i ];
-
-						if ( c >= 0xD800 && c <= 0xDBFF && i + 1 < w.size() )
-						{
-							composition.push_back( 0x10000 + ( ( c - 0xD800 ) << 10 ) + ( static_cast< char32_t >( w[ i + 1 ] ) - 0xDC00 ) );
-							i++;
-						}
-						else
-						{
-							composition.push_back( c );
-						}
-					}
-				}
-
-				ImmReleaseContext( hwnd, imc );
-			}
-
-			this->game_->on_ime_composition( composition );
-		}
-
+		on_ime_composition( hwnd, lp );
 		return DefWindowProc( hwnd, msg, wp, lp );
 	}
 	case WM_IME_ENDCOMPOSITION:
@@ -546,6 +472,96 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 	}
 
 	return	0;
+}
+
+void App::on_raw_input( LPARAM lp )
+{
+	// 入力の出来事（キー・マウスボタンの押す/離す・相対の移動量）。フレームの間に起きたことを順に渡す
+	std::vector< blue_sky::raw_input::Event > events;
+
+	if ( game_ && blue_sky::raw_input::read( lp, raw_input_decoder_, events ) )
+	{
+		blue_sky::raw_input::dispatch( events, * game_, & blue_sky::debug_log );
+	}
+}
+
+void App::on_key_down( WPARAM wp, LPARAM lp )
+{
+	// 押し続けによるキーリピートは、ファンクションキー（ミュート・フルスクリーンなどの切り替え）には渡さない
+	const bool is_repeat = ( lp & ( 1 << 30 ) ) != 0;
+	const bool is_function_key = wp >= VK_F1 && wp <= VK_F24;
+
+	// 押下の記録は Raw Input が使えるならそちらで行う（二重に記録しない）
+	if ( game_ && ! is_repeat && ! is_raw_input_enabled_ )
+	{
+		game_->on_raw_key_down( static_cast< int >( wp ) );
+	}
+
+	if ( game_ && ! ( is_repeat && is_function_key ) )
+	{
+		game_->on_special_key_down( static_cast< int >( wp ) );
+	}
+}
+
+bool App::on_system_key_down( WPARAM wp, LPARAM lp )
+{
+	if ( game_ && ! ( lp & ( 1 << 30 ) ) && ! is_raw_input_enabled_ )
+	{
+		game_->on_raw_key_down( static_cast< int >( wp ) );
+	}
+
+	// Alt+Enter : フルスクリーンの切り替え（DXGI の自動処理は止めてある）
+	if ( wp == VK_RETURN && ( lp & ( 1 << 29 ) ) && ! ( lp & ( 1 << 30 ) ) )
+	{
+		if ( game_ )
+		{
+			game_->on_toggle_full_screen();
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
+void App::on_ime_composition( HWND hwnd, LPARAM lp )
+{
+	// 変換中の文字を UI に見せる（確定した文字は DefWindowProc が WM_CHAR にして届ける）
+	if ( ( lp & GCS_COMPSTR ) && game_ )
+	{
+		std::u32string composition;
+
+		if ( HIMC imc = ImmGetContext( hwnd ) )
+		{
+			const LONG bytes = ImmGetCompositionStringW( imc, GCS_COMPSTR, nullptr, 0 );
+
+			if ( bytes > 0 )
+			{
+				std::wstring w( static_cast< size_t >( bytes ) / sizeof( wchar_t ), L'\0' );
+				ImmGetCompositionStringW( imc, GCS_COMPSTR, w.data(), bytes );
+
+				// UTF-16 → UTF-32（サロゲートペアを組み立てる）
+				for ( size_t i = 0; i < w.size(); i++ )
+				{
+					const char32_t c = w[ i ];
+
+					if ( c >= 0xD800 && c <= 0xDBFF && i + 1 < w.size() )
+					{
+						composition.push_back( 0x10000 + ( ( c - 0xD800 ) << 10 ) + ( static_cast< char32_t >( w[ i + 1 ] ) - 0xDC00 ) );
+						i++;
+					}
+					else
+					{
+						composition.push_back( c );
+					}
+				}
+			}
+
+			ImmReleaseContext( hwnd, imc );
+		}
+
+		game_->on_ime_composition( composition );
+	}
 }
 
 win::Tablet* App::get_tablet()

@@ -114,7 +114,6 @@ DebugScene::DebugScene( GameMain& game_main )
 	// Physics
 	get_physics_manager()->add_ground( Vector( 1000, 1, 1000 ) );
 
-	get_graphics_manager()->setup_default_shaders();
 	get_graphics_manager()->load_paper_textures();
 
 	camera_->position().set( 0.f, 1.5f, -10.f, 1.f );
@@ -403,7 +402,6 @@ void DebugScene::render()
 	if ( get_input()->press( Input::Button::B ) )
 	{
 		get_graphics_manager()->unset_depth_stencil();
-		get_graphics_manager()->resolve_depth_texture();
 
 		// MSAA のときは深度テクスチャがマルチサンプルなので Sprite では描けない（描くにはマルチサンプルのテクスチャを読む Sprite のシェーダーを足す）
 		get_graphics_manager()->get_sprite()->begin();

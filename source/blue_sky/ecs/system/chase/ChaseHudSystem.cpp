@@ -1,6 +1,6 @@
 #include "ChaseHudSystem.h"
 
-#include <Scene/BinocularView.h>
+#include <blue_sky/chase/BinocularView.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/ecs/chase/Replay.h>
 #include <blue_sky/ecs/chase/Throwing.h>
@@ -228,8 +228,8 @@ string_t ChaseHudSystem::get_text( const chase::Game& game ) const
 	else if ( run.gate_timer > 0.f )   { ss << "警報 : " << run.alarm_cause << "！　門が開くまで あと " << static_cast< int >( std::ceil( run.gate_timer ) ) << " 秒\n"; }
 	else if ( run.has_item && run.is_alarm_raised ) { ss << "門が開いた！ 緑の柱の門（3 か所のどれでも）から外へ\n"; }
 	else if ( run.has_item )           { ss << "盗んだ。まだ気づかれていない。見つからないように、緑の柱の門から外へ\n"; }
-	else if ( run.is_alarm_raised )    { ss << game.stage.goal << "から、黄色い品物を盗め（仕掛けは切れた）\n"; }
-	else                            { ss << game.stage.goal << "から、黄色い品物を盗め。赤い光と赤い床に触れると警報が鳴る\n"; }
+	else if ( run.is_alarm_raised )    { ss << game.stage.goal << "から、光る宝石を盗め（仕掛けは切れた）\n"; }
+	else                            { ss << game.stage.goal << "から、光る宝石を盗め。赤い光と赤い床に触れると警報が鳴る\n"; }
 
 	ss << "体力 " << static_cast< int >( player.health.hp ) << ( player.health.get_wound() == HealthComponent::Wound::Deep ? "（深手 : 歩くのがやっと）" : player.health.get_wound() == HealthComponent::Wound::Hurt ? "（けが : 走れない）" : "" );
 	if ( player.fps.fly_enabled ) { ss << "　燃料 " << static_cast< int >( player.fps.fly_fuel * 100.f ) << "%"; }

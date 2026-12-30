@@ -11,7 +11,6 @@
 
 #include <blue_sky/graphics/shader/AllShaders.h>
 
-#include <Scene/Scene.h>
 
 #include <core/animation/AnimationPlayer.h>
 #include <core/graphics/ShadowMap.h>
@@ -62,6 +61,10 @@ void GraphicsManager::setup_shadow_map( uint_t levels, uint_t size )
 void GraphicsManager::unset_shadow_map()
 {
 	shadow_map_.reset();
+
+	// 解放した影の定数バッファを、シェーダーに指させたままにしない
+	shadow_map_shader_->set_constant_buffer( nullptr );
+	shadow_map_skin_shader_->set_constant_buffer( nullptr );
 }
 
 ecs::ObjectRenderDataSystem* GraphicsManager::get_object_render_data_system() const
@@ -373,17 +376,14 @@ void GraphicsManager::load_named_texture_premultiplied_async( const char_t* name
 	} );
 }
 
-GraphicsManager::Texture* GraphicsManager::load_named_texture_premultiplied( const char_t* name, const char_t* file_path )
+GraphicsManager::TextureHandle GraphicsManager::load_named_texture_premultiplied( const char_t* name, const char_t* file_path )
 {
-	if ( Texture* t = texture_manager_.get( name ) )
+	if ( ! texture_manager_.get( name ) )
 	{
-		return t;
+		texture_manager_.add_named( name, load_texture_file_premultiplied( file_path ) );
 	}
 
-	Texture* t = load_texture_file_premultiplied( file_path );
-	texture_manager_.add_named( name, t );
-
-	return t;
+	return texture_manager_.get_handle( name );
 }
 
 /**
@@ -507,6 +507,12 @@ void GraphicsManager::setup_screen_rectangles()
 	screen_color_rectangle_->set_shader_at( 0, get_shader( "fader" ) );
 
 	post_effect_rectangle_->set_mesh( rectangle );
+	select_default_post_effect_shader();
+}
+
+/// ポストエフェクトを既定（何もしない）に戻す（シーンの切り替えで、前のシーンの選択を持ち越さない）
+void GraphicsManager::select_default_post_effect_shader()
+{
 	set_post_effect_shader( get_shader( "post_effect_default" ) );
 }
 

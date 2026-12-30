@@ -480,6 +480,12 @@ void StyleLab::render_watercolor_strokes( StyleObjects& objects, core::graphics:
 	stroke_renderer_->render( objects, color, normal_depth, stroke::StrokeRenderer::FILL, ObjectLayer::BACKGROUND );
 
 	// 2. にじみ : 紙の上の絵の具（前のフレームから引き継ぐ）を、今の視点の位置へ引き寄せてから流す。1 フレームに 2 回
+	// 画面の大きさが変わったら、前のフレームの絵の具は引き継がずに置き直す（テクスチャは描き先にするときに作り直される）
+	if ( flow_textures_[ 0 ] && ( flow_textures_[ flow_current_ ]->get_width() != color->get_width() || flow_textures_[ flow_current_ ]->get_height() != color->get_height() ) )
+	{
+		is_flow_ready_ = false;
+	}
+
 	if ( ! flow_textures_[ 0 ] )
 	{
 		for ( auto& texture : flow_textures_ )

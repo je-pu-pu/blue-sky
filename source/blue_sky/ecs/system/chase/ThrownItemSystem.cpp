@@ -1,8 +1,8 @@
 #include "ThrownItemSystem.h"
 
-#include <Scene/ChaseDust.h>
-#include <Scene/ChaseSmoke.h>
-#include <Scene/ChaseSparks.h>
+#include <blue_sky/chase/ChaseDust.h>
+#include <blue_sky/chase/ChaseSmoke.h>
+#include <blue_sky/chase/ChaseSparks.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/chase/Throwing.h>

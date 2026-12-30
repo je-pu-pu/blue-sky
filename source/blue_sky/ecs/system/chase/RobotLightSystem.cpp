@@ -1,7 +1,7 @@
 #include "RobotLightSystem.h"
 
-#include <Scene/ChaseBurst.h>
-#include <Scene/ChaseSmoke.h>
+#include <blue_sky/chase/ChaseBurst.h>
+#include <blue_sky/chase/ChaseSmoke.h>
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/ecs/chase/RobotLook.h>
 #include <blue_sky/ecs/component/ParticleEffectComponent.h>

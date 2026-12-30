@@ -1,6 +1,6 @@
 #include "InteractSystem.h"
 
-#include <Scene/ChaseRun.h>
+#include <blue_sky/chase/ChaseRun.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ecs/SoundRequest.h>
 #include <blue_sky/ecs/component/chase/NoisePropComponent.h>

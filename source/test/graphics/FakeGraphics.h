@@ -249,13 +249,13 @@ public:
 	float_t measure_text_line_height( float_t font_size ) const override { return font_size * 1.25f; }
 	float_t get_default_font_size() const override { return default_font_size; }
 
-	core::graphics::Texture* load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) override
+	core::graphics::TextureHandle load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) override
 	{
 		calls.push_back( std::string( "load " ) + name + " " + file_name );
 
-		if ( auto* t = textures.get( name ) )
+		if ( textures.get( name ) )
 		{
-			return t;
+			return textures.get_handle( name );
 		}
 
 		if ( ! images.count( name ) )
@@ -263,7 +263,8 @@ public:
 			throw std::runtime_error( std::string( "読めません: " ) + file_name );
 		}
 
-		return textures.create_named< FakeTexture >( name, 200u, 100u );
+		textures.create_named< FakeTexture >( name, 200u, 100u );
+		return textures.get_handle( name );
 	}
 };
 

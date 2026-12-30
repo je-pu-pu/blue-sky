@@ -90,7 +90,7 @@ void PlayerObject::restart()
 	p.eye_height = PlayerBehaviorComponent::DefaultEyeHeight;
 	p.eye_depth = 0.f;
 
-	// 持ち物は PlayerInventoryObject::restart が戻す（EntityObject::restart が呼ぶ）
+	// 持ち物は PlayerInventoryObject::restart が戻す（object_rules::restart が呼ぶ）
 
 	p.balloon.reset();
 
@@ -510,7 +510,7 @@ void PlayerObject::kill()
 		return;
 	}
 
-	// 以前の ActiveObject::kill（当たりを起こさず、描かない）。EntityObject::kill はプレイヤーならここへ来るので呼ばない
+	// 以前の ActiveObject::kill（当たりを起こさず、描かない）。object_rules::kill はプレイヤーならここへ来るので呼ばない
 	if ( auto* traits = entity->get_component< CollisionTraitsComponent >() )
 	{
 		traits->is_dead = true;

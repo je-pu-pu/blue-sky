@@ -659,7 +659,11 @@ Debug:
 - 複数の System が同じことをする操作（警報を鳴らす・声を出す・1 回を終える など）は、`blue_sky/ecs/chase/ChaseGame.h` の普通の関数に置く。関数はコンポーネントに書くだけで、System を呼ばない
 - 作り替えの前後は、同じ乱数・同じ入力で 12 通り（各 3,300 フレーム）を操縦し、位置・体力・敵の状態・鳴らした音などを比べて確かめた
 
-まだ残っている、原則に合わない所（次に直す候補）:
+残っていた、原則に合わない所も直した（2026-12-30）:
 
-- `EntityObject::restart`・`kill`・`arrive_at_target_location` : 少女・敵・風船・プレイヤーの決まりを、汎用の窓口が種類ごとに分けて行う
-- `EntityManager` が描く System だけを分けて動かす（`is_render_system`）。段階の番号で分けられる
+- 少女・敵・風船・プレイヤーの決まり（やり直す・死なせる・着いた）を、汎用の窓口 `EntityObject` から `blue_sky/ecs/ObjectRules.h` へ出した。コンポーネントごとの小さな関数を一覧に並べる
+- 描く System の印 `is_render_system` をやめ、優先度が `core::ecs::RENDER_PRIORITY` 以上なら描く段階とした
+- 歩ける面（NavMesh）をコンポーネントに持たせず、`PatrolSystem`・`EnemySearchSystem` がコンストラクタで受け取る
+- 追いかけっこの規則と配置を `Scene/` から `blue_sky/chase/` へ移し、コンポーネントと System が上の層を参照しないようにした
+
+残る例外は `AnimationComponent` で、再生の処理を持つ `AnimationPlayer` を持つ。骨の動きの仕組みごと作り替えることになるので、動きを増やすときに直す

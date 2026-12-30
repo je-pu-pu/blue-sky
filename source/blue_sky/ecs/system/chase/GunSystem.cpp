@@ -1,6 +1,6 @@
 #include "GunSystem.h"
 
-#include <Scene/ChaseBurst.h>
+#include <blue_sky/chase/ChaseBurst.h>
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/ai/EnemyPerception.h>
 #include <blue_sky/ecs/SoundRequest.h>

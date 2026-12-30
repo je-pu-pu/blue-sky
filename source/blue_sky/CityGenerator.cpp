@@ -189,8 +189,6 @@ void CityGenerator::step()
 		std::cout << "CP : " << static_cast< int >( cp.type ) << ", " << cp.position << std::endl;
 	}
 
-	// format_crossroad();
-
 	std::cout << "cp count : " << road_control_point_list_.size() << std::endl;
 	std::cout << "node cout : " << road_node_list_.size() << std::endl;
 
@@ -264,103 +262,6 @@ bool CityGenerator::check_collision( RoadControlPoint& cp ) const
 
 	return false;
 }
-
-/**
- * 交差した道路を整形する
- */
-void CityGenerator::format_crossroad()
-{
-	auto a = core::math::LineSegment2::intersection( core::math::LineSegment2( Vector2( -1.f, 0.f ), Vector2( +1.f, 0.f ) ), core::math::LineSegment2( Vector2( 0.f, -1.f ), Vector2( 0.f, +1.f ) ) );
-	auto b = core::math::LineSegment2::intersection( core::math::LineSegment2( Vector2( -1.f, -1.f ), Vector2( -1.f, +1.f ) ), core::math::LineSegment2( Vector2( -1.f, -1.f ), Vector2( +1.f, -1.f ) ) );
-
-	if ( a )
-	{
-		std::cout << "a : " << a.value() << std::endl;
-	}
-	else
-	{
-		std::cout << "a : nullopt" << std::endl;
-	}
-
-	if ( b )
-	{
-		std::cout << "b : " << b.value() << std::endl;
-	}
-	else
-	{
-		std::cout << "b : nullopt" << std::endl;
-	}
-	
-	/*
-	for ( auto i = road_node_list_.begin(); i != road_node_list_.end(); ++i )
-	{
-		for ( auto j = i + 1; j != road_node_list_.end(); ++j )
-		{
-			if ( ( *i )->is_collition_with( * j->get() ) )
-			{
-				std::cout << ( *i )->position << std::endl;
-			}
-		}
-	}
-	*/
-}
-
-#if 0
-/**
- * 道路を伸ばす
- *
- */
-void CityGenerator::extend_road( const Vector& control_point, const Vector& vertex_position0, const Vector& vertex_position1, float_t direction, int life, int straight_life )
-{
-	Matrix m1;
-	m1.set_rotation_y( math::degree_to_radian( direction ) );
-	const Vector right1 = Vector::Right * m1;
-
-	Matrix m2;
-	m2.set_rotation_y( math::degree_to_radian( direction ) );
-	
-	const Vector control_point2 = control_point + Vector::Forward * m2 * get_road_depth();
-	const Vector right2 = Vector::Right * m2;
-
-	const auto index_offset = model_->get_mesh()->get_vertex_count();
-
-	const Vector vertex_position2 = Vector( control_point2 - right2 * get_road_width() * 0.5f );
-	const Vector vertex_position3 = Vector( control_point2 + right2 * get_road_width() * 0.5f );
-
-	model_->get_mesh()->add_vertex( Mesh::Vertex( { vertex_position0.xyz() }, { 0.f, 1.f, 0.f }, { 0.f, 1.f } ) ); // 0
-	model_->get_mesh()->add_vertex( Mesh::Vertex( { vertex_position1.xyz() }, { 0.f, 1.f, 0.f }, { 0.f, 0.f } ) ); // 1
-
-	model_->get_mesh()->add_vertex( Mesh::Vertex( { vertex_position2.xyz() }, { 0.f, 1.f, 0.f }, { 1.f, 1.f } ) ); // 2
-	model_->get_mesh()->add_vertex( Mesh::Vertex( { vertex_position3.xyz() }, { 0.f, 1.f, 0.f }, { 1.f, 0.f } ) ); // 3
-
-	const bool is_cross = straight_life <= 0 && common::random( 0, 2 ) == 0;
-	auto* vertex_group = get_model()->get_mesh()->get_vertex_group_at( is_cross ? 1 : 0 );
-
-	vertex_group->add_index( index_offset + 0 );
-	vertex_group->add_index( index_offset + 2 );
-	vertex_group->add_index( index_offset + 1 );
-
-	vertex_group->add_index( index_offset + 1 );
-	vertex_group->add_index( index_offset + 2 );
-	vertex_group->add_index( index_offset + 3 );
-
-	// 
-	// control_point_ = control_point2;
-	
-	if ( life )
-	{
-		if ( is_cross )
-		{
-			straight_life = 5;
-
-			extend_road( ( vertex_position0 + vertex_position2 ) / 2.f, vertex_position0, vertex_position2, direction - 90.f, life / 2, straight_life );
-			extend_road( ( vertex_position3 + vertex_position1 ) / 2.f, vertex_position3, vertex_position1, direction + 90.f, life / 2, straight_life );
-		}
-
-		extend_road( control_point2, vertex_position2, vertex_position3, direction + common::random( 0.f, +10.f ), life - 1, straight_life - 1 );
-	}
-}
-#endif
 
 /**
  * メッシュを生成する

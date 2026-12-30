@@ -34,7 +34,7 @@ struct PlayerObject
 	core::Vector front() const { return object.get_front(); }
 	core::Vector right() const { return object.get_right(); }
 
-	/// 状態を始めに戻し、剛体を質量 50・回らない・摩擦 0 にする（EntityObject::restart が呼ぶ）
+	/// 状態を始めに戻し、剛体を質量 50・回らない・摩擦 0 にする（object_rules::restart が呼ぶ）
 	void restart();
 
 	// ---- 操作 ----

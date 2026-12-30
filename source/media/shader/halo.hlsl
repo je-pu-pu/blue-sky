@@ -3,14 +3,14 @@
  *
  * 板 1 枚が、光る線 1 本か、光る面 1 枚。線からの離れで濃さを決めて、光の色を画面に重ねる
  * （足し合わせると、明るい壁の前では白く飛んで、光の色が分からなくなる）。
- * 物の後ろに隠れるかは、画面の深度（particle_effect.hlsl と同じ t1・t2）を読んで、ここで決める
+ * 物の後ろに隠れるかは、画面の深度（particle_effect.hlsl と同じ t1・t6）を読んで、ここで決める
  */
 cbuffer HaloConstantBuffer : register( b10 )
 {
 	float HaloCore;					// 芯の太さ（にじむ幅を 1 とする）
 	float HaloSoftness;				// 物との境目をぼかす厚み (m)
 	float HaloBias;					// この分だけ手前にあることにする (m)
-	float HaloDepthSampleCount;		// 画面の深度の、1 画素の標本の数。1 なら t1、多ければ t2 を読む
+	float HaloDepthSampleCount;		// 画面の深度の、1 画素の標本の数。1 なら t1、多ければ t6 を読む
 	float HaloHalfWidth;			// 光る面の幅の半分（にじむ幅を 1 とする）。0 なら線か点
 	float3 HaloPadding;
 };

@@ -91,11 +91,13 @@ public:
 	void set_start_rotation( float_t x, float_t y, float_t z );
 	void set_start_direction_degree( float_t degree );
 
-	/// やり直す（以前の ActiveObject::restart と同じ : 生き返らせ、剛体があれば始めの位置・回転に戻して止め、向きを戻し、表示する）
-	void restart();
+	/// 始めの状態に戻す（生き返らせ、剛体があれば始めの位置・回転に戻して止め、向きを戻し、表示する）
+	/// 物の種類ごとの決まりは入らない。物体をやり直すときは object_rules::restart を呼ぶ
+	void reset_to_start();
 
-	/// 死なせる（当たりを起こさず、描かない。以前の ActiveObject::kill。風船は (0, -100, 0) へ退く。以前の Balloon::kill）
-	void kill();
+	/// 当たりを起こさず、描かないようにする
+	/// 物の種類ごとの決まりは入らない。物体を死なせるときは object_rules::kill を呼ぶ
+	void disable();
 	bool is_dead() const;
 
 	/// メッシュ・線を描くか（以前の ActiveObject::set_mesh_visible・set_line_visible）
@@ -109,8 +111,6 @@ public:
 
 	/// 目標地点に置いて止める（着いたとき。MoveToTargetSystem が使う）
 	void stop_at_target_location( const core::Vector& target_location );
-	/// 着いた後の決まり : 少女は止まり、そこが浮く中心になる（以前の Girl::on_arrive_at_target_location）。ほかの種類はすることが無い
-	void arrive_at_target_location();
 };
 
 } // namespace blue_sky::ecs

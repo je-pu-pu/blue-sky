@@ -1,5 +1,6 @@
 #include "FocusGlowSystem.h"
 
+#include <blue_sky/ecs/chase/FocusObjects.h>
 #include <blue_sky/ecs/component/chase/GlowComponent.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
@@ -30,26 +31,28 @@ void FocusGlowSystem::update()
 
 	game.entity_manager.for_each< GlowComponent >( [&] ( core::ecs::EntityId, const GlowComponent& part )
 	{
-		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", get_glow_color( part.color, ( std::max )( player.focus.glow[ part.object ], part.idle * ( 0.5f + 0.5f * std::sin( player.focus.glow_clock * 2.2f ) ) ), player.focus.glow_clock ) ); }
+		const float glow = part.object < player.focus.glow.size() ? player.focus.glow[ part.object ] : 0.f;    // FocusObjects::none() の物は、見ても光らない（ゆっくりした明滅だけ）
+		if ( auto* shader = graphics_manager_->resolve_shader( part.shader ) ) { shader->set_color( "color", get_glow_color( part.color, ( std::max )( glow, part.idle * ( 0.5f + 0.5f * std::sin( player.focus.glow_clock * 2.2f ) ) ), player.focus.glow_clock ) ); }
 	} );
 }
 
 std::size_t FocusGlowSystem::get_focused_object( const chase::Game& game ) const
 {
 	auto& player = game.player;
-	auto& enemies = game.enemies;
+	const auto& stage = game.stage;
+	const chase::FocusObjects objects = { game.enemies.size(), stage.hideouts.size(), stage.cans.size(), stage.pickups.size(), stage.ziplines.size() };
 
 	switch ( player.focus.kind )
 	{
-	case FocusComponent::Kind::Item:        return 0;
+	case FocusComponent::Kind::Item:        return objects.item();
 	case FocusComponent::Kind::EnemyBack:
-	case FocusComponent::Kind::DownedEnemy: return 1 + player.focus.enemy;
+	case FocusComponent::Kind::DownedEnemy: return objects.enemy( player.focus.enemy );
 	case FocusComponent::Kind::Stash:
-	case FocusComponent::Kind::Hideout:     return 1 + enemies.size() + player.focus.hideout;
-	case FocusComponent::Kind::Can:         return 1 + enemies.size() + game.stage.hideouts.size() + player.focus.can;
-	case FocusComponent::Kind::Pickup:       return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + player.focus.pickup;
-	case FocusComponent::Kind::Zipline:     return 1 + enemies.size() + game.stage.hideouts.size() + game.stage.cans.size() + game.stage.pickups.size() + player.focus.zipline;
-	default:                      return player.focus.glow.size();
+	case FocusComponent::Kind::Hideout:     return objects.hideout( player.focus.hideout );
+	case FocusComponent::Kind::Can:         return objects.can( player.focus.can );
+	case FocusComponent::Kind::Pickup:       return objects.pickup( player.focus.pickup );
+	case FocusComponent::Kind::Zipline:     return objects.zipline( player.focus.zipline );
+	default:                      return objects.none();
 	}
 }
 

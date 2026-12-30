@@ -112,7 +112,6 @@ public:
 	const string_t& get_prev_hisotry_command() { command_history_index_ = math::clamp< int >( command_history_index_ - 1, 0, command_history_.size() ); return get_current_history_command(); }
 	const string_t& get_next_hisotry_command() { command_history_index_ = math::clamp< int >( command_history_index_ + 1, 0, command_history_.size() ); return get_current_history_command(); }
 
-	const std::deque< string_t >& get_command_history() const { return command_history_; }
 
 	void load_command_history( const string_t& );
 	void save_command_history( const string_t& );

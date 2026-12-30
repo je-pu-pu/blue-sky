@@ -3,7 +3,7 @@
 #include <blue_sky/ecs/system/ParticleEffectSystem.h>
 #include <core/ecs/EntityManager.h>
 #include <core/TimeManager.h>
-#include <Scene/ChaseSmoke.h>
+#include <blue_sky/chase/ChaseSmoke.h>
 
 // 粒子の効果（煙・土ぼこりなど）の動きと片付け。煙玉の設定が、遮る判定（半径 3.5m・5 秒）と合っていること
 

@@ -1,11 +1,12 @@
 #pragma once
 
+#include <core/graphics/Texture.h>
+
 #include <type/type.h>
 
 namespace core::graphics
 {
 	class Sprite;
-	class Texture;
 	struct TextStyle;
 }
 
@@ -50,7 +51,7 @@ public:
 	virtual float_t get_default_font_size() const = 0;
 
 	/// UI 用の画像を名前付きで読む（乗算済みアルファ・ミップなし。読み込み済みならそれを返す）。失敗すると例外
-	virtual core::graphics::Texture* load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) = 0;
+	virtual core::graphics::TextureHandle load_named_texture_premultiplied( const char_t* name, const char_t* file_name ) = 0;
 };
 
 } // namespace blue_sky::graphics

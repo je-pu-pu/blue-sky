@@ -141,6 +141,7 @@ Direct3D11::~Direct3D11()
 	}
 
 	immediate_context_.reset();
+	info_queue_.reset();
 	device_.reset();
 }
 
@@ -165,6 +166,48 @@ void Direct3D11::create_device( [[maybe_unused]] bool is_debug_layer_enabled )
 #endif
 
 	DIRECT_X_FAIL_CHECK( D3D11CreateDevice( dxgi_adapter_.get(), D3D_DRIVER_TYPE_UNKNOWN, 0, d3d11_create_device_flags, feature_levels, ARRAYSIZE( feature_levels ), D3D11_SDK_VERSION, & device_, & feature_level, & immediate_context_ ) );
+
+	if ( d3d11_create_device_flags & D3D11_CREATE_DEVICE_DEBUG )
+	{
+		device_->QueryInterface( __uuidof( ID3D11InfoQueue ), reinterpret_cast< void** >( & info_queue_ ) );
+	}
+}
+
+/**
+ * Direct3D の検査機能の知らせ（警告以上）を、ログに出す
+ *
+ * そのままでは、デバッガーをつないだときの出力の窓にしか出ず、自動の確かめで気づけない。
+ * 毎フレーム同じ知らせが出るので、同じ文は 1 回だけ出す
+ */
+void Direct3D11::log_debug_messages()
+{
+	if ( ! info_queue_.get() ) { return; }
+
+	static constexpr std::size_t MAX_MESSAGES = 50;	// 文にアドレスが入る知らせは毎回違う文になるので、出す数に上限を付ける
+
+	std::vector< std::byte > buffer;
+	const UINT64 count = info_queue_->GetNumStoredMessages();
+
+	for ( UINT64 n = 0; n < count && logged_debug_messages_.size() < MAX_MESSAGES; n++ )
+	{
+		SIZE_T size = 0;
+		info_queue_->GetMessage( n, nullptr, & size );
+		buffer.resize( size );
+
+		auto* message = reinterpret_cast< D3D11_MESSAGE* >( buffer.data() );
+
+		if ( size == 0 || FAILED( info_queue_->GetMessage( n, message, & size ) ) || message->Severity > D3D11_MESSAGE_SEVERITY_WARNING )
+		{
+			continue;
+		}
+
+		if ( logged_debug_messages_.emplace( message->pDescription ).second )
+		{
+			std::cout << "[Direct3D] " << ( message->Severity == D3D11_MESSAGE_SEVERITY_WARNING ? "警告" : "誤り" ) << " : " << message->pDescription << '\n';
+		}
+	}
+
+	info_queue_->ClearStoredMessages();
 }
 
 void Direct3D11::create_swap_chain( IDXGIFactory1* dxgi_factory, HWND hwnd, uint_t w, uint_t h, int multi_sample_count, int multi_sample_quality )
@@ -609,8 +652,7 @@ void Direct3D11::clear_depth_stencil_view( ID3D11DepthStencilView* view )
  */
 void Direct3D11::set_default_render_target( bool with_depth_stencil )
 {
-	ID3D11RenderTargetView* views[] = { back_buffer_texture_->get_render_target_view() };
-	immediate_context_->OMSetRenderTargets( 1, views, with_depth_stencil ? depth_stencil_view_.get() : nullptr );
+	bind_render_targets( back_buffer_texture_->get_render_target_view(), with_depth_stencil ? depth_stencil_view_.get() : nullptr );
 }
 
 /**
@@ -668,20 +710,55 @@ void Direct3D11::reset_render_state()
 }
 
 /**
+ * 描画先と深度を結ぶ。読む側に結ばれたままの同じテクスチャは、先に外す
+ *
+ * 描き終えたテクスチャは次に使うシェーダーが読むまで読む側に残るので、もう一度描き先にするときに外さないと、
+ * D3D11 が警告を出してから外す（毎フレーム、手描き風と粒・光の輪の深度で起きていた）
+ */
+void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view, ID3D11DepthStencilView* view )
+{
+	com_ptr< ID3D11Resource > targets[ 2 ];
+
+	if ( render_target_view ) { render_target_view->GetResource( & targets[ 0 ] ); }
+	if ( view )               { view->GetResource( & targets[ 1 ] ); }
+
+	const auto is_target = [&] ( ID3D11ShaderResourceView* bound )
+	{
+		if ( ! bound ) { return false; }
+
+		com_ptr< ID3D11Resource > resource;
+		bound->GetResource( & resource );
+		return resource.get() == targets[ 0 ].get() || resource.get() == targets[ 1 ].get();
+	};
+
+	ID3D11ShaderResourceView* const null_view = nullptr;
+
+	for ( UINT slot = 0; slot < TEXTURE_SLOT_COUNT; ++slot )
+	{
+		com_ptr< ID3D11ShaderResourceView > vs, ps;
+		immediate_context_->VSGetShaderResources( slot, 1, & vs );
+		immediate_context_->PSGetShaderResources( slot, 1, & ps );
+
+		if ( is_target( vs.get() ) ) { immediate_context_->VSSetShaderResources( slot, 1, & null_view ); }
+		if ( is_target( ps.get() ) ) { immediate_context_->PSSetShaderResources( slot, 1, & null_view ); }
+	}
+
+	immediate_context_->OMSetRenderTargets( 1, & render_target_view, view );
+}
+
+/**
  * レンダリング結果を書き込むテクスチャを設定する
  *
  * @param texture レンダリング結果を書き込むテクスチャ
  */
 void Direct3D11::set_render_target( RenderTargetTexture* texture )
 {
-	ID3D11RenderTargetView* views[] = { texture->get_render_target_view() };
-	immediate_context_->OMSetRenderTargets( 1, views, depth_stencil_view_.get() );
+	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get() );
 }
 
 void Direct3D11::set_render_target( BackBufferTexture* texture )
 {
-	ID3D11RenderTargetView* views[] = { texture->get_render_target_view() };
-	immediate_context_->OMSetRenderTargets( 1, views, depth_stencil_view_.get() );
+	bind_render_targets( texture->get_render_target_view(), depth_stencil_view_.get() );
 }
 
 /**
@@ -930,17 +1007,8 @@ void Direct3D11::present()
 	}
 
 	DIRECT_X_FAIL_CHECK( hr );
-}
 
-/**
- * マルチサンプリングされたデプスバッファをマルチサンプリングされていないデプステクスチャにコピーする
- *
- */
-void Direct3D11::resolve_depth_texture()
-{
-#if 0
-	immediate_context_->ResolveSubresource( depth_texture_->get_texture_2d(), 0, depth_stencil_texture_.get(), 0, DXGI_FORMAT_R32_FLOAT );
-#endif
+	log_debug_messages();
 }
 
 /**

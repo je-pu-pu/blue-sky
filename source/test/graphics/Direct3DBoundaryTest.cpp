@@ -34,6 +34,7 @@ const AllowedPlace ALLOWED_PLACES[] =
 	{ "blue_sky/GameMain.h",					"組み立ての根（Direct3D を作り、実装を作って抽象の窓口として渡す。ヘッダは前方宣言だけ）" },
 	{ "blue_sky/GameMain.cpp",					"組み立ての根" },
 	{ "test/graphics/EffectParserTest.cpp",		"実装（Effect の状態の作り方・シェーダーのコンパイル）を直接試すテスト" },
+	{ "test/graphics/ShaderCacheTest.cpp",		"実装（コンパイル済みのシェーダーの保存）を直接試すテスト" },
 	{ "test/graphics/MsdfFontTest.cpp",			"実装（MSDF の文字の描画）を直接試すテスト" },
 	{ "test/graphics/Direct3DBoundaryTest.cpp",	"このテスト（調べる言葉を書いている）" },
 };

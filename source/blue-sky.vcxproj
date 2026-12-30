@@ -146,6 +146,7 @@
     <ClCompile Include="core\graphics\Direct3D11\Direct3D11.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\Effect.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\EffectPass.cpp" />
+    <ClCompile Include="core\graphics\Direct3D11\ShaderCache.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\EffectTechnique.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\RenderTargetTexture.cpp" />
     <ClCompile Include="core\graphics\Direct3D11\ShadowMap.cpp" />
@@ -516,6 +517,7 @@
     <ClInclude Include="core\graphics\Direct3D11\Direct3D11Common.h" />
     <ClInclude Include="core\graphics\Direct3D11\Effect.h" />
     <ClInclude Include="core\graphics\Direct3D11\EffectPass.h" />
+    <ClInclude Include="core\graphics\Direct3D11\ShaderCache.h" />
     <ClInclude Include="core\graphics\Direct3D11\EffectTechnique.h" />
     <ClInclude Include="core\graphics\Direct3D11\InputLayout.h" />
     <ClInclude Include="core\graphics\Direct3D11\PixelFormat.h" />
@@ -769,9 +771,51 @@
     <None Include="media\script\test\init.lua" />
     <None Include="media\script\test\switch_post_effect_shader.lua" />
     <None Include="media\script\test\switch_shader.lua" />
-    <None Include="media\shader\main.fx">
-      <FileType>Document</FileType>
-    </None>
+    <None Include="media\shader\2d.fx" />
+    <None Include="media\shader\box_surface.fx" />
+    <None Include="media\shader\canvas.fx" />
+    <None Include="media\shader\common.hlsl" />
+    <None Include="media\shader\common_cbuffer.hlsl" />
+    <None Include="media\shader\common_const.hlsl" />
+    <None Include="media\shader\common_state.hlsl" />
+    <None Include="media\shader\common_texture.hlsl" />
+    <None Include="media\shader\debug_axis.fx" />
+    <None Include="media\shader\debug_bullet.fx" />
+    <None Include="media\shader\drawing_line.fx" />
+    <None Include="media\shader\fader.fx" />
+    <None Include="media\shader\flat.fx" />
+    <None Include="media\shader\ground.fx" />
+    <None Include="media\shader\halo.fx" />
+    <None Include="media\shader\human_touch.fx" />
+    <None Include="media\shader\instance.hlsl" />
+    <None Include="media\shader\line_cube.fx" />
+    <None Include="media\shader\lit.fx" />
+    <None Include="media\shader\matcap.fx" />
+    <None Include="media\shader\msdf.fx" />
+    <None Include="media\shader\normal_depth.fx" />
+    <None Include="media\shader\object.fx" />
+    <None Include="media\shader\object_instance.hlsl" />
+    <None Include="media\shader\particle_effect.fx" />
+    <None Include="media\shader\point_sprite.fx" />
+    <None Include="media\shader\post_effect\beat_pulse.fx" />
+    <None Include="media\shader\post_effect\chromatic_aberration.fx" />
+    <None Include="media\shader\post_effect\default.fx" />
+    <None Include="media\shader\post_effect\hand_drawing.fx" />
+    <None Include="media\shader\post_effect\id_to_color.fx" />
+    <None Include="media\shader\post_effect\noise.fx" />
+    <None Include="media\shader\post_effect\post_effect.hlsl" />
+    <None Include="media\shader\post_effect\recolor.fx" />
+    <None Include="media\shader\post_effect\style.fx" />
+    <None Include="media\shader\shadow_map.fx" />
+    <None Include="media\shader\sky_box.fx" />
+    <None Include="media\shader\sprite.fx" />
+    <None Include="media\shader\stroke.fx" />
+    <None Include="media\shader\sun_shadow.hlsl" />
+    <None Include="media\shader\sun_shadow_map.fx" />
+    <None Include="media\shader\technique.hlsl" />
+    <None Include="media\shader\tessellation.fx" />
+    <None Include="media\shader\unicolor.fx" />
+    <None Include="media\shader\velocity.fx" />
     <None Include="media\stage\0-0.stage" />
     <None Include="media\stage\0-1.stage" />
     <None Include="media\stage\0-2.stage" />
@@ -794,174 +838,52 @@
     <ResourceCompile Include="blue-sky.rc" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\drawing_line.hlsl">
-      <FileType>Document</FileType>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="media\shader\2d.hlsl">
-      <FileType>Document</FileType>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="media\shader\debug_axis.hlsl">
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Vertex</ShaderType>
-      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Vertex</ShaderType>
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\debug_bullet.hlsl">
-      <FileType>Document</FileType>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="media\shader\sky_box.hlsl">
-      <FileType>Document</FileType>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="media\shader\ground.hlsl">
-      <FileType>Document</FileType>
-    </None>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="media\shader\common.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\sprite.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\canvas.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\shadow_map.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\matcap.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\tessellation.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\fader.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\default.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\chromatic_aberration.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\post_effect\common.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\hand_drawing.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-      </ExcludedFromBuild>
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\unicolor.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-      </ExcludedFromBuild>
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\flat.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\id_to_color.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\noise.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\common_cbuffer.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\common_state.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\common_texture.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\common_const.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\point_sprite.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\lit.hlsl">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-      </ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-      </ExcludedFromBuild>
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\lit_instanced.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\msdf.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\box_surface_instanced.hlsl">
-      <FileType>Document</FileType>
-    </None>
-    <None Include="media\shader\normal_depth_instanced.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
-    <None Include="media\shader\post_effect\beat_pulse.hlsl">
-      <FileType>Document</FileType>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
-    </None>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5DB1FAFC-E068-43A8-84D3-0DA42D464BE5}</ProjectGuid>

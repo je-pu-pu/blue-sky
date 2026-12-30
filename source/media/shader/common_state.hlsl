@@ -92,6 +92,13 @@ RasterizerState Default
 	MultisampleEnable = True;
 };
 
+/// 裏も描く
+RasterizerState TwoSided
+{
+	CullMode = NONE;
+	MultisampleEnable = True;
+};
+
 RasterizerState Shadow
 {
 	CullMode = NONE;

@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <filesystem>
 #include <memory>
 
 namespace core::graphics
@@ -233,6 +234,9 @@ public:
 	void present();
 
 	inline Sprite* get_sprite() { return sprite_.get(); }
+	/// シェーダーの置き場を作る（描く物を作る前に 1 回だけ呼ぶ）。引数は Effect のコンストラクタと同じ
+	Effect* create_effect( const std::string& library_directory, const std::filesystem::path& cache_directory );
+
 	inline Effect* get_effect() { return effect_.get(); }
 
 	inline const Sprite* get_sprite() const { return sprite_.get(); }

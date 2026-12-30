@@ -8,7 +8,7 @@ namespace blue_sky::graphics::stroke
 {
 
 /**
- * 筆の跡を先に描いておく絵（上下左右につながる。stroke.hlsl の stroke_tile_layer が読む）
+ * 筆の跡を先に描いておく絵（上下左右につながる。stroke.fx の stroke_tile_layer が読む）
  *
  * 画面の筆（style.hlsl の style_stroke_layer）は、画素ごとに周りの筆 15 本を調べて、いちばん上の 1 本を決める。
  * 同じ計算を先に済ませておけば、描くときは 1 回読むだけでよい。

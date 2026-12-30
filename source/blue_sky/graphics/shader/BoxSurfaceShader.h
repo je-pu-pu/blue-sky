@@ -9,7 +9,7 @@ namespace blue_sky::graphics::shader
 {
 
 /**
- * 箱にテクスチャを貼るシェーダー（media/shader/box_surface.hlsl）
+ * 箱にテクスチャを貼るシェーダー（media/shader/box_surface.fx）
  *
  * テクスチャは 0 番が横の面、1 番が上と下の面。両方を設定してから使う
  */

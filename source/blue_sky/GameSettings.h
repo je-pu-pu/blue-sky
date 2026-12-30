@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <blue_sky/type.h>
 #include <core/input/InputManager.h>
 #include <core/setting/SettingKey.h>
@@ -45,6 +46,13 @@ namespace game_settings
 
 	/// 以前のユーザーの設定ファイル（作業ディレクトリ）。新しい置き場所に無いときだけ読んで引き継ぐ
 	inline constexpr const char_t* LEGACY_USER_SETTINGS_PATH = "settings.config";
+
+	/**
+	 * このゲームが利用者ごとに書くファイルの置き場所（設定・コンパイル済みのシェーダー）。分からなければ空
+	 *
+	 * %LOCALAPPDATA%\blue-sky。環境変数 BLUE_SKY_SETTINGS_DIR があればそのフォルダ（開発・テスト用）。
+	 */
+	std::filesystem::path user_data_directory();
 
 	/**
 	 * ユーザーの設定ファイルの置き場所（SettingStore が読み書きする）。開発用・エンジンの設定（blue-sky.config）とは分ける

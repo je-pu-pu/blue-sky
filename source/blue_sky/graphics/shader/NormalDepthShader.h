@@ -10,7 +10,7 @@ namespace blue_sky::graphics::shader
 {
 
 /**
- * 法線と深度を書き出すシェーダー（手描き風の表現の実験。main.fx の normal_depth）
+ * 法線と深度を書き出すシェーダー（手描き風の表現の実験。normal_depth.fx）
  *
  * 使う定数（Frame の View・Projection と Object の World）と描き方は VelocityShader と同じなので、テクニックの名前だけ替える。
  * 入力レイアウトは静的メッシュ用の "main"。スキンメッシュは未対応。

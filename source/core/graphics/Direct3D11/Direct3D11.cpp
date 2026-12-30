@@ -100,8 +100,13 @@ Direct3D11::Direct3D11( HWND hwnd, int w, int h, int multi_sample_count, int mul
 	create_depth_texture();
 	
 	setup_default_viewport();
+}
 
-	effect_.reset( new Effect( this ) );
+Effect* Direct3D11::create_effect( const std::string& library_directory, const std::filesystem::path& cache_directory )
+{
+	effect_ = std::make_unique< Effect >( this, library_directory, cache_directory );
+
+	return effect_.get();
 }
 
 /**

@@ -7,7 +7,7 @@ namespace blue_sky::graphics::shader
 {
 
 /**
- * 光っている物のにじみを描くシェーダー（media/shader/halo.hlsl）。HaloRenderSystem が使う
+ * 光っている物のにじみを描くシェーダー（media/shader/halo.fx）。HaloRenderSystem が使う
  *
  * テクスチャは 1 番が画面の深度（MSAA なし）、2 番が画面の深度（MSAA）。画面に合うほうだけを設定する。
  * 画面の深度を読むので、描画先から深度を外してから描く

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <map>
 #include <set>
 
 using namespace core::graphics;
@@ -330,24 +331,32 @@ TEST( EffectStateDescTest, ReportsUnknownKeyAndBadValue )
 }
 
 // ----------------------------------------
-// 実際のシェーダー（media/shader/main.fx）
+// 実際のシェーダー（media/shader の .fx の全部）
 // ----------------------------------------
 
-TEST( EffectParserTest, ParsesAndCompilesMainFx )
+namespace
 {
-	const std::string path = ( std::filesystem::path( __FILE__ ).parent_path() / "../../media/shader/main.fx" ).lexically_normal().string();
 
-	const std::string source = direct_3d_11::Effect::preprocess( path.c_str() );
-	const auto r = parse( source );
+std::string get_shader_directory()
+{
+	return ( std::filesystem::path( __FILE__ ).parent_path() / "../../media/shader" ).lexically_normal().string();
+}
+
+/// シェーダーのファイル 1 つを、読んでコンパイルする
+class ShaderFileTest : public testing::TestWithParam< std::string >
+{
+};
+
+} // namespace
+
+TEST_P( ShaderFileTest, ParsesAndCompilesWithoutWarning )
+{
+	const std::string path = GetParam();
+	const auto r = parse( direct_3d_11::Effect::preprocess( path, get_shader_directory() ) );
 
 	EXPECT_TRUE( r.errors.empty() ) << ( r.errors.empty() ? "" : r.errors[ 0 ] );
 	EXPECT_TRUE( r.warnings.empty() ) << ( r.warnings.empty() ? "" : r.warnings[ 0 ] );
-
-	// エンジンが名前で引く technique がそろっている
-	for ( const char* name : { "main", "skin", "sprite", "sprite_color", "sprite_premultiplied", "msdf_text", "drawing_point", "drawing_line", "point_sprite", "main2d" } )
-	{
-		EXPECT_NE( r.find_technique( name ), nullptr ) << name;
-	}
+	EXPECT_FALSE( r.techniques.empty() ) << "technique がありません（部品のファイルなら .hlsl にする）";
 
 	// 状態の値に知らないキー・読めない値が無い
 	std::vector< std::string > warnings;
@@ -365,24 +374,24 @@ TEST( EffectParserTest, ParsesAndCompilesMainFx )
 
 	EXPECT_TRUE( warnings.empty() ) << ( warnings.empty() ? "" : warnings[ 0 ] );
 
-	// パスが参照する状態がすべて定義されている
-	for ( const auto& t : r.techniques )
-	{
-		for ( const auto& p : t.passes )
-		{
-			if ( ! p.blend_state.name.empty() ) { EXPECT_NE( r.find_state_block( StateKind::BLEND, p.blend_state.name ), nullptr ) << p.blend_state.name; }
-			if ( ! p.depth_stencil_state.name.empty() ) { EXPECT_NE( r.find_state_block( StateKind::DEPTH_STENCIL, p.depth_stencil_state.name ), nullptr ) << p.depth_stencil_state.name; }
-			if ( ! p.rasterizer_state.name.empty() ) { EXPECT_NE( r.find_state_block( StateKind::RASTERIZER, p.rasterizer_state.name ), nullptr ) << p.rasterizer_state.name; }
-		}
-	}
-
-	// すべてのシェーダーが（デバイス無しで）警告なくコンパイルできる
 	std::set< std::string > done;
 
 	for ( const auto& t : r.techniques )
 	{
 		for ( const auto& p : t.passes )
 		{
+			// 状態は全部書いてあり（書かないと、直前に描いた物の設定を引き継ぐ）、どれも定義されている
+			const auto expect_state = [&] ( const StateRef& state, StateKind kind )
+			{
+				EXPECT_TRUE( state.is_set ) << t.name;
+				EXPECT_NE( r.find_state_block( kind, state.name ), nullptr ) << t.name << " " << state.name;
+			};
+
+			expect_state( p.blend_state, StateKind::BLEND );
+			expect_state( p.depth_stencil_state, StateKind::DEPTH_STENCIL );
+			expect_state( p.rasterizer_state, StateKind::RASTERIZER );
+
+			// すべてのシェーダーが（デバイス無しで）警告なくコンパイルできる
 			for ( const auto& s : p.shaders )
 			{
 				if ( ! s || s->is_null() || ! done.insert( s->key() ).second )
@@ -398,6 +407,32 @@ TEST( EffectParserTest, ParsesAndCompilesMainFx )
 			}
 		}
 	}
+}
 
-	EXPECT_GT( done.size(), 0u );
+INSTANTIATE_TEST_CASE_P( MediaShader, ShaderFileTest, testing::ValuesIn( direct_3d_11::Effect::find_files( get_shader_directory() ) ),
+	[] ( const testing::TestParamInfo< std::string >& info )
+	{
+		std::string name = std::filesystem::path( info.param ).lexically_relative( get_shader_directory() ).replace_extension().generic_string();
+		std::replace( name.begin(), name.end(), '/', '_' );
+		return name;
+	} );
+
+TEST( EffectParserTest, TechniqueNamesAreUniqueAndComplete )
+{
+	std::map< std::string, std::string > file_of_technique;
+
+	for ( const auto& path : direct_3d_11::Effect::find_files( get_shader_directory() ) )
+	{
+		for ( const auto& t : parse( direct_3d_11::Effect::preprocess( path, get_shader_directory() ) ).techniques )
+		{
+			const auto [ i, is_new ] = file_of_technique.emplace( t.name, path );
+			EXPECT_TRUE( is_new ) << t.name << " : " << path << " と " << i->second;
+		}
+	}
+
+	// エンジンが名前で引く technique がそろっている
+	for ( const char* name : { "main", "skin", "sprite", "sprite_color", "sprite_premultiplied", "msdf_text", "drawing_point", "drawing_line", "point_sprite", "main2d" } )
+	{
+		EXPECT_TRUE( file_of_technique.contains( name ) ) << name;
+	}
 }

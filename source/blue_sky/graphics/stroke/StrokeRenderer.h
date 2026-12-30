@@ -31,7 +31,7 @@ namespace blue_sky::graphics::stroke
 {
 
 /**
- * 筆の定数（stroke.hlsl の StrokeConstantBuffer と同じ並び）
+ * 筆の定数（stroke.fx の StrokeConstantBuffer と同じ並び）
  */
 struct StrokeConstantBufferData
 {

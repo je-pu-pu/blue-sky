@@ -74,6 +74,14 @@
 namespace blue_sky
 {
 
+namespace
+{
+
+/// シェーダーの置き場所。この下（中のフォルダーも）の .fx を全部読む。.hlsl は .fx から include する部品
+constexpr const char_t* SHADER_DIRECTORY = "media/shader";
+
+} // namespace
+
 //■コンストラクタ
 GameMain::GameMain( App& app )
 	: app_( app )
@@ -164,41 +172,38 @@ void GameMain::create_direct_3d()
 		dev_options_.is_direct_3d_debug_enabled
 	) );
 
-	direct_3d_->get_effect()->load( "media/shader/main.fx" );
+	const auto data_directory = game_settings::user_data_directory();
+	auto* effect = direct_3d_->create_effect( SHADER_DIRECTORY, data_directory.empty() ? data_directory : data_directory / "shader_cache" );
+
+	if ( const auto errors = effect->load( Direct3D::Effect::find_files( SHADER_DIRECTORY ) ); ! errors.empty() )
+	{
+		COMMON_THROW_EXCEPTION_MESSAGE( "シェーダーを読めません : " + errors.front() );
+	}
 
 	direct_3d_->create_default_input_layout();
 
-	// シェーダーの読み直し（開発中に .hlsl を保存したとき）
-	// Effect は成功してから差し替え、取得済みの technique は中身だけ入れ替えるので、描画側のポインタはそのまま使える。
-	// コンパイルに失敗したら、ログを出して前のシェーダーのまま続ける。
 	// 監視は開発ビルド（_DEBUG）だけで行う。配布版ではシェーダーを書き換えないので、フォルダの監視と読み直しの経路を持たない
 #ifdef _DEBUG
-	get_app()->watch_directory_change( "media/shader/", [this] () {
-		debug_log( "[Shader] media/shader/ の変更を検出したので読み直します" );
-
-		try
-		{
-			direct_3d_->get_effect()->load( "media/shader/main.fx" );
-		}
-		catch ( const common::exception< std::string >& e )
-		{
-			debug_log( "[Shader] 読み直しに失敗しました（前のシェーダーのまま続けます）: " + e.data() );
-			return;
-		}
-		catch ( const common::exception< HRESULT >& e )
-		{
-			debug_log( "[Shader] 読み直しに失敗しました（前のシェーダーのまま続けます）: HRESULT " + std::to_string( static_cast< unsigned long >( e.data() ) ) );
-			return;
-		}
-
-		direct_3d_->create_default_input_layout();
-
-		if ( graphics_manager_ )
-		{
-			graphics_manager_->refresh_all_shaders();
-		}
-	} );
+	get_app()->watch_directory_change( SHADER_DIRECTORY, [this] { reload_shaders(); } );
 #endif
+}
+
+/**
+ * シェーダーを読み直す（開発中にファイルを保存したとき）
+ *
+ * 変わったファイルだけが読み直される。書き間違っていたら、理由をログに出して、そのファイルは前のシェーダーのまま続ける。
+ */
+void GameMain::reload_shaders()
+{
+	for ( const auto& error : direct_3d_->get_effect()->load( Direct3D::Effect::find_files( SHADER_DIRECTORY ) ) )
+	{
+		debug_log( "[Shader] 読めないので、前のシェーダーのまま続けます : " + error );
+	}
+
+	if ( graphics_manager_ )
+	{
+		graphics_manager_->refresh_all_shaders();
+	}
 }
 
 void GameMain::create_imgui()

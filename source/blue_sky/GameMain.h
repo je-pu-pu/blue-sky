@@ -198,6 +198,7 @@ private:
 	// --- 起動時の組み立て（コンストラクタが、この順に 1 回ずつ呼ぶ） ---
 	/// Direct3D と、シェーダーの読み直し
 	void create_direct_3d();
+	void reload_shaders();
 
 	/// imgui（開発用の窓）
 	void create_imgui();

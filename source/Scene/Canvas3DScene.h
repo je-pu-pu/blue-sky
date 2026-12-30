@@ -27,7 +27,7 @@ class Canvas3DScene : public Scene
 public:
 	static inline const char_t* name = "canvas_3d";
 
-	/// human_touch.hlsl の HumanTouchConstantBuffer と同じ並び
+	/// human_touch.fx の HumanTouchConstantBuffer と同じ並び
 	struct ConstantBufferData
 	{
 		float_t screen_width = 1.f;

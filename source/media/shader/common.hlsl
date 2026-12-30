@@ -1,3 +1,4 @@
+#include "technique.hlsl"
 #include "common_state.hlsl"
 #include "common_cbuffer.hlsl"
 #include "common_texture.hlsl"

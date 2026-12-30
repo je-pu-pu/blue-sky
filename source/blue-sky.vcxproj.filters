@@ -383,6 +383,9 @@
     <ClCompile Include="core\graphics\Direct3D11\EffectPass.cpp">
       <Filter>core\graphics\Direct3D11</Filter>
     </ClCompile>
+    <ClCompile Include="core\graphics\Direct3D11\ShaderCache.cpp">
+      <Filter>core\graphics\Direct3D11</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\graphics\Direct3D11\GraphicsManager.cpp">
       <Filter>blue_sky\graphics\Direct3D11</Filter>
     </ClCompile>
@@ -1416,6 +1419,9 @@
     <ClInclude Include="core\graphics\Direct3D11\EffectPass.h">
       <Filter>core\graphics\Direct3D11</Filter>
     </ClInclude>
+    <ClInclude Include="core\graphics\Direct3D11\ShaderCache.h">
+      <Filter>core\graphics\Direct3D11</Filter>
+    </ClInclude>
     <ClInclude Include="core\graphics\EffectPass.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
@@ -2166,88 +2172,16 @@
     <None Include="media\stage_ext\ext-2.stage">
       <Filter>media\stage</Filter>
     </None>
-    <None Include="media\shader\main.fx">
+    <None Include="media\shader\2d.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\drawing_line.hlsl">
+    <None Include="media\shader\box_surface.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\2d.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\sky_box.hlsl">
+    <None Include="media\shader\canvas.fx">
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\common.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\ground.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\debug_axis.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\debug_bullet.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\canvas.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\sprite.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\shadow_map.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\script\test\clone.lua">
-      <Filter>media\script</Filter>
-    </None>
-    <None Include="media\script\test\init.lua">
-      <Filter>media\script</Filter>
-    </None>
-    <None Include="media\script\test\switch_shader.lua">
-      <Filter>media\script</Filter>
-    </None>
-    <None Include="media\shader\matcap.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\tessellation.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\fader.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\post_effect\default.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\post_effect\chromatic_aberration.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\post_effect\common.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\unicolor.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\script\test\switch_post_effect_shader.lua">
-      <Filter>media\script</Filter>
-    </None>
-    <None Include="media\shader\post_effect\hand_drawing.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\flat.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\post_effect\id_to_color.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\post_effect\noise.hlsl">
-      <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\script\scene\canvas_test.lua">
-      <Filter>media\script\scene</Filter>
-    </None>
-    <None Include="media\shader\common_texture.hlsl">
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\common_cbuffer.hlsl">
@@ -2259,28 +2193,136 @@
     <None Include="media\shader\common_state.hlsl">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\point_sprite.hlsl">
+    <None Include="media\shader\common_texture.hlsl">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="packages.config" />
-    <None Include="media\shader\lit.hlsl">
+    <None Include="media\shader\debug_axis.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\lit_instanced.hlsl">
+    <None Include="media\shader\debug_bullet.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\box_surface_instanced.hlsl">
+    <None Include="media\shader\drawing_line.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\normal_depth_instanced.hlsl">
+    <None Include="media\shader\fader.fx">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\post_effect\beat_pulse.hlsl">
+    <None Include="media\shader\flat.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\ground.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\halo.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\human_touch.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\instance.hlsl">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\line_cube.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\lit.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\matcap.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\msdf.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\normal_depth.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\object.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\object_instance.hlsl">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\particle_effect.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\point_sprite.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\post_effect\beat_pulse.fx">
       <Filter>media\shader\post_effect</Filter>
     </None>
-    <None Include="media\shader\msdf.hlsl">
+    <None Include="media\shader\post_effect\chromatic_aberration.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\default.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\hand_drawing.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\id_to_color.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\noise.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\post_effect.hlsl">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\recolor.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\post_effect\style.fx">
+      <Filter>media\shader\post_effect</Filter>
+    </None>
+    <None Include="media\shader\shadow_map.fx">
       <Filter>media\shader</Filter>
     </None>
+    <None Include="media\shader\sky_box.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\sprite.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\stroke.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\sun_shadow.hlsl">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\sun_shadow_map.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\technique.hlsl">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\tessellation.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\unicolor.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\shader\velocity.fx">
+      <Filter>media\shader</Filter>
+    </None>
+    <None Include="media\script\test\clone.lua">
+      <Filter>media\script</Filter>
+    </None>
+    <None Include="media\script\test\init.lua">
+      <Filter>media\script</Filter>
+    </None>
+    <None Include="media\script\test\switch_shader.lua">
+      <Filter>media\script</Filter>
+    </None>
+    <None Include="media\script\test\switch_post_effect_shader.lua">
+      <Filter>media\script</Filter>
+    </None>
+    <None Include="media\script\scene\canvas_test.lua">
+      <Filter>media\script\scene</Filter>
+    </None>
+    <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="blue_sky\chase">

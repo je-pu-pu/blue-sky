@@ -221,7 +221,7 @@ struct ParameterLabel
 {
 	const char_t* name;
 	const char_t* label;
-	bool is_used_by_stroke;		///< 「筆を 1 本ずつ」の下塗り（stroke.hlsl の stroke_under_paint）でも使うか
+	bool is_used_by_stroke;		///< 「筆を 1 本ずつ」の下塗り（stroke.fx の stroke_under_paint）でも使うか
 };
 
 constexpr ParameterLabel PARAMETER_LABELS[] = {

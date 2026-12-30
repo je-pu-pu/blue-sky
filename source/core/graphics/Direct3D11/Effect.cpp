@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -27,6 +28,25 @@ namespace
 
 template< typename T > using ComPtr = Microsoft::WRL::ComPtr< T >;
 
+#ifdef _DEBUG
+constexpr UINT COMPILE_FLAGS = D3DCOMPILE_DEBUG;
+#else
+constexpr UINT COMPILE_FLAGS = 0;
+#endif
+
+/// 0 .. count - 1 を、CPU のコアの数だけのスレッドで分けて行う
+template< typename Function >
+void parallel_for( size_t count, const Function& function )
+{
+	std::atomic< size_t > next { 0 };
+	std::vector< std::jthread > threads( std::min< size_t >( std::max( 1u, std::thread::hardware_concurrency() ), count ) );
+
+	for ( auto& thread : threads )
+	{
+		thread = std::jthread( [&] { for ( size_t i = next++; i < count; i = next++ ) { function( i ); } } );
+	}
+}
+
 bool read_file( const std::filesystem::path& path, std::string& out )
 {
 	std::ifstream in( path, std::ios::binary );
@@ -44,20 +64,24 @@ bool read_file( const std::filesystem::path& path, std::string& out )
 }
 
 /**
- * #include を、書いたファイルのあるディレクトリから探す
+ * #include を、書いたファイルのあるディレクトリ、共通の部品のディレクトリの順に探す
  *
+ * 同じファイルは 1 回だけ読む（2 回目からは空を返す）ので、どのファイルも、要るものを自分で include してよい。
  * D3DPreprocess に渡す。読んだ中身は、プリプロセスが終わるまでこのオブジェクトが持つ。
  */
 class IncludeHandler : public ID3DInclude
 {
 private:
 	std::filesystem::path root_directory_;
+	std::filesystem::path library_directory_;
+	std::set< std::filesystem::path > included_;
 	std::map< const void*, std::filesystem::path > directory_of_data_;
 	std::vector< std::unique_ptr< std::string > > buffer_list_;
 
 public:
-	explicit IncludeHandler( const std::filesystem::path& root_directory )
+	IncludeHandler( const std::filesystem::path& root_directory, const std::filesystem::path& library_directory )
 		: root_directory_( root_directory )
+		, library_directory_( library_directory )
 	{ }
 
 	HRESULT __stdcall Open( D3D_INCLUDE_TYPE, LPCSTR file_name, LPCVOID parent_data, LPCVOID* data, UINT* bytes ) override
@@ -65,17 +89,18 @@ public:
 		const auto i = directory_of_data_.find( parent_data );
 		const std::filesystem::path directory = i != directory_of_data_.end() ? i->second : root_directory_;
 
-		std::filesystem::path path = directory / file_name;
+		std::filesystem::path path = ( directory / file_name ).lexically_normal();
+
+		if ( std::error_code error; ! std::filesystem::exists( path, error ) )
+		{
+			path = ( library_directory_ / file_name ).lexically_normal();
+		}
+
 		auto buffer = std::make_unique< std::string >();
 
-		if ( ! read_file( path, *buffer ) )
+		if ( included_.insert( path ).second && ! read_file( path, *buffer ) )
 		{
-			path = root_directory_ / file_name;
-
-			if ( ! read_file( path, *buffer ) )
-			{
-				return E_FAIL;
-			}
+			return E_FAIL;
 		}
 
 		*data = buffer->data();
@@ -208,18 +233,17 @@ struct ShaderBuilder
 
 } // namespace
 
-Effect::Effect( Direct3D* direct_3d )
+Effect::Effect( Direct3D* direct_3d, const std::string& library_directory, const std::filesystem::path& cache_directory )
 	: direct_3d_( direct_3d )
+	, library_directory_( library_directory )
+	, cache_( cache_directory.empty() ? ShaderCache() : ShaderCache( cache_directory ) )
 {
 
 }
 
-Effect::~Effect()
-{
-	clear();
-}
+Effect::~Effect() = default;
 
-std::string Effect::preprocess( const char* file_path )
+std::string Effect::preprocess( const std::string& file_path, const std::string& library_directory )
 {
 	const std::filesystem::path path( file_path );
 	std::string source;
@@ -229,11 +253,11 @@ std::string Effect::preprocess( const char* file_path )
 		COMMON_THROW_EXCEPTION_MESSAGE( std::string( "エフェクトファイルを開けません : " ) + file_path );
 	}
 
-	IncludeHandler include( path.parent_path() );
+	IncludeHandler include( path.parent_path(), library_directory );
 	ComPtr< ID3DBlob > text;
 	ComPtr< ID3DBlob > errors;
 
-	const HRESULT hr = D3DPreprocess( source.data(), source.size(), file_path, nullptr, & include, & text, & errors );
+	const HRESULT hr = D3DPreprocess( source.data(), source.size(), file_path.c_str(), nullptr, & include, & text, & errors );
 
 	if ( FAILED( hr ) )
 	{
@@ -252,16 +276,10 @@ std::string Effect::preprocess( const char* file_path )
 
 ComPtr< ID3DBlob > Effect::compile_shader( const std::string& source, const char* source_name, const effect::ShaderRef& ref, std::string& message )
 {
-#ifdef _DEBUG
-	const UINT flags = D3DCOMPILE_DEBUG;
-#else
-	const UINT flags = 0;
-#endif
-
 	ComPtr< ID3DBlob > code;
 	ComPtr< ID3DBlob > errors;
 
-	const HRESULT hr = D3DCompile( source.data(), source.size(), source_name, nullptr, nullptr, ref.entry_point.c_str(), ref.profile.c_str(), flags, 0, & code, & errors );
+	const HRESULT hr = D3DCompile( source.data(), source.size(), source_name, nullptr, nullptr, ref.entry_point.c_str(), ref.profile.c_str(), COMPILE_FLAGS, 0, & code, & errors );
 
 	message = blob_to_string( errors.Get() );
 
@@ -278,26 +296,142 @@ ComPtr< ID3DBlob > Effect::compile_shader( const std::string& source, const char
 	return code;
 }
 
-void Effect::load( const char* file_path )
+/// 読んでいる途中のシェーダー 1 つ
+struct Effect::LoadingShader
 {
-	// 1. 読む
-	const std::string source = preprocess( file_path );
-	const effect::ParseResult parsed = effect::parse( source );
+	effect::ShaderStage stage;
+	effect::ShaderRef ref;
+	ComPtr< ID3DBlob > code;
+	std::string message;	///< コンパイルの誤り・警告
+};
 
-	if ( ! parsed.errors.empty() )
+/// 読んでいる途中のファイル 1 つ
+struct Effect::LoadingFile
+{
+	std::string path;
+	std::string source_key;
+	effect::ParseResult parsed;
+	std::map< std::string, LoadingShader > shader_item_list;	///< 同じシェーダーはパス同士で共有する
+	std::string error;										///< 空でなければ失敗
+};
+
+void Effect::prepare( LoadingFile& file ) const
+{
+	try
 	{
-		COMMON_THROW_EXCEPTION_MESSAGE( std::string( "エフェクトファイルを読めません : " ) + file_path + "\n" + join( parsed.errors ) );
+		const std::string source = preprocess( file.path, library_directory_ );
+		file.source_key = ShaderCache::make_key( { source } );
+
+		if ( const auto i = source_key_list_.find( file.path ); i != source_key_list_.end() && i->second == file.source_key )
+		{
+			return;	// 前に読んだときと同じ
+		}
+
+		file.parsed = effect::parse( source );
+	}
+	catch ( const common::exception< std::string >& e )
+	{
+		file.error = e.data();
+		return;
 	}
 
-	std::vector< std::string > warnings = parsed.warnings;
+	if ( ! file.parsed.errors.empty() )
+	{
+		file.error = join( file.parsed.errors );
+		return;
+	}
 
-	// 2. 状態のブロックを desc にする（知らないキーをすべて知らせるため、使われていないものも変換する）
+	for ( const auto& technique : file.parsed.techniques )
+	{
+		for ( const auto& pass : technique.passes )
+		{
+			for ( size_t n = 0; n < pass.shaders.size(); n++ )
+			{
+				if ( pass.shaders[ n ] && ! pass.shaders[ n ]->is_null() )
+				{
+					file.shader_item_list.try_emplace( pass.shaders[ n ]->key(), LoadingShader { static_cast< effect::ShaderStage >( n ), *pass.shaders[ n ] } );
+				}
+			}
+		}
+	}
+}
+
+/// コンパイル済みのものが残っていれば使い、無ければコンパイルして残す。残っていたら true
+bool Effect::compile( LoadingShader& item, const LoadingFile& file ) const
+{
+	const std::string option = std::to_string( D3D_COMPILER_VERSION ) + ":" + std::to_string( COMPILE_FLAGS );
+	const std::string key = ShaderCache::make_key( { file.parsed.shader_source, file.path, item.ref.entry_point, item.ref.profile, option } );
+
+	item.code = cache_.load( key );
+
+	if ( item.code )
+	{
+		return true;
+	}
+
+	item.code = compile_shader( file.parsed.shader_source, file.path.c_str(), item.ref, item.message );
+
+	// 警告の出たものは残さない（次の起動でも警告が出るように）
+	if ( item.code && item.message.empty() )
+	{
+		cache_.save( key, item.code.Get() );
+	}
+
+	return false;
+}
+
+/// 全部コンパイルできたファイルの technique を作り、差し替える。できなければ file.error に理由を入れる
+void Effect::commit( LoadingFile& file )
+{
+	// 同じエラー・警告が複数のシェーダーから出る（共通の .hlsl の誤りなど）のでまとめる
+	std::map< std::string, std::string > compile_error_list;	// メッセージ → シェーダー
+	std::set< std::string > compile_warnings;
+
+	for ( const auto& [ key, item ] : file.shader_item_list )
+	{
+		if ( ! item.code )
+		{
+			auto& targets = compile_error_list[ item.message ];
+			targets += ( targets.empty() ? "" : ", " ) + key;
+		}
+		else if ( ! item.message.empty() )
+		{
+			compile_warnings.insert( item.message );
+		}
+	}
+
+	for ( const auto& [ message, targets ] : compile_error_list )
+	{
+		file.error += message + "\n（対象 : " + targets + "）\n";
+	}
+
+	for ( const auto& technique : file.parsed.techniques )
+	{
+		if ( const auto i = file_of_technique_.find( technique.name ); i != file_of_technique_.end() && i->second != file.path )
+		{
+			file.error += "technique " + technique.name + " は " + i->second + " にもあります（違う名前にしてください）\n";
+		}
+	}
+
+	if ( ! file.error.empty() )
+	{
+		return;
+	}
+
+	std::vector< std::string > warnings = file.parsed.warnings;
+
+	for ( const auto& w : compile_warnings )
+	{
+		warnings.push_back( "コンパイルの警告 : " + w );
+	}
+
+	// 状態のブロックを desc にする（知らないキーをすべて知らせるため、使われていないものも変換する）
 	std::map< std::string, D3D11_BLEND_DESC > blend_desc_list;
 	std::map< std::string, D3D11_DEPTH_STENCIL_DESC > depth_stencil_desc_list;
 	std::map< std::string, D3D11_RASTERIZER_DESC > rasterizer_desc_list;
 	std::map< std::string, D3D11_SAMPLER_DESC > sampler_desc_list;
 
-	for ( const auto& block : parsed.state_blocks )
+	for ( const auto& block : file.parsed.state_blocks )
 	{
 		switch ( block.kind )
 		{
@@ -308,106 +442,13 @@ void Effect::load( const char* file_path )
 		}
 	}
 
-	// 3. シェーダーを重複なく集めて、並列にコンパイルする（数が多く、1 つずつだと起動と読み直しが遅い）
-	struct ShaderItem
-	{
-		effect::ShaderStage stage;
-		effect::ShaderRef ref;
-		ComPtr< ID3DBlob > code;
-		std::string message;
-	};
-
-	std::map< std::string, ShaderItem > shader_item_list;
-
-	for ( const auto& technique : parsed.techniques )
-	{
-		for ( const auto& pass : technique.passes )
-		{
-			for ( size_t n = 0; n < pass.shaders.size(); n++ )
-			{
-				if ( pass.shaders[ n ] && ! pass.shaders[ n ]->is_null() )
-				{
-					shader_item_list.try_emplace( pass.shaders[ n ]->key(), ShaderItem { static_cast< effect::ShaderStage >( n ), *pass.shaders[ n ] } );
-				}
-			}
-		}
-	}
-
-	{
-		std::vector< ShaderItem* > items;
-
-		for ( auto& [ key, item ] : shader_item_list )
-		{
-			items.push_back( & item );
-		}
-
-		std::atomic< size_t > next { 0 };
-		const size_t thread_count = std::max< size_t >( 1, std::min< size_t >( std::thread::hardware_concurrency(), items.size() ) );
-		std::vector< std::thread > threads;
-
-		for ( size_t t = 0; t < thread_count; t++ )
-		{
-			threads.emplace_back( [&] () {
-				for ( size_t i = next++; i < items.size(); i = next++ )
-				{
-					items[ i ]->code = compile_shader( parsed.shader_source, file_path, items[ i ]->ref, items[ i ]->message );
-				}
-			} );
-		}
-
-		for ( auto& t : threads )
-		{
-			t.join();
-		}
-	}
-
-	// 同じエラー・警告が複数のシェーダーから出る（共通の .hlsl の誤りなど）のでまとめる
-	std::map< std::string, std::vector< std::string > > compile_error_list;	// メッセージ → シェーダー
-	std::set< std::string > compile_warnings;
-
-	for ( const auto& [ key, item ] : shader_item_list )
-	{
-		if ( ! item.code )
-		{
-			compile_error_list[ item.message ].push_back( key );
-		}
-		else if ( ! item.message.empty() )
-		{
-			compile_warnings.insert( item.message );
-		}
-	}
-
-	if ( ! compile_error_list.empty() )
-	{
-		std::vector< std::string > compile_errors;
-
-		for ( const auto& [ message, keys ] : compile_error_list )
-		{
-			std::string targets;
-
-			for ( const auto& key : keys )
-			{
-				targets += ( targets.empty() ? "" : ", " ) + key;
-			}
-
-			compile_errors.push_back( message + "\n（対象 : " + targets + "）" );
-		}
-
-		COMMON_THROW_EXCEPTION_MESSAGE( join( compile_errors ) );
-	}
-
-	for ( const auto& w : compile_warnings )
-	{
-		warnings.push_back( "コンパイルの警告 : " + w );
-	}
-
-	// 4. シェーダーと状態のオブジェクトを作る
+	// シェーダーと状態のオブジェクトを作る
 	ID3D11Device* device = direct_3d_->getDevice();
 
 	ShaderBuilder builder { device, sampler_desc_list, { }, warnings };
 	std::map< std::string, std::shared_ptr< const EffectShader > > shader_list;
 
-	for ( const auto& [ key, item ] : shader_item_list )
+	for ( const auto& [ key, item ] : file.shader_item_list )
 	{
 		shader_list[ key ] = builder.build( item.stage, item.ref, item.code.Get() );
 	}
@@ -447,9 +488,9 @@ void Effect::load( const char* file_path )
 		return state;
 	};
 
-	TechniqueSetupList setup_list;
+	std::map< std::string, std::vector< EffectPassSetup > > setup_list;
 
-	for ( const auto& technique : parsed.techniques )
+	for ( const auto& technique : file.parsed.techniques )
 	{
 		auto& pass_setup_list = setup_list[ technique.name ];
 
@@ -495,7 +536,8 @@ void Effect::load( const char* file_path )
 
 	if ( ! errors.empty() )
 	{
-		COMMON_THROW_EXCEPTION_MESSAGE( std::string( "エフェクトファイルを読めません : " ) + file_path + "\n" + join( errors ) );
+		file.error = join( errors );
+		return;
 	}
 
 	// 複数行の警告（コンパイラのもの）も、ログで探せるように 1 行ずつ印を付ける
@@ -515,65 +557,110 @@ void Effect::load( const char* file_path )
 		}
 	}
 
-	// 5. 成功したので差し替える。取得済みの technique は、オブジェクトを残したまま中身だけ入れ替える
-	technique_setup_list_ = std::move( setup_list );
-	loaded_ = true;
-
-	for ( auto& [ name, technique ] : technique_list_ )
+	// 成功したので差し替える。technique は、オブジェクトを残したまま中身だけ入れ替える（描画側が持っているポインタを有効なままにする）
+	for ( const auto& [ name, path ] : file_of_technique_ )
 	{
-		const auto i = technique_setup_list_.find( name );
-		technique->rebind( direct_3d_, i != technique_setup_list_.end() ? & i->second : nullptr );
+		if ( path == file.path && ! setup_list.contains( name ) )
+		{
+			technique_list_.at( name )->rebind( direct_3d_, nullptr );	// ファイルから消えた。何も描かない
+		}
 	}
 
-	std::cout << "[Effect] " << file_path << " を読みました（technique " << parsed.techniques.size() << " 個・シェーダー " << shader_list.size() << " 個）" << std::endl;
+	for ( const auto& [ name, setup ] : setup_list )
+	{
+		file_of_technique_[ name ] = file.path;
+
+		if ( auto& technique = technique_list_[ name ] )
+		{
+			technique->rebind( direct_3d_, & setup );
+		}
+		else
+		{
+			technique = std::make_unique< Technique >( direct_3d_, & setup );
+		}
+	}
+
+	source_key_list_[ file.path ] = file.source_key;
 }
 
-/**
- * 全てのリソースをクリアする
- *
- */
-void Effect::clear()
+std::vector< std::string > Effect::load( const std::vector< std::string >& path_list )
 {
-	technique_list_.clear();
-	technique_setup_list_.clear();
-	loaded_ = false;
+	const auto begin = std::chrono::steady_clock::now();
+
+	std::vector< LoadingFile > file_list( path_list.size() );
+
+	parallel_for( file_list.size(), [&] ( size_t n )
+	{
+		file_list[ n ].path = path_list[ n ];
+		prepare( file_list[ n ] );
+	} );
+
+	// 数が多く、1 つずつだと遅いので、全部のファイルのシェーダーをまとめて並列にコンパイルする
+	std::vector< std::pair< LoadingFile*, LoadingShader* > > items;
+
+	for ( auto& file : file_list )
+	{
+		for ( auto& [ key, item ] : file.shader_item_list )
+		{
+			items.emplace_back( & file, & item );
+		}
+	}
+
+	std::atomic< int > cached_count { 0 };
+	parallel_for( items.size(), [&] ( size_t n ) { cached_count += compile( * items[ n ].second, * items[ n ].first ); } );
+
+	std::vector< std::string > errors;
+	int changed_count = 0;
+
+	for ( auto& file : file_list )
+	{
+		if ( file.error.empty() && ! file.shader_item_list.empty() )
+		{
+			commit( file );
+			++changed_count;
+		}
+
+		if ( ! file.error.empty() )
+		{
+			errors.push_back( file.path + "\n" + file.error );
+		}
+	}
+
+	const auto milliseconds = std::chrono::duration_cast< std::chrono::milliseconds >( std::chrono::steady_clock::now() - begin ).count();
+	std::cout << "[Effect] " << changed_count << " 個のファイルを読みました（シェーダー " << items.size() << " 個。うちコンパイル済みを使ったもの " << cached_count << " 個。" << milliseconds << " ミリ秒）" << std::endl;
+
+	return errors;
+}
+
+std::vector< std::string > Effect::find_files( const std::string& directory )
+{
+	std::vector< std::string > path_list;
+
+	for ( const auto& file : std::filesystem::recursive_directory_iterator( directory ) )
+	{
+		if ( file.path().extension() == ".fx" )
+		{
+			path_list.push_back( file.path().generic_string() );
+		}
+	}
+
+	std::sort( path_list.begin(), path_list.end() );
+
+	return path_list;
 }
 
 Effect::Technique* Effect::get_technique( const char* name )
 {
-	if ( ! loaded_ || ! name )
+	if ( ! name )
 	{
 		return nullptr;
 	}
 
 	// FX11 のグループ付きの名前（"グループ|technique"）。グループは使っていないので | の後ろだけを見る
-	std::string technique_name = name;
+	const std::string_view full_name = name;
+	const auto i = technique_list_.find( std::string( full_name.substr( full_name.rfind( '|' ) + 1 ) ) );
 
-	if ( const size_t bar = technique_name.rfind( '|' ); bar != std::string::npos )
-	{
-		technique_name = technique_name.substr( bar + 1 );
-	}
-
-	TechniqueList::iterator i = technique_list_.find( technique_name );
-
-	if ( i != technique_list_.end() )
-	{
-		return i->second.get();
-	}
-
-	const auto setup = technique_setup_list_.find( technique_name );
-
-	if ( setup == technique_setup_list_.end() )
-	{
-		return nullptr;
-	}
-
-	auto technique = std::make_unique< Technique >( direct_3d_, & setup->second );
-	Technique* result = technique.get();
-
-	technique_list_[ technique_name ] = std::move( technique );
-
-	return result;
+	return i != technique_list_.end() ? i->second.get() : nullptr;
 }
 
 } // namespace core::graphics::direct_3d_11

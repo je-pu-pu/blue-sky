@@ -513,7 +513,7 @@ void add_fills( std::vector< Stroke >& strokes, const Surface& surface, const Le
 	}
 }
 
-/// 走りすぎる筆 : 塗りの筆より長く、面の端まで来たらそこを終点にする（そこから先へ走りすぎるのは stroke.hlsl の gs_stroke_line）
+/// 走りすぎる筆 : 塗りの筆より長く、面の端まで来たらそこを終点にする（そこから先へ走りすぎるのは stroke.fx の gs_stroke_line）
 void add_runs( std::vector< Stroke >& strokes, const Surface& surface, const Levels& levels, const StrokeOptions& options, Random& random )
 {
 	for ( int level = levels.count - 1; level >= 0; --level )

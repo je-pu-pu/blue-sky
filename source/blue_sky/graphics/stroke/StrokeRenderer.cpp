@@ -124,7 +124,7 @@ bool StrokeRenderer::is_cell_visible( const StrokeCell& cell, const CellView& vi
 		return true;
 	}
 
-	// stroke.hlsl の vs_stroke と同じ式で、区画のいちばん近い所・遠い所の太さの段を求める（種によるばらつき ±0.25 を足す）
+	// stroke.fx の vs_stroke と同じ式で、区画のいちばん近い所・遠い所の太さの段を求める（種によるばらつき ±0.25 を足す）
 	const float_t k = cell.width * view.width_scale;
 	const float_t thickest = std::log2( k / near_z ) + 0.25f;
 	const float_t thinnest = std::log2( k / far_z ) - 0.25f;

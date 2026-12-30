@@ -263,7 +263,7 @@ void fix_invalid_values( SettingStore& store )
 	}
 }
 
-string_t user_settings_path()
+std::filesystem::path user_data_directory()
 {
 	std::filesystem::path dir;
 
@@ -282,6 +282,13 @@ string_t user_settings_path()
 
 		CoTaskMemFree( local_app_data );
 	}
+
+	return dir;
+}
+
+string_t user_settings_path()
+{
+	const auto dir = user_data_directory();
 
 	if ( dir.empty() )
 	{

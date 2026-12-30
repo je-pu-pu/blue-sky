@@ -1,8 +1,10 @@
+#include "post_effect.hlsl"
+
 /**
  * 手描き風の表現の実験（鉛筆・インク・水彩）
  *
  * t0 : 物体・線・背景を描いた色（source_texture）
- * t1 : 法線と深度（main.fx の normal_depth。rgb : ビュー空間の法線、a : ビュー空間の深度。何も描いていない所は 0）
+ * t1 : 法線と深度（normal_depth.fx。rgb : ビュー空間の法線、a : ビュー空間の深度。何も描いていない所は 0）
  *
  * 塗り : 「同じ面の中だけを広くぼかす」（法線と深度が近い所だけを混ぜる）ことで、面の中の細かい模様（写真のテクスチャ）を消し、
  *        面ごとのおおまかな色を作る。手描きでは面を 1 つの色で塗るので
@@ -135,7 +137,7 @@ float3 style_saturate_color( float3 c, float amount )
 	return saturate( lerp( float3( l, l, l ), c, amount ) );
 }
 
-/// 光の当たり方（1 : 明るい、0 : 暗い。main.fx の陰の式と同じ向き）。何も描いていない所は 1
+/// 光の当たり方（1 : 明るい、0 : 暗い。object.fx の陰の式と同じ向き）。何も描いていない所は 1
 float style_light( float4 nd )
 {
 	if ( nd.a >= STYLE_FAR )
@@ -652,50 +654,4 @@ float3 style_focus( float2 px, float2 seed )
 	const float line_value = saturate( max( style_sketch_line( px, seed ), pattern * grain ) );
 
 	return saturate( lerp( c, c * 0.25f, line_value * StyleLineStrength ) );
-}
-
-float4 ps_post_effect_style( COMMON_POS_UV input ) : SV_Target
-{
-	const float2 px = input.Position.xy;
-	const float2 seed = style_boil_seed();
-
-	float3 c;
-
-	if ( StyleMode < 0.5f )
-	{
-		c = style_pencil( px, seed );
-	}
-	else if ( StyleMode < 1.5f )
-	{
-		c = style_ink( px, seed );
-	}
-	else if ( StyleMode < 2.5f )
-	{
-		c = style_watercolor( px, seed );
-	}
-	else if ( StyleMode < 3.5f )
-	{
-		c = style_paint( px, seed );
-	}
-	else
-	{
-		c = style_focus( px, seed );
-	}
-
-	return float4( c, 1.f );
-}
-
-technique11 post_effect_style
-{
-	pass main
-	{
-		SetDepthStencilState( NoDepthTest, 0xFFFFFFFF );
-		SetVertexShader( CompileShader( vs_4_0, vs_post_effect() ) );
-		SetHullShader( NULL );
-		SetDomainShader( NULL );
-		SetGeometryShader( NULL );
-		SetPixelShader( CompileShader( ps_4_0, ps_post_effect_style() ) );
-
-		RASTERIZERSTATE = Default;
-	}
 }

@@ -195,6 +195,9 @@
     <ClCompile Include="test\graphics\EffectParserTest.cpp">
       <Filter>test\graphics</Filter>
     </ClCompile>
+    <ClCompile Include="test\graphics\ShaderCacheTest.cpp">
+      <Filter>test\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="test\input\RawInputTest.cpp">
       <Filter>test\input</Filter>
     </ClCompile>

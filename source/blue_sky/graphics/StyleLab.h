@@ -93,7 +93,6 @@ public:
 	explicit StyleLab( GraphicsManager* graphics_manager );
 	~StyleLab() override;
 
-	Mode get_mode() const { return mode_; }
 	void set_mode( Mode );
 	bool is_enabled() const { return mode_ != Mode::None; }
 

@@ -61,15 +61,6 @@ BlendState Add
     DestBlend = ONE;
 };
 
-/** 減算 */
-BlendState Sub
-{
-    BlendEnable[ 0 ] = True;
-
-    SrcBlend = ZERO;
-    DestBlend = INV_SRC_ALPHA;
-};
-
 DepthStencilState NoWriteDepth
 {
 	// DepthEnable = True;
@@ -99,11 +90,6 @@ RasterizerState Default
 	CullMode = BACK;
 	// DepthClipEnable = False;
 	MultisampleEnable = True;
-};
-
-RasterizerState WireframeRasterizerState
-{
-	FILLMODE = WIREFRAME;
 };
 
 RasterizerState Shadow

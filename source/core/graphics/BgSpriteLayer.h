@@ -62,7 +62,6 @@ public:
 	TextureHandle get_texture_handle() const { return texture_; }
 
 	win::Rect& get_src_rect() { return src_rect_; }
-	win::Rect& get_dst_rect() { return dst_rect_; }
 
 	common::chase_value< Vector3 >& get_translation() { return translation_; }
 	common::chase_value< float_t >& get_rotation() { return rotation_; }

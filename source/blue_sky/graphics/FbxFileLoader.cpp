@@ -177,13 +177,6 @@ void FbxFileLoader::load_mesh( FbxMesh* mesh )
 		smoothing = layer->GetSmoothing();
 	}
 
-	/*
-	if ( ! smoothing )
-	{
-		COMMON_THROW_EXCEPTION_MESSAGE( "this FBX format is not supported. ( no smoothing info )" );
-	}
-	*/
-
 	// load_mesh_plygon()
 	FbxLayerElementArrayTemplate< int >* material_indices;
 	mesh->GetMaterialIndices( & material_indices );
@@ -677,12 +670,6 @@ void FbxFileLoader::set_relative_file_name_to_texture_file_name_recursive( FbxNo
 					{
 						COMMON_THROW_EXCEPTION_MESSAGE( string_t( "FbxFileTexture::SetFileName failed : " ) + relative_file_name );
 					}
-					/*
-					if ( ! file_texture->SetRelativeFileName( relative_file_name.c_str() ) )
-					{
-						COMMON_THROW_EXCEPTION_MESSAGE( string_t( "FbxFileTexture::SetRelativeFileName failed : " ) + relative_file_name );
-					}
-					*/
 				}
 			}
 		}

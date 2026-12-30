@@ -346,11 +346,6 @@ public:
 
 	void load_paper_textures();
 
-	// virtual void unload_mesh( const char_t* ) = 0;
-	// virtual void unload_mesh_all() = 0;
-
-	// virtual void unload_texture_all() = 0;
-
 	void set_paper_texture_type( int_t ) override;
 	void bind_paper_texture() const;
 
@@ -361,7 +356,6 @@ public:
 
 	void set_ground( const char_t* ) override = 0;
 	virtual void unset_ground() = 0;
-	// virtual bool is_ground_set() const = 0;
 
 	void set_ambient_color( const Color& ) override = 0;
 	void set_shadow_color( const Color& ) override = 0;
@@ -534,8 +528,6 @@ public:
 	virtual void reload_font( const char* font_path ) = 0;
 
 	void debug_print_resources() const;
-
-	// void update_frame_render_data( const Camera*, const Vector3& ) const;
 
 }; // class GraphicsManager
 

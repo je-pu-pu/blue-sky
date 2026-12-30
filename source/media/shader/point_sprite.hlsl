@@ -12,11 +12,6 @@ COMMON_POS_COLOR vs_point_sprite( COMMON_POS_NORM input )
 	return output;
 }
 
-RasterizerState PointSpriteRasterizerState
-{
-	CullMode = NONE;
-};
-
 /**
  * ビルボードを生成するを生成するジオメトリシェーダーから利用する共通関数
  *
@@ -83,6 +78,5 @@ technique11 point_sprite
 		SetGeometryShader( CompileShader( gs_4_0, gs_particle() ) );
 		SetPixelShader( CompileShader( ps_4_0, ps_point_sprite() ) );
 
-		// RASTERIZERSTATE = PointSpriteRasterizerState;
 	}
 }

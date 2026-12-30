@@ -32,7 +32,6 @@ public:
 	using Direct3D			= Direct3D11;
 
 	using Technique			= EffectTechnique;
-	using Pass				= EffectPass;
 
 	/// technique の名前 → technique（キーは文字列。以前はポインタの値をキーにしていて、同じ名前でも別のエントリになっていた）
 	using TechniqueList		= std::unordered_map< std::string, std::unique_ptr< Technique > >;

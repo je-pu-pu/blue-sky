@@ -10,18 +10,6 @@
 namespace core::graphics
 {
 
-int_t calc_digit_number_after_decimal_point( float_t value )
-{
-	auto digit_number_after_decimal_point = 0;
-	
-	for ( auto v = value; v != std::floor( v ); v *= 10.f )
-	{
-		digit_number_after_decimal_point++;
-	}
-
-	return digit_number_after_decimal_point;
-}
-
 /**
  * シェーダーのパラメーターを操作するための GUI を描画する
  */
@@ -33,15 +21,8 @@ void Shader::render_parameter_gui()
 	{
 		for ( const auto& p : * get_parameter_info_list() )
 		{
-			// const auto max_digit = std::max( calc_digit_number_after_decimal_point( p.min ), calc_digit_number_after_decimal_point( p.max ) );
-			// std::pow( 0.1f, max_digit );
-
 			const auto step = ( p.min == std::numeric_limits< float_t >::lowest() || p.max == std::numeric_limits< float_t >::max() ) ? 0.1f : ( p.max - p.min ) * 0.001f;
 
-			// const auto s = common::serialize( step );
-			// const auto l = s.length();
-
-			// const auto format = string_t( "%." ) + std::to_string( calc_digit_number_after_decimal_point( step ) ) + "f";
 			const auto format = string_t( "%f" );
 
 			switch ( p.type )

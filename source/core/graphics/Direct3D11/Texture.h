@@ -58,7 +58,6 @@ public:
 		}
 	}
 
-	uint_t get_mip_levels() const { return texture_2d_desc_.MipLevels; }
 
 	/**
 	 * 既に存在する ShaderResourceView を設定してテクスチャオブジェクトを構築する ( 画像からテクスチャを読み込んだ場合などに使用 )

@@ -151,7 +151,6 @@ public:
 
 	/// 垂直同期を待って表示するか（以前は選べず、常に待たなかった）
 	void set_vsync( bool v ) { vsync_ = v; }
-	bool is_vsync() const { return vsync_; }
 
 	void on_resize( int, int );
 

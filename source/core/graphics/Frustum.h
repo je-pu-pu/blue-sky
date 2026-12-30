@@ -80,7 +80,6 @@ public:
 		return f;
 	}
 
-	const Plane& get_plane( int n ) const { return planes_[ n ]; }
 
 	/// 中心 ( x, y, z )・半径 radius の球が、範囲に掛かるか（どれかの面の完全に外側なら false）
 	bool intersects_sphere( float_t x, float_t y, float_t z, float_t radius ) const

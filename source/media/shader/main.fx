@@ -14,15 +14,6 @@ PS_INPUT vs_main( COMMON_POS_NORM_UV input, uint vertex_id : SV_VertexID )
 	output.TexCoord = input.TexCoord;
 	output.Color = ObjectColor;
 
-	/*
-	output.Color = 
-		( vertex_id + 8  ) % 32 / 32.f,
-		( vertex_id + 16 ) % 32 / 32.f,
-		( vertex_id + 24 ) % 32 / 32.f,
-		1.f
-	);
-	*/
-
 	return output;
 }
 
@@ -88,26 +79,13 @@ float4 ps_with_paper_common( float3 position, float2 uv, float diffuse )
 		shadow.rgb = float3( 1.f, 1.f, 1.f ) * ( 1.f - shadow_rate ) + shadow.rgb * shadow_rate;
 	}
 
-	static const float4 cascade_colors[ 4 ] = 
-	{
-		float4 ( 1.2f, 1.0f, 1.0f, 1.0f ),
-		float4 ( 1.0f, 1.2f, 1.0f, 1.0f ),
-		float4 ( 1.0f, 1.0f, 1.2f, 1.0f ),
-		float4 ( 1.2f, 1.2f, 0.0f, 1.0f ),
-	};
-
-	return model_texture.Sample( wrap_texture_sampler, uv ) * shadow; // * cascade_colors[ cascade_index ];
+	return model_texture.Sample( wrap_texture_sampler, uv ) * shadow;
 }
 
 float4 ps_main_wrap( PS_INPUT input ) : SV_Target
 {
-	// return common_sample_matcap( normalize( common_v_norm( input.Normal ) ) );
-	// return float4( input.Normal * 0.5f + float3( 0.5f, 0.5f, 0.5f ), 1.f );
-
 	float diffuse = ( 1.f - ( dot( input.Normal, ( float3 ) Light ) * 0.5f + 0.5f ) );
 	return ps_with_paper_common( ( float3 ) input.Position, input.TexCoord, diffuse );
-
-	return model_texture.Sample( wrap_texture_sampler, input.TexCoord ); // /* + input.Color */ * float4( input.Normal, 1.f );
 }
 
 /**
@@ -116,18 +94,6 @@ float4 ps_main_wrap( PS_INPUT input ) : SV_Target
 float4 ps_skin_wrap_flat( PS_INPUT input ) : SV_Target
 {
 	return model_texture.Sample( wrap_texture_sampler, input.TexCoord );
-}
-
-/**
- * 陰影なし、スキニングあり、影なし + 紙の質感のシェーダー
- */
-float4 ps_skin_wrap_flat_paper( PS_INPUT input ) : SV_Target
-{
-	float4 model_color = model_texture.Sample( wrap_texture_sampler, input.TexCoord );
-	float4 paper_color = sample_paper_texture( input.Position.xy );
-	float paper_factor = 0.25f;
-
-	return float4( lerp( model_color.rgb, paper_color.rgb, float3( 1.f - paper_color.a, 1.f - paper_color.a , 1.f - paper_color.a ) * paper_factor ), model_color.a );
 }
 
 /**
@@ -218,51 +184,7 @@ float4 ps_with_shadow( PS_SHADOW_INPUT input ) : SV_Target
 	diffuse = max( 0.f, diffuse );
 
 	return ps_with_paper_common( ( float3 ) input.Position, input.TexCoord, diffuse );
-
-	// float4 output = ps_with_paper_common( ( float3 ) input.Position, input.TexCoord, diffuse );
-	// clip( output.a - 0.0001f );
-	// return output;
 }
-
-float4 ps_with_shadow_debug_cascade_level( PS_SHADOW_INPUT input ) : SV_Target
-{
-	const bool is_shadow = common_sample_is_shadow( input.ShadowTexCoord, input.Depth );
-
-	if ( is_shadow )
-	{
-		const int cascade_index = common_shadow_cascade_index( input.Depth );
-
-		float4 colors[ 4 ] = {
-			{ 1.f, 0.f, 0.f, 1.f },
-			{ 0.f, 1.f, 0.f, 1.f },
-			{ 0.f, 0.f, 1.f, 1.f },
-			{ 1.f, 1.f, 0.f, 1.f }
-		};
-
-		return 0.5 * colors[ cascade_index ] + 0.5 * model_texture.Sample( wrap_texture_sampler, input.TexCoord );
-	}
-
-	return model_texture.Sample( wrap_texture_sampler, input.TexCoord );
-}
-
-/**
- *
- */
-float4 ps_with_shadow_debug_simple( PS_SHADOW_INPUT input ) : SV_Target
-{
-	// return common_sample_matcap( normalize( common_v_norm( input.Normal ) ) );
-
-	const float diffuse = common_diffuse( input.Normal );
-	return float4( diffuse, diffuse, diffuse, 1.f );
-
-	const bool is_shadow = common_sample_is_shadow( input.ShadowTexCoord, input.Depth );
-
-	if ( is_shadow )
-	{
-		return float4( diffuse * 0.5f, diffuse * 0.5f, diffuse * 0.5f, 1.f );
-	}
-}
-
 
 /**
  * テクニックの名前を以下の規則に揃えたいときは、C++ とスクリプトで使っている名前も合わせて変える
@@ -322,7 +244,6 @@ technique11 flat_skin
 		SetDomainShader( NULL );
 		SetGeometryShader( NULL );
         SetPixelShader( CompileShader( ps_4_0, ps_skin_wrap_flat() ) );
-		// SetPixelShader( CompileShader( ps_4_0, ps_skin_wrap_flat_paper() ) );
 
 		RASTERIZERSTATE = Default;
     }
@@ -342,8 +263,6 @@ technique11 main_with_shadow
 		SetDomainShader( NULL );
 		SetGeometryShader( NULL );
 		SetPixelShader( CompileShader( ps_4_0, ps_with_shadow() ) );
-		// SetPixelShader( CompileShader( ps_4_0, ps_with_shadow_debug_simple() ) );
-		// SetPixelShader( CompileShader( ps_4_0, ps_with_shadow_debug_cascade_level() ) );
 
 		RASTERIZERSTATE = Default;
 	}
@@ -380,8 +299,6 @@ technique11 skin_with_shadow
 		SetDomainShader( NULL );
 		SetGeometryShader( NULL );
         SetPixelShader( CompileShader( ps_4_0, ps_with_shadow() ) );
-		// SetPixelShader( CompileShader( ps_4_0, ps_with_shadow_debug_simple() ) );
-		// SetPixelShader( CompileShader( ps_4_0, ps_with_shadow_debug_cascade_level() ) );
 
 		RASTERIZERSTATE = Default;
     }
@@ -609,16 +526,6 @@ void add_point( inout TriangleStream<COMMON_POS_UV_COLOR> TriStream , in COMMON_
 	TriStream.RestartStrip();
 }
 
-COMMON_POS_COLOR interpolate( COMMON_POS_COLOR a, COMMON_POS_COLOR b, float r )
-{
-	COMMON_POS_COLOR output;
-	
-	output.Position = a.Position * r + b.Position * ( 1.f - r );
-	output.Color = a.Color * r + b.Color * ( 1.f - r );
-
-	return output;
-}
-
 static const int MaxVertexCount = 102;
 static const int MaxPointCount = ( MaxVertexCount / 4 );
 
@@ -644,7 +551,6 @@ void gs_line_cube( line COMMON_POS_COLOR input[2], inout TriangleStream<COMMON_P
 	const float max_power = 1.1f; // 1.5f;
 	
 	float power = 1.f;
-	float ap = 0.1f;
 	
 	const int bpm = 120;
 	const int random_seed = round( Time * ( bpm / 60 ) * 4 );
@@ -727,7 +633,6 @@ technique11 line_cube
 		// SetGeometryShader( NULL );
         SetPixelShader( CompileShader( ps_4_0, ps_line_cube() ) );
 
-		// RASTERIZERSTATE = WireframeRasterizerState;
 		RASTERIZERSTATE = Default;
     }
 }
@@ -735,7 +640,6 @@ technique11 line_cube
 #include "flat.hlsl"
 #include "lit.hlsl"
 #include "lit_instanced.hlsl"
-#include "flat_instanced.hlsl"
 #include "box_surface_instanced.hlsl"
 #include "normal_depth_instanced.hlsl"
 #include "sun_shadow_map.hlsl"
@@ -745,7 +649,6 @@ technique11 line_cube
 
 #include "sky_box.hlsl"
 #include "ground.hlsl"
-#include "billboard.hlsl"
 #include "particle_effect.hlsl"
 #include "halo.hlsl"
 

@@ -119,12 +119,6 @@ public:
 	bool save_texture_png( const Texture*, const wchar_t* file_name ) const override;
 	bool save_texture_raw( const Texture*, const wchar_t* file_name ) const override;
 
-	// void unload_mesh( const char_t* ) override;
-	// void unload_mesh_all() override;
-
-	// void unload_texture( const char_t* ) override;
-	// void unload_texture_all() override;
-
 	void refresh_all_shaders() override;
 
 	void set_sky_box( const char_t* ) override;
@@ -133,7 +127,6 @@ public:
 
 	void set_ground( const char_t* ) override;
 	void unset_ground() override;
-	// bool is_ground_set() const override;
 
 	void set_ambient_color( const Color& ) override;
 	void set_shadow_color( const Color& ) override;

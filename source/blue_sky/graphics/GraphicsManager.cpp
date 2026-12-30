@@ -159,14 +159,6 @@ bool_t GraphicsManager::load_mesh( Model* model, const char_t* name )
 	{
 		FbxFileLoader loader( this, model, name );
 		mesh_loaded = loader.load( ( file_path + ".fbx" ).c_str() );
-
-		/// Blender 5 系でエクスポートした FBX はもともとバイナリ形式なので変換しない
-#if false
-		if ( mesh_loaded )
-		{
-			loader.save_fbx( ( file_path + ".bin.fbx" ).c_str() );
-		}
-#endif
 	}
 
 	if ( ! mesh_loaded && boost::filesystem::exists( file_path + ".obj" ) )
@@ -530,16 +522,6 @@ void GraphicsManager::refresh_all_shaders()
 	{
 		s->reload();
 	}
-	
-#if 0
-	// 全てのシェーダーを削除する
-	get_shader_manager().clear_all();
-
-	// デフォルトのシェーダーを作成する
-	setup_default_shaders();
-
-	// （以前はここで全ての GameObject のシェーダーを作り直していた）
-#endif
 }
 
 /**
@@ -1267,23 +1249,6 @@ void GraphicsManager::debug_print_resources() const
 	std::cout << "texture   : "; texture_manager_.debug_print_resources();
 	std::cout << "skin_anim : "; skinning_animation_set_manager_.debug_print_resources();
 }
-
-/*
-void GraphicsManager::update_frame_render_data( const Camera* camera_ )
-{
-	FrameConstantBufferData frame_constant_buffer_data;
-	update_frame_constant_buffer_data_sub( frame_constant_buffer_data );
-
-	Vector eye( camera_->position().x(), camera_->position().y(), camera_->position().z() );
-	Vector at( camera_->look_at().x(), camera_->look_at().y(), camera_->look_at().z() );
-	Vector up( camera_->up().x(), camera_->up().y(), camera_->up().z() );
-
-	frame_constant_buffer_data.view = ( Matrix().set_look_at( eye, at, up ) );
-	frame_constant_buffer_data.projection = Matrix().set_perspective_fov( math::degree_to_radian( camera_->fov() ), camera_->aspect(), camera_->near_clip(), camera_->far_clip() );
-
-	get_frame_render_data()->update( & frame_constant_buffer_data );
-}
-*/
 
 core::Vector GraphicsManager::get_direction_to_sun() const
 {

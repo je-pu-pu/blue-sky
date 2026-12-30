@@ -56,7 +56,6 @@ const std::map< std::string, unsigned int > TEXTURES =
 	{ "pen_texture",				texture::PEN },
 	{ "paper_texture",				texture::PAPER },
 	{ "matcap_texture",				texture::MATCAP },
-	{ "displacement_texture",		texture::DISPLACEMENT },
 	{ "normal_texture",				texture::NORMAL },
 	{ "sun_shadow_near_texture",	texture::SUN_SHADOW_NEAR },
 	{ "sun_shadow_whole_texture",	texture::SUN_SHADOW_WHOLE },

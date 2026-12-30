@@ -10,7 +10,6 @@ namespace core::graphics
 class Vertex { };
 class VertexWeight;
 class VertexGroup;
-class Material;
 class Mesh;
 
 /**

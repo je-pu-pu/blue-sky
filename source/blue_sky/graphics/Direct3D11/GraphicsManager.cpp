@@ -173,27 +173,6 @@ std::unique_ptr< core::graphics::RenderTargetScope > GraphicsManager::keep_rende
 }
 
 
-#if 0
-/**
- * 指定した名前のメッシュをアンロードする
- *
- * @param name テクスチャ名
- */
-void GraphicsManager::unload_mesh( const char_t* name )
-{
-	direct_3d_->getMeshManager()->unload( name );
-}
-
-/**
- * 全てのメッシュをアンロードする
- *
- */
-void GraphicsManager::unload_mesh_all()
-{
-	direct_3d_->getMeshManager()->unload_all();
-}
-#endif
-
 std::unique_ptr< core::graphics::ConstantBuffer > GraphicsManager::create_constant_buffer( size_t size, int slot, ConstantBufferUsage usage )
 {
 	return std::make_unique< core::graphics::direct_3d_11::DynamicSlotConstantBuffer >( direct_3d_, size, slot, usage );
@@ -357,50 +336,11 @@ GraphicsManager::Texture* GraphicsManager::load_texture_file_premultiplied( cons
 	return direct_3d_->load_texture_premultiplied( file_path );
 }
 
-#if 0
-/**
- * 指定した名前のテクスチャをアンロードする
- *
- * @param name テクスチャ名
- */
-void GraphicsManager::unload_texture( const char_t* name )
-{
-	direct_3d_->getTextureManager()->unload( name );
-}
-
-/**
- * 全てのテクスチャをアンロードする
- *
- */
-void GraphicsManager::unload_texture_all()
-{
-	direct_3d_->getTextureManager()->unload_all();
-}
-#endif
-
 void GraphicsManager::refresh_all_shaders()
 {
 	blue_sky::graphics::GraphicsManager::refresh_all_shaders();
 
 	direct_3d_->setup_sprite( this );
-
-#if 0
-	if ( sky_box_ )
-	{
-		for ( int n = 0; n < sky_box_->get_shader_count(); n++ )
-		{
-			sky_box_->set_shader_at( n, sky_box_->create_shader( this ) );
-		}
-	}
-
-	if ( ground_ )
-	{
-		for ( int n = 0; n < ground_->get_shader_count(); n++ )
-		{
-			ground_->set_shader_at( n, ground_->create_shader( this ) );
-		}
-	}
-#endif
 }
 
 /**

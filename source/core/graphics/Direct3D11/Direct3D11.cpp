@@ -240,15 +240,6 @@ void Direct3D11::create_swap_chain( IDXGIFactory1* dxgi_factory, HWND hwnd, uint
 
 		UINT available_quality_levels = 0;
 
-		/*
-		for( int n = 1; n < D3D11_MAX_MULTISAMPLE_SAMPLE_COUNT; n++ )
-		{
-			DIRECT_X_FAIL_CHECK( device_->CheckMultisampleQualityLevels( swap_chain_desc_.BufferDesc.Format, n, & available_quality_levels ) );
-
-			std::cout << n << ":" << available_quality_levels << '\n';
-		}
-		*/
-
 		DIRECT_X_FAIL_CHECK( device_->CheckMultisampleQualityLevels( swap_chain_desc_.BufferDesc.Format, multi_sample_count, & available_quality_levels ) );
 
 		if ( available_quality_levels == 0 )
@@ -759,10 +750,6 @@ void Direct3D11::set_render_target( BackBufferTexture* texture )
  */
 void Direct3D11::set_render_target_for_vr( ID3D11RenderTargetView* render_target_view, ID3D11DepthStencilView* depth_stencil_view )
 {
-	// const float clear_color[ 4 ] = { 0.f, 0.f, 0.f, 1.f };
-	// immediate_context_->ClearRenderTargetView( render_target_view, clear_color );
-	// clear_depth_stencil_view();
-
 	immediate_context_->OMSetRenderTargets( 1, & render_target_view, depth_stencil_view );
 }
 

@@ -38,7 +38,6 @@ namespace texture
 	constexpr unsigned int PEN = 1;						///< 線を描くペン先
 	constexpr unsigned int PAPER = 2;					///< 紙の質感
 	constexpr unsigned int MATCAP = 3;					///< 面の向きで引く色（Matcap）
-	constexpr unsigned int DISPLACEMENT = 4;			///< 面を押し出す高さ
 	constexpr unsigned int NORMAL = 5;					///< 面の細かい向き
 	constexpr unsigned int SUN_SHADOW_NEAR = 8;			///< 太陽の影（近く）
 	constexpr unsigned int SUN_SHADOW_WHOLE = 9;		///< 太陽の影（全体）

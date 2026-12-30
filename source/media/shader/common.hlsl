@@ -3,16 +3,6 @@
 #include "common_texture.hlsl"
 #include "object_instance.hlsl"
 
-/**
- * デバッグ用の線のための DepthStencilState
- *
- */
-DepthStencilState DebugLineDepthStencilState
-{
-	DepthWriteMask = ALL;
-	DepthFunc = LESS_EQUAL;
-};
-
 /***
  * 座標のみを持つ共通頂点構造
  *
@@ -361,32 +351,6 @@ float4 vs_common_wvp_pos_to_pos( float4 input ) : SV_Position
 	return common_wvp_pos( input );
 }
 
-/**
- * World * View * Proejction をスキンメッシュに適用し COMMON_POS を出力するバーテックスシェーダー
- *
- */
-float4 vs_common_wvp_skin_to_pos( VS_SKIN_INPUT input ) : SV_Position
-{
-	return common_wvp_pos( common_skinning_pos( input.Position, input.Bone, input.Weight ) );
-}
-
-/***
- *
- *
- */
-float4 ps_common_diffuse_pos_norm( COMMON_POS_NORM input ) : SV_Target
-{
-	const float diffuse = common_diffuse( input.Normal );
-	return float4( diffuse, diffuse, diffuse, 1.f );
-}
-
-float4 ps_common_diffuse_pos_norm_uv( COMMON_POS_NORM_UV input ) : SV_Target
-{
-	const float3 normal = input.Normal;
-	const float diffuse = common_diffuse( normal );
-	return float4( diffuse, diffuse, diffuse, 1.f );
-}
-
 float4 ps_common_normal_map_pos_norm_uv( COMMON_POS_NORM_UV input ) : SV_Target
 {
 	// return float4( common_w_norm( normal_texture.Sample( texture_sampler, input.TexCoord ) ), 1.f );
@@ -407,27 +371,4 @@ float4 ps_common_sample_matcap_pos_norm_uv( COMMON_POS_NORM_UV input ) : SV_Targ
 	// 法線マップを使うときは、法線マップの値をビュー空間の法線に足してから matcap を引く（今は使っていない）
 	// return common_sample_matcap( common_v_norm( input.Normal + normal_texture.Sample( texture_sampler, input.TexCoord ) ) );
 	return common_sample_matcap( input.Normal );
-}
-
-float4 ps_common_sample_pos_norm_uv( COMMON_POS_NORM_UV input ) : SV_Target
-{
-	return model_texture.Sample( wrap_texture_sampler, input.TexCoord );
-}
-
-/**
- * デバッグ用の輪郭線を描画するピクセルシェーダー
- *
- */
-float4 ps_common_debug_line_pos( float4 input : SV_Position ) : SV_Target
-{
-	return float4( 1.f, 0.f, 0.f, 1.f );
-}
-
-/**
- * デバッグ用の輪郭線を描画するピクセルシェーダー
- *
- */
-float4 ps_common_debug_line_pos_norm( COMMON_POS_NORM input ) : SV_Target
-{
-	return float4( 1.f, 0.f, 0.f, 1.f );
 }

@@ -17,7 +17,6 @@ private:
 	RenderSetting render_setting_;
 
 protected:
-	Texture* get_texture() const { return resolve_texture( texture_ ); }
 	Texture* get_texture_at( uint_t n ) override { return n == 0 ? resolve_texture( texture_ ) : nullptr; }
 	const Texture* get_texture_at( uint_t n ) const override { return n == 0 ? resolve_texture( texture_ ) : nullptr; }
 	void set_texture_at( uint_t, Texture* t ) override { set_texture( t ); }

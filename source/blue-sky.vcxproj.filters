@@ -788,9 +788,6 @@
     <ClInclude Include="core\graphics\Direct3D11\InstanceBuffer.h">
       <Filter>core\graphics\Direct3D11</Filter>
     </ClInclude>
-    <ClInclude Include="core\graphics\Direct3D11\ParticleSystem.h">
-      <Filter>core\graphics\Direct3D11</Filter>
-    </ClInclude>
     <ClInclude Include="blue_sky\chase\ChaseStageLayoutParts.h">
       <Filter>blue_sky\chase</Filter>
     </ClInclude>
@@ -2202,9 +2199,6 @@
     <None Include="media\shader\shadow_map.hlsl">
       <Filter>media\shader</Filter>
     </None>
-    <None Include="media\shader\billboard.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
     <None Include="media\script\test\clone.lua">
       <Filter>media\script</Filter>
     </None>
@@ -2231,9 +2225,6 @@
     </None>
     <None Include="media\shader\post_effect\common.hlsl">
       <Filter>media\shader\post_effect</Filter>
-    </None>
-    <None Include="media\shader\particle.hlsl">
-      <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\unicolor.hlsl">
       <Filter>media\shader</Filter>
@@ -2276,9 +2267,6 @@
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\lit_instanced.hlsl">
-      <Filter>media\shader</Filter>
-    </None>
-    <None Include="media\shader\flat_instanced.hlsl">
       <Filter>media\shader</Filter>
     </None>
     <None Include="media\shader\box_surface_instanced.hlsl">

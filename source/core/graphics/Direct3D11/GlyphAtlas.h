@@ -86,10 +86,6 @@ public:
 	/// すべてのセルを未使用に戻す（フォントを読み直すとき。テクスチャの中身は次の書き込みで上書きされる）
 	void reset() override { next_cell_index_ = 0; }
 
-	int get_total_cells() const { return total_cells_; }
-	int get_cell_size() const { return cell_size_; }
-	int get_atlas_size() const { return atlas_size_; }
-
 	ID3D11ShaderResourceView* get_view() const { return view_.get(); }
 
 	/// アトラスのテクスチャ（開発用の保存などに使う）

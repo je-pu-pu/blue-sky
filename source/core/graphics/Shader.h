@@ -68,28 +68,20 @@ public:
 	virtual const ParameterInfoList* get_parameter_info_list() const = 0;
 
 	virtual int_t get_int( const char_t* ) const = 0;
-	virtual int_t get_int_at( uint_t ) const = 0;
 	
 	virtual void set_int( const char_t*, int_t ) = 0;
-	virtual void set_int_at( uint_t, int_t ) = 0;
 
 	virtual float_t get_float( const char_t* ) const = 0;
-	virtual float_t get_float_at( uint_t ) const = 0;
 	
 	virtual void set_float( const char_t*, float_t ) = 0;
-	virtual void set_float_at( uint_t, float_t ) = 0;
 
 	virtual Vector get_vector( const char_t* ) const = 0;
-	virtual Vector get_vector_at( uint_t ) const = 0;
 
 	virtual void set_vector( const char_t*, const Vector& ) = 0;
-	virtual void set_vector_at( uint_t, const Vector& ) = 0;
 
 	virtual Color get_color( const char_t* ) const = 0;
-	virtual Color get_color_at( uint_t ) const = 0;
 
 	virtual void set_color( const char_t*, const Color& ) = 0;
-	virtual void set_color_at( uint_t, const Color& ) = 0;
 
 	virtual Texture* get_texture( const char_t* ) = 0;
 	virtual Texture* get_texture_at( uint_t ) = 0;

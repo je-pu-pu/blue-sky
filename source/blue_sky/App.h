@@ -86,6 +86,9 @@ private:
 	void on_ime_composition( HWND, LPARAM );			///< WM_IME_COMPOSITION : 変換中の文字を UI に渡す
 	void on_resize( HWND );
 
+	/// 裏で動かす窓を置く、どのモニターにも入らない横の位置
+	static int get_offscreen_x();
+
 	/// 窓を今のモニターに置き直す（ロックの解除・画面の構成の変化のあと。ロック中に起動すると、画面の大きさや構成が普段と違って報告され、
 	/// 窓が見えない所や違う大きさのまま残ることがある）。最小化を戻し、フルスクリーンならモニターいっぱいに、窓ならモニターから外れていれば中央へ
 	void refit_window( const char_t* reason );

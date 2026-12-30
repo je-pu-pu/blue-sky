@@ -137,7 +137,7 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 	AdjustWindowRect( & rc, style_, FALSE );
 	int w = rc.right - rc.left;
 	int h = rc.bottom - rc.top;
-	int x = ( GetSystemMetrics( SM_CXSCREEN ) - w ) / 2;
+	int x = is_background_ ? get_offscreen_x() : ( GetSystemMetrics( SM_CXSCREEN ) - w ) / 2;
 	int y = ( GetSystemMetrics( SM_CYSCREEN ) - h ) / 2;
 
 	//ウインドウ作成
@@ -145,7 +145,7 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 		is_background_ ? WS_EX_NOACTIVATE : 0,		// 裏で動かすときは、クリックされても前面に出ず・フォーカスを取らない
 		class_name_.c_str(),	//クラス名
 		title_.c_str(),		//タイトル
-		is_background_ ? ( style_ & ~WS_VISIBLE ) : style_,	// 裏で動かすときは、作った瞬間に表示して前面に出ないよう、後で前面に出さずに表示する
+		style_,
 		x,					//表示座標
 		y,					//
 		w,					//サイズ
@@ -178,16 +178,11 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 	game_ = game_main_.get();
 	game_main_->setup_scene();
 	
+	ShowWindow( hWnd, is_background_ ? SW_SHOWNOACTIVATE : nCmdShow );		//表示
+
 	if ( is_background_ )
 	{
-		// 前面に出さずに表示し、一番後ろに置く（描画とフレームの保存は続く）
-		ShowWindow( hWnd, SW_SHOWNOACTIVATE );
-		SetWindowPos( hWnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE );
-		blue_sky::debug_log( "[開発用] 裏で動かします（BLUE_SKY_BACKGROUND）: 前面に出ず、カーソルを隠さず・閉じ込めず、入力を受け取りません" );
-	}
-	else
-	{
-		ShowWindow( hWnd, nCmdShow );		//表示
+		blue_sky::debug_log( "[開発用] 裏で動かします（BLUE_SKY_BACKGROUND）: 画面の外に置き、カーソルを隠さず・閉じ込めず、入力を受け取りません" );
 	}
 
 	UpdateWindow( hWnd );				//描画
@@ -440,6 +435,20 @@ LRESULT App::WinProcImpl( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp )
 
 		break;
 	}
+	case WM_WINDOWPOSCHANGING:
+	{
+		// 裏で動かすときは、どこから動かされても（全画面・解像度の変更・ロックの解除など）、画面の外の一番後ろに置く。
+		// 画面の中に置くと、読み込みの間の黒い窓が、使っている人の画面（遊んでいるゲームなど）を覆う
+		if ( is_background_ )
+		{
+			auto* position = reinterpret_cast< WINDOWPOS* >( lp );
+			position->x = get_offscreen_x();
+			position->hwndInsertAfter = HWND_BOTTOM;
+			position->flags = ( position->flags & ~( SWP_NOMOVE | SWP_NOZORDER ) ) | SWP_NOACTIVATE;
+		}
+
+		return DefWindowProc( hwnd, msg, wp, lp );
+	}
 	case WM_DISPLAYCHANGE:
 	{
 		refit_window( "画面の構成の変化" );
@@ -604,6 +613,11 @@ void App::on_resize( HWND /* hwnd */ )
 	}
 }
 
+int App::get_offscreen_x()
+{
+	return GetSystemMetrics( SM_XVIRTUALSCREEN ) + GetSystemMetrics( SM_CXVIRTUALSCREEN ) + 100;
+}
+
 void App::refit_window( const char_t* reason )
 {
 	if ( ! hWnd )
@@ -757,9 +771,7 @@ void App::set_size( int w, int h )
 	GetMonitorInfo( MonitorFromWindow( hWnd, MONITOR_DEFAULTTONEAREST ), & monitor );
 	const RECT& work = monitor.rcWork;
 
-	// 裏で動かすときは、重なりの順を変えず前面に出さない
-	SetWindowPos( hWnd, HWND_NOTOPMOST, work.left + ( ( work.right - work.left ) - ww ) / 2, work.top + ( ( work.bottom - work.top ) - wh ) / 2, ww, wh,
-		SWP_SHOWWINDOW | SWP_FRAMECHANGED | ( is_background_ ? ( SWP_NOZORDER | SWP_NOACTIVATE ) : 0 ) );
+	SetWindowPos( hWnd, HWND_NOTOPMOST, work.left + ( ( work.right - work.left ) - ww ) / 2, work.top + ( ( work.bottom - work.top ) - wh ) / 2, ww, wh, SWP_SHOWWINDOW | SWP_FRAMECHANGED );
 }
 
 void App::set_full_screen( bool full_screen )
@@ -779,8 +791,7 @@ void App::set_full_screen( bool full_screen )
 		const RECT& r = monitor.rcMonitor;
 
 		SetWindowLongPtr( hWnd, GWL_STYLE, WS_POPUP | WS_VISIBLE );
-		SetWindowPos( hWnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
-			SWP_SHOWWINDOW | SWP_FRAMECHANGED | ( is_background_ ? ( SWP_NOZORDER | SWP_NOACTIVATE ) : 0 ) );
+		SetWindowPos( hWnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_SHOWWINDOW | SWP_FRAMECHANGED );
 	}
 	else
 	{

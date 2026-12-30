@@ -98,6 +98,9 @@ private:
 
 	DWORD get_window_style() const;
 
+	/// 窓を出して置き直すときの SetWindowPos の印（裏で動かすときは、フォーカスを取らない）
+	UINT get_show_position_flags() const;
+
 
 public:
 	App();								///< コンストラクタ（WinMain が作る）

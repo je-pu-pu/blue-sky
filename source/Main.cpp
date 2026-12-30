@@ -107,7 +107,8 @@ void recover_from_device_lost( App* app, const std::string& message )
 {
 	const int count = get_device_lost_restart_count();
 
-	if ( count < MAX_DEVICE_LOST_RESTARTS )
+	// 裏で動かすときは、尋ねる小窓を出さずに終わる（show_error_message が記録する）
+	if ( count < MAX_DEVICE_LOST_RESTARTS && ! ( app && app->is_background() ) )
 	{
 		const std::wstring text = common::convert_to_wstring( message + "\n\nゲームを起動し直しますか？" );
 

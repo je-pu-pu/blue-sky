@@ -145,7 +145,7 @@ bool App::Init(HINSTANCE hi, int nCmdShow)
 		is_background_ ? WS_EX_NOACTIVATE : 0,		// 裏で動かすときは、クリックされても前面に出ず・フォーカスを取らない
 		class_name_.c_str(),	//クラス名
 		title_.c_str(),		//タイトル
-		style_,
+		is_background_ ? style_ & ~WS_VISIBLE : style_,		// 裏で動かすときは、作った瞬間にフォーカスを取らないよう、隠したまま作る（後で SW_SHOWNOACTIVATE で出す）
 		x,					//表示座標
 		y,					//
 		w,					//サイズ
@@ -771,7 +771,13 @@ void App::set_size( int w, int h )
 	GetMonitorInfo( MonitorFromWindow( hWnd, MONITOR_DEFAULTTONEAREST ), & monitor );
 	const RECT& work = monitor.rcWork;
 
-	SetWindowPos( hWnd, HWND_NOTOPMOST, work.left + ( ( work.right - work.left ) - ww ) / 2, work.top + ( ( work.bottom - work.top ) - wh ) / 2, ww, wh, SWP_SHOWWINDOW | SWP_FRAMECHANGED );
+	SetWindowPos( hWnd, HWND_NOTOPMOST, work.left + ( ( work.right - work.left ) - ww ) / 2, work.top + ( ( work.bottom - work.top ) - wh ) / 2, ww, wh, get_show_position_flags() );
+}
+
+UINT App::get_show_position_flags() const
+{
+	// 裏で動かすときに SWP_NOACTIVATE を付けないと、起動の直後にほかのアプリからフォーカスを奪う（WM_WINDOWPOSCHANGING で足すのでは遅い）
+	return SWP_SHOWWINDOW | SWP_FRAMECHANGED | ( is_background_ ? SWP_NOACTIVATE : 0 );
 }
 
 void App::set_full_screen( bool full_screen )
@@ -791,7 +797,7 @@ void App::set_full_screen( bool full_screen )
 		const RECT& r = monitor.rcMonitor;
 
 		SetWindowLongPtr( hWnd, GWL_STYLE, WS_POPUP | WS_VISIBLE );
-		SetWindowPos( hWnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_SHOWWINDOW | SWP_FRAMECHANGED );
+		SetWindowPos( hWnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top, get_show_position_flags() );
 	}
 	else
 	{
@@ -859,6 +865,13 @@ void App::set_title( const char_t* t )
  */
 void App::show_error_message( const char_t* message ) const
 {
+	// 裏で動かすときは、小窓もフォーカスを奪うので出さない（記録だけ）
+	if ( is_background_ )
+	{
+		blue_sky::debug_log( string_t( "[App] エラー : " ) + message );
+		return;
+	}
+
 	// メッセージは UTF-8（ソースは /utf-8）。ANSI 版の MessageBox では日本語が化けるので UTF-16 にして出す
 	MessageBoxW( hWnd, common::convert_to_wstring( message ).c_str(), L"エラー", MB_OK | MB_ICONERROR );
 }

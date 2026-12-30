@@ -1,5 +1,6 @@
 #include "common.hlsl"
 #include "unicolor.hlsl"
+#include "sun_shadow.hlsl"
 #include "box_surface.hlsl"
 #include "matcap.hlsl"
 #include "drawing_line.hlsl"
@@ -737,6 +738,7 @@ technique11 line_cube
 #include "flat_instanced.hlsl"
 #include "box_surface_instanced.hlsl"
 #include "normal_depth_instanced.hlsl"
+#include "sun_shadow_map.hlsl"
 
 #include "tessellation.hlsl"
 #include "shadow_map.hlsl"

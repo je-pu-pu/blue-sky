@@ -30,6 +30,7 @@
 #include <core/graphics/Direct3D11/ShadowMap.h>
 #include <core/graphics/Direct3D11/DynamicSlotConstantBuffer.h>
 #include <core/graphics/Direct3D11/InstanceBuffer.h>
+#include <core/graphics/Direct3D11/DepthTexture.h>
 #include <core/graphics/Direct3D11/VertexBuffer.h>
 #include <core/graphics/Direct3D11/ObjectInstanceBuffer.h>
 
@@ -200,6 +201,11 @@ std::unique_ptr< core::graphics::ConstantBuffer > GraphicsManager::create_consta
 std::unique_ptr< core::graphics::InstanceBuffer > GraphicsManager::create_instance_buffer()
 {
 	return std::make_unique< core::graphics::direct_3d_11::InstanceBuffer >( direct_3d_ );
+}
+
+std::unique_ptr< core::graphics::DepthTexture > GraphicsManager::create_depth_texture( uint_t size )
+{
+	return std::make_unique< core::graphics::direct_3d_11::DepthTexture >( direct_3d_, size );
 }
 
 std::unique_ptr< core::graphics::VertexBuffer > GraphicsManager::create_dynamic_vertex_buffer( size_t vertex_size, size_t vertex_count )

@@ -111,6 +111,7 @@ public:
 
 	std::unique_ptr< core::graphics::ConstantBuffer > create_constant_buffer( size_t size, int slot, ConstantBufferUsage usage = ConstantBufferUsage::DEFAULT ) override;
 	std::unique_ptr< core::graphics::InstanceBuffer > create_instance_buffer() override;
+	std::unique_ptr< core::graphics::DepthTexture > create_depth_texture( uint_t size ) override;
 	std::unique_ptr< core::graphics::ObjectInstanceBuffer > create_object_instance_buffer() const override;
 	std::unique_ptr< core::graphics::VertexBuffer > create_dynamic_vertex_buffer( size_t vertex_size, size_t vertex_count ) override;
 	std::unique_ptr< core::graphics::VertexBuffer > create_static_vertex_buffer( size_t vertex_size, size_t vertex_count, const void* vertices ) override;

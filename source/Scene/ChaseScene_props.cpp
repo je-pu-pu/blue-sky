@@ -44,6 +44,7 @@ void ChaseScene::create_cloth( const Vector& center, const Vector& half, chase_s
 	auto add = [&] ( const Vector& part_center, const Vector& part_half )
 	{
 		auto* entity = spawn_surface_box( part_center, part_half, paint, skin, false, true ).entity;
+		entity->add_component< ShadowCasterComponent >();
 		entity->add_component< ecs::StyleForegroundComponent >();    // 動くので、手描き風では別に塗る
 		sway->parts.push_back( { get_id( entity ), part_center - Vector( 0.f, part_half.y(), 0.f ) } );
 	};
@@ -134,6 +135,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 	namespace size = ecs::noise_prop;
 	auto add_prop = [&] ( core::ecs::Entity* e, ecs::NoisePropComponent::Kind kind, const Vector& home, float yaw )
 	{
+		e->add_component< ShadowCasterComponent >();
 		auto* prop = e->add_component< ecs::NoisePropComponent >();
 		prop->kind = kind;
 		prop->home = home;
@@ -174,6 +176,7 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 			transform->transform.set_rotation( q );
 			transform->transform.set_position( floor + offset );
 			set_glow( * e, object, shader, core::Color::White );
+			e->add_component< ShadowCasterComponent >();
 			auto* glow = e->get_component< ecs::GlowComponent >();
 			glow->bottom = -0.5f;
 			glow->idle = 0.7f;
@@ -236,13 +239,16 @@ void ChaseScene::create_noise_props( const chase_stage::Layout& layout )
 			const float s = shard_size * ( 1.f + 0.3f * static_cast< float >( i % 4 ) );
 			auto* shard = spawn_round_model( "chase-shard", texture, Vector( s, s, s ) );
 			shard->add_component< ecs::DebrisComponent >();
+			shard->add_component< ShadowCasterComponent >();
 			prop->shards.push_back( get_id( shard ) );
 		}
 		return prop;
 	};
 	for ( const auto& p : layout.pots )
 	{
-		add_breakable( p, ecs::NoisePropComponent::Kind::Pot, "chase-pot", "pot", 0.10f )->plant_id = get_id( spawn_round_model( "chase-plant", "leaf", Vector( 0.40f, 0.36f, 0.40f ) ) );
+		auto* plant = spawn_round_model( "chase-plant", "leaf", Vector( 0.40f, 0.36f, 0.40f ) );
+		plant->add_component< ShadowCasterComponent >();
+		add_breakable( p, ecs::NoisePropComponent::Kind::Pot, "chase-pot", "pot", 0.10f )->plant_id = get_id( plant );
 	}
 	for ( const auto& p : layout.bottles ) { add_breakable( p, ecs::NoisePropComponent::Kind::Bottle, "chase-bottle", "bottle", 0.065f ); }
 }
@@ -268,7 +274,9 @@ void ChaseScene::create_props( const chase_stage::Layout& layout )
 	{
 		auto add = [&] ( const char* model, const char* texture, const Vector& scale )
 		{
-			auto* transform = spawn_round_model( model, texture, scale * p.scale )->get_component< TransformComponent >();
+			auto* e = spawn_round_model( model, texture, scale * p.scale );
+			e->add_component< ShadowCasterComponent >()->is_static = true;
+			auto* transform = e->get_component< TransformComponent >();
 			core::math::Quaternion q;
 			q.set_yaw_pitch_roll( p.yaw, p.pitch, 0.f );
 			transform->transform.set_rotation( q );
@@ -295,6 +303,7 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 	{
 		auto* bell = spawn_round_model( "chase-bell", "brass", Vector( 0.75f, 0.75f, 0.75f ) * p.size );
 		bell->get_component< TransformComponent >()->transform.set_position( to_vector( p.position ) );
+		bell->add_component< ShadowCasterComponent >();
 		auto* state = bell->add_component< ecs::BellComponent >();
 		state->size = p.size;
 		state->loudness = p.loudness;
@@ -323,6 +332,7 @@ void ChaseScene::create_bells_and_ziplines( const chase_stage::Layout& layout )
 		q.set_yaw_pitch_roll( std::atan2( line.to.x - line.from.x, line.to.z - line.from.z ), 0.f, 0.f );
 		handle.entity->get_component< TransformComponent >()->transform.set_rotation( q );
 		handle.entity->add_component< ecs::StyleForegroundComponent >();
+		handle.entity->add_component< ShadowCasterComponent >();
 		set_glow( * handle.entity, focus_objects_.zipline( i ), handle.shader, core::Color( 0.95f, 0.55f, 0.12f, 1.f ) );
 		stage_->zipline_handles.push_back( get_id( handle.entity ) );
 	}

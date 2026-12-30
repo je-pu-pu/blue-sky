@@ -200,6 +200,7 @@ void ChaseScene::create_tools()
 	auto* gem = spawn_round_model( "chase-gem", "gem", stage_->item_scale, & gem_shader );
 	gem->get_component< TransformComponent >()->transform.set_position( stage_->item_position - Vector( 0.f, stage_->item_scale.y() * 0.5f, 0.f ) );
 	stage_->item_id = get_id( gem );
+	gem->add_component< ShadowCasterComponent >();
 	set_glow( * gem, 0, gem_shader, core::Color::White );
 	auto* gem_glow = gem->get_component< ecs::GlowComponent >();
 	gem_glow->idle = 0.8f;
@@ -226,6 +227,7 @@ void ChaseScene::create_tools()
 		{
 			auto* e = spawn_round_model( model, texture, scale );
 			e->add_component< ecs::ThrownItemComponent >()->item = kind;
+			e->add_component< ShadowCasterComponent >();
 			auto* perceivable = e->add_component< ecs::PerceivableComponent >();
 			perceivable->is_hidden = true;    // 鳴るまでは、敵に気づかれない
 			perceivable->is_minor = kind == ecs::ChaseItem::Slingshot;
@@ -281,6 +283,7 @@ void ChaseScene::create_blocks( const chase_stage::Layout& layout )
 		}
 
 		const auto box = spawn_surface_box( center, half, b.paint, b.skin, b.is_solid, b.paint != chase_stage::Paint::Hideout );    // 隠れ場所は、注目すると 1 つずつ光る
+		box.entity->add_component< ShadowCasterComponent >()->is_static = b.paint != chase_stage::Paint::Hideout;    // 隠れ場所は、中に入ると外側を消す
 
 		for ( std::size_t i = 0; i < layout.hideouts.size() && b.paint == chase_stage::Paint::Hideout; ++i )
 		{
@@ -364,6 +367,7 @@ void ChaseScene::create_gates( const chase_stage::Layout& layout )
 		stage_->gate_door_positions.push_back( bottom );
 		stage_->gate_door_heights.push_back( door.top + 0.1f );
 		stage_->gate_doors.push_back( get_id( spawn_surface_box( bottom + underground + Vector( 0.f, half.y(), 0.f ), half, chase_stage::Paint::GateDoor, chase_stage::Skin::Auto, true ).entity ) );
+		get_entity_manager()->find( stage_->gate_doors.back() )->add_component< ShadowCasterComponent >();
 	}
 }
 
@@ -375,6 +379,7 @@ void ChaseScene::create_beams( const chase_stage::Layout& layout )
 		const Vector center( ( b.rect.min_x + b.rect.max_x ) * 0.5f, b.top - 0.08f, ( b.rect.min_z + b.rect.max_z ) * 0.5f );
 		const Vector half( ( b.rect.max_x - b.rect.min_x ) * 0.5f, 0.08f, ( b.rect.max_z - b.rect.min_z ) * 0.5f );
 		stage_->beam_ids.push_back( get_id( spawn_surface_box( center, half, chase_stage::Paint::Doorway, chase_stage::Skin::Auto, false ).entity ) );
+		get_entity_manager()->find( stage_->beam_ids.back() )->add_component< ShadowCasterComponent >();
 	}
 }
 
@@ -484,6 +489,9 @@ void ChaseScene::create_enemy( const chase_stage::EnemyPlan& plan )
 
 	if ( ! is_armed ) { add_painted( hand, "robot-plain", "robot-plain", hand_color ); }    // 左手
 
+	e->add_component< ShadowCasterComponent >();
+	for ( const auto& part : body->parts ) { get_entity_manager()->find( part.entity_id )->add_component< ShadowCasterComponent >(); }
+
 	e->add_component< ecs::StyleForegroundComponent >();
 	for ( const auto& part : body->parts ) { auto* entity = get_entity_manager()->find( part.entity_id ); if ( ! entity->get_component< ecs::StyleForegroundComponent >() ) { entity->add_component< ecs::StyleForegroundComponent >(); } }
 }
@@ -589,6 +597,7 @@ void ChaseScene::spawn_beam( const chase_stage::Point& from, const chase_stage::
 	const float  yaw = std::atan2( to.x(), to.z() ), pitch = - std::atan2( to.y(), run );
 
 	auto* e = spawn_surface_box( Vector( 0.f, 0.f, 0.f ), Vector( width * 0.5f, thickness * 0.5f, to.length() * 0.5f + over ), paint, skin, false, true ).entity;
+	e->add_component< ShadowCasterComponent >()->is_static = true;
 	auto* transform = e->get_component< TransformComponent >();
 	core::math::Quaternion q;
 	q.set_yaw_pitch_roll( yaw, pitch, 0.f );

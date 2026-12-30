@@ -83,6 +83,7 @@
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/system/PhysicsSystem.h>
 #include <core/ecs/system/RenderSystem.h>
+#include <core/ecs/system/SunShadowSystem.h>
 #include <core/sound/Sound.h>
 #include <core/sound/SoundManager.h>
 
@@ -158,6 +159,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	create_props( layout );
 	create_bells_and_ziplines( layout );
 	build_navmesh( layout );
+	if ( kind_ == StageKind::Large && get_game_main()->get_dev_options().is_sun_shadow_enabled ) { add_sun_shadow( layout ); }
 
 	for ( const auto& plan : layout.enemies ) { create_enemy( plan ); }
 
@@ -330,6 +332,19 @@ void ChaseScene::add_systems()
 	manager->add_system< ecs::RobotLightSystem >( phase::ROBOT_LIGHT, graphics, physics );
 	manager->add_system< ecs::FocusOutlineSystem >( phase::FOCUS_OUTLINE, graphics, physics );
 	manager->add_system< ecs::ChaseHudSystem >( phase::HUD, graphics );
+}
+
+void ChaseScene::add_sun_shadow( const chase_stage::Layout& layout )
+{
+	// 動かない物は配置の箱なので、全部が入る範囲を影の絵に写す
+	Vector lower( 1e30f, 0.f, 1e30f ), upper( -1e30f, 0.f, -1e30f );
+	for ( const auto& b : layout.blocks )
+	{
+		if ( ! b.is_visible ) { continue; }
+		lower = Vector( ( std::min )( lower.x(), b.rect.min_x ), ( std::min )( lower.y(), b.bottom ), ( std::min )( lower.z(), b.rect.min_z ) );
+		upper = Vector( ( std::max )( upper.x(), b.rect.max_x ), ( std::max )( upper.y(), b.top ), ( std::max )( upper.z(), b.rect.max_z ) );
+	}
+	get_entity_manager()->add_system< core::ecs::SunShadowSystem >( ecs::chase_phase::SUN_SHADOW, get_graphics_manager(), lower, upper );
 }
 
 void ChaseScene::update()

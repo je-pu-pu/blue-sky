@@ -7,6 +7,7 @@
 #include <core/ecs/component/CameraComponent.h>
 #include <core/ecs/component/ModelComponent.h>
 #include <core/ecs/component/RenderComponent.h>
+#include <core/ecs/component/ShadowCasterComponent.h>
 #include <core/ecs/component/RigidBodyComponent.h>
 #include <core/ecs/component/TransformComponent.h>
 #include <core/ecs/Entity.h>
@@ -19,6 +20,7 @@ using core::ecs::CameraComponent;
 using core::ecs::EntityId;
 using core::ecs::ModelComponent;
 using core::ecs::RenderComponent;
+using core::ecs::ShadowCasterComponent;
 using core::ecs::RigidBodyComponent;
 using core::ecs::TransformComponent;
 using core::math::Vector;

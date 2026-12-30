@@ -135,6 +135,8 @@
     <ClCompile Include="core\ecs\system\ParticleSystem.cpp" />
     <ClCompile Include="core\ecs\system\PhysicsSystem.cpp" />
     <ClCompile Include="core\ecs\system\RenderSystem.cpp" />
+    <ClCompile Include="core\ecs\system\SunShadowSystem.cpp" />
+    <ClCompile Include="core\graphics\Direct3D11\DepthTexture.cpp" />
     <ClCompile Include="blue_sky\ecs\system\TransformControlSystem.cpp" />
     <ClCompile Include="core\graphics\BgSpriteLayer.cpp" />
     <ClCompile Include="core\graphics\NeuralStylizer.cpp" />
@@ -473,6 +475,11 @@
     <ClInclude Include="core\ecs\component\ModelComponent.h" />
     <ClInclude Include="core\ecs\component\ParticleSystemComponent.h" />
     <ClInclude Include="core\ecs\component\RenderComponent.h" />
+    <ClInclude Include="core\ecs\component\ShadowCasterComponent.h" />
+    <ClInclude Include="core\ecs\system\SunShadowSystem.h" />
+    <ClInclude Include="core\graphics\SunView.h" />
+    <ClInclude Include="core\graphics\DepthTexture.h" />
+    <ClInclude Include="core\graphics\Direct3D11\DepthTexture.h" />
     <ClInclude Include="core\ecs\component\RigidBodyComponent.h" />
     <ClInclude Include="core\ecs\component\TransformComponent.h" />
     <ClInclude Include="core\nav\NavMesh.h" />

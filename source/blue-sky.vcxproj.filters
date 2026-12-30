@@ -599,6 +599,12 @@
     <ClCompile Include="blue_sky\ecs\system\TransformControlSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
+    <ClCompile Include="core\ecs\system\SunShadowSystem.cpp">
+      <Filter>core\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="core\graphics\Direct3D11\DepthTexture.cpp">
+      <Filter>core\graphics\Direct3D11</Filter>
+    </ClCompile>
     <ClCompile Include="core\ecs\system\RenderSystem.cpp">
       <Filter>core\ecs\system</Filter>
     </ClCompile>
@@ -1838,6 +1844,21 @@
     </ClInclude>
     <ClInclude Include="core\ecs\component\RenderComponent.h">
       <Filter>core\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="core\ecs\component\ShadowCasterComponent.h">
+      <Filter>core\ecs\component</Filter>
+    </ClInclude>
+    <ClInclude Include="core\ecs\system\SunShadowSystem.h">
+      <Filter>core\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\SunView.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\DepthTexture.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\Direct3D11\DepthTexture.h">
+      <Filter>core\graphics\Direct3D11</Filter>
     </ClInclude>
     <ClInclude Include="core\ecs\component\CameraComponent.h">
       <Filter>core\ecs\component</Filter>

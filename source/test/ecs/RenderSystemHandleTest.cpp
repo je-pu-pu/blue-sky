@@ -4,6 +4,7 @@
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/system/RenderSystem.h>
 #include <core/graphics/GraphicsManager.h>
+#include <core/graphics/LightDirection.h>
 #include <core/graphics/RenderTargetTexture.h>
 #include <core/graphics/InstanceBuffer.h>
 #include <core/graphics/VertexBuffer.h>
@@ -83,6 +84,7 @@ public:
 
 	std::unique_ptr< ConstantBuffer > create_constant_buffer( size_t, int, ConstantBufferUsage ) override { return std::make_unique< FakeConstantBuffer >(); }
 	std::unique_ptr< InstanceBuffer > create_instance_buffer() override { return std::make_unique< FakeInstanceBuffer >(); }
+	std::unique_ptr< core::graphics::DepthTexture > create_depth_texture( uint_t ) override { return nullptr; }
 	std::unique_ptr< core::graphics::VertexBuffer > create_dynamic_vertex_buffer( size_t, size_t ) override { return nullptr; }
 	std::unique_ptr< core::graphics::VertexBuffer > create_static_vertex_buffer( size_t, size_t, const void* ) override { return nullptr; }
 	std::unique_ptr< Texture > create_texture( PixelFormat, uint_t, uint_t ) override { return nullptr; }
@@ -117,6 +119,7 @@ public:
 	void count_draw() const override { }
 	Vector get_camera_position() const override { return Vector( 0.f, 0.f, 0.f ); }
 	Vector get_camera_forward() const override { return Vector( 0.f, 0.f, 1.f ); }
+	Vector get_light_direction() const override { return core::graphics::LightDirection::get_default(); }
 };
 
 struct RenderSystemFixture

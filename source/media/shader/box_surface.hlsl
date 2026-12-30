@@ -1,5 +1,5 @@
 /**
- * 箱にテクスチャを貼るシェーダー（陰影つき・影なし）
+ * 箱にテクスチャを貼るシェーダー（陰影つき。SunShadowSystem のあるシーンでは、影も受ける）
  *
  * モデルの UV は使わず、箱の向きと大きさから貼り方を決めるので、どんな大きさの箱でも模様が伸びない。
  * 横の面には t0、上と下の面には t1 を貼る。
@@ -21,7 +21,7 @@ struct BOX_SURFACE_PS_INPUT
 {
 	float4 Position : SV_POSITION;
 	float2 TexCoord : TEXCOORD0;
-	float3 Light    : COLOR0;
+	float3 Normal   : NORMAL0;		// 世界での向き
 	float2 Height   : TEXCOORD1;	// x : 世界での高さ (m)　y : 上下の面なら 1
 	float3 World    : TEXCOORD2;
 };
@@ -95,11 +95,8 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 		uv /= BoxSurfaceTile;
 	}
 
-	// 日なたは温かく、日陰は空の色を映して青くする
-	const float d = saturate( dot( -Light.xyz, common_w_norm_w( n, object_world ) ) * 0.5f + 0.5f );
-
 	output.TexCoord = uv;
-	output.Light = lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), d );
+	output.Normal = common_w_norm_w( n, object_world );
 	output.Height = float2( world.y, a.y > 0.5f && ( BoxSurfaceFit < 2.5f || BoxSurfaceFit > 3.5f ) ? 1.f : 0.f );
 
 	output.World = world;
@@ -143,13 +140,25 @@ float3 box_surface_weather( float3 world )
 	return ( lerp( dark, light, stain ) + cast_block * 0.16f ) * lerp( float3( 1.f, 1.f, 1.f ), float3( 0.60f, 0.57f, 0.52f ), drip );
 }
 
+/// 面の明るさ。日なたは温かく、日陰は空の色を映して青くする
+float3 box_surface_light( float3 world, float3 normal )
+{
+	const float n = dot( -Light.xyz, normal );
+	float d = n * 0.5f + 0.5f;
+
+	// 太陽に向いた面が陰に入ると、向いているほど暗くなる（真横の面で、陰と日なたがつながる）
+	[branch] if ( n > 0.f ) { d = lerp( 0.5f - n * 0.35f, d, sun_light( world, normal ) ); }
+
+	return lerp( float3( 0.50f, 0.58f, 0.78f ), float3( 1.30f, 1.22f, 1.06f ), saturate( d ) );
+}
+
 float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
 {
 	const float3 side = box_side_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
 	const float3 top  = box_top_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
 	const float  is_top = step( 0.5f, input.Height.y );
 
-	float3 color = lerp( side, top, is_top ) * BoxSurfaceColor.rgb * input.Light;
+	float3 color = lerp( side, top, is_top ) * BoxSurfaceColor.rgb * box_surface_light( input.World, normalize( input.Normal ) );
 
 	// 壁の足元にたまった汚れと暗がり
 	color *= 1.f - BoxSurfaceGrime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );

@@ -5,6 +5,7 @@
 #include <core/graphics/PixelFormat.h>
 #include <core/graphics/PrimitiveTopology.h>
 #include <core/graphics/ConstantBuffer.h>
+#include <core/graphics/DepthTexture.h>
 #include <core/graphics/RenderTargetTextureOptions.h>
 #include <core/ResourceManager.h>
 #include <core/math/Vector.h>
@@ -96,6 +97,9 @@ public:
 	 */
 	virtual std::unique_ptr< ConstantBuffer > create_constant_buffer( size_t size, int slot, ConstantBufferUsage usage = ConstantBufferUsage::DEFAULT ) = 0;
 	virtual std::unique_ptr< InstanceBuffer > create_instance_buffer() = 0;
+
+	/// 奥行きだけを描くテクスチャ（影の絵）を作る。size は 1 辺の画素の数
+	virtual std::unique_ptr< DepthTexture > create_depth_texture( uint_t size ) = 0;
 
 	/**
 	 * CPU から書き換えられる頂点の置き場を作る（粒子・点の列など、毎フレーム書き換えて描くもの）
@@ -189,6 +193,9 @@ public:
 	// カメラ情報
 	virtual Vector get_camera_position() const = 0;
 	virtual Vector get_camera_forward() const = 0;
+
+	/// 太陽の光が進む向き（長さ 1）
+	virtual Vector get_light_direction() const = 0;
 
 }; // class GraphicsManager
 

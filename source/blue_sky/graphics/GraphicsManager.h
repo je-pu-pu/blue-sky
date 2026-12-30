@@ -381,6 +381,7 @@ public:
 	 * @return 設定したら true
 	 */
 	bool set_light_direction( const Vector& direction ) { return light_direction_.set( direction ); }
+	Vector get_light_direction() const override { return light_direction_.get_normalized(); }
 
 	bool_t is_shadow_enabled() const { return static_cast< bool_t >( shadow_map_ ); }
 	ShadowMap* get_shadow_map() { return shadow_map_.get(); }

@@ -917,7 +917,6 @@ void GameMain::setup_scene()
 
 		// 打ち間違いなどで未登録なら、ベースシーンが無いまま進まないようタイトルにする
 		scene_stack_->start( start_scene );
-		// setup_scene( "canvas_test" );
 
 		// 開発用 : 起動時にオーバーレイ（例: options）を開く。UI の確認用
 		// ベースシーンを数フレーム更新してから開く（一度も更新されていないシーンは描画の準備ができていないため）。
@@ -970,7 +969,7 @@ void GameMain::setup_scene()
 void GameMain::clear_for_next_scene()
 {
 	// ゲームの物体を EntityManager より先に壊す（物体の位置の正・剛体の持ち主は、物体の Entity の部品にある。
-	// 本編のシーンは自分で壊すが、CanvasTestScene などはスクリプトで作った物体を残したまま終わり、
+	// 本編のシーンは自分で壊すが、スクリプトで作った物体を残したまま終わり、
 	// 以前は Entity を失った物体が次のシーンへ残っていた）
 	if ( object_factory_ )
 	{
@@ -983,7 +982,7 @@ void GameMain::clear_for_next_scene()
 
 	// 物体の剛体は部品が持ち、ECS の剛体は clear で PhysicsSystem が解放する（以前はシーンをまたいで溜まっていた）。
 	// 世界が持つ地面・ステージの当たりの形・共有する形はここで消す（以前の本編の世界は GamePlayScene だけが消し、
-	// DebugScene・ParticleSystemTestScene が足した地面は残っていた。世界を 1 つにしたので、どのシーンの後も消す）
+	// DebugScene などが足した地面は残っていた。世界を 1 つにしたので、どのシーンの後も消す）
 	const int count = physics_manager_->get_rigid_body_count() - static_cast< int >( physics_manager_->get_owned_rigid_body_count() );
 
 	physics_manager_->clear();

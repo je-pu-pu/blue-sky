@@ -123,7 +123,6 @@
     <ClCompile Include="core\ecs\Component.cpp" />
     <ClCompile Include="core\ecs\Entity.cpp" />
     <ClCompile Include="core\ecs\System.cpp" />
-    <ClCompile Include="core\ecs\system\ParticleRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\FpsPlayerControlSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\PerceptionSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\AlertSystem.cpp" />
@@ -190,7 +189,6 @@
     <ClCompile Include="lib\src\imgui\imgui_tables.cpp" />
     <ClCompile Include="lib\src\imgui\imgui_widgets.cpp" />
     <ClCompile Include="Main.cpp" />
-    <ClCompile Include="Scene\CanvasTestScene.cpp" />
     <ClCompile Include="Scene\Canvas3DScene.cpp" />
     <ClCompile Include="Scene\LabObject.cpp" />
     <ClCompile Include="Scene\LabScene.cpp" />
@@ -204,16 +202,13 @@
     <ClCompile Include="Scene\GamePlayScene_render.cpp" />
     <ClCompile Include="Scene\OptionsScene.cpp" />
     <ClCompile Include="Scene\PauseMenuScene.cpp" />
-    <ClCompile Include="Scene\GeometryShaderCanvasTestScene.cpp" />
     <ClCompile Include="Scene\MusicGamePrototypeScene.cpp" />
     <ClCompile Include="Scene\EnemyAiTestScene.cpp" />
-    <ClCompile Include="Scene\ParticleSystemTestScene.cpp" />
     <ClCompile Include="Scene\PhysicsTestScene.cpp" />
     <ClCompile Include="Scene\Scene.cpp" />
     <ClCompile Include="Scene\StageSelectScene.cpp" />
     <ClCompile Include="Scene\StoryTextScene.cpp" />
     <ClCompile Include="Scene\TitleScene.cpp" />
-    <ClCompile Include="Scene\TransformTestScene.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ContactCacheSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\SwitchSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\BalloonHoldSystem.cpp" />
@@ -481,7 +476,6 @@
     <ClInclude Include="blue_sky\ecs\system\BalloonSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\ObjectRenderDataSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\MoveToTargetSystem.h" />
-    <ClInclude Include="core\ecs\system\ParticleRenderSystem.h" />
     <ClInclude Include="core\ecs\system\ParticleSystem.h" />
     <ClInclude Include="core\ecs\system\PhysicsSystem.h" />
     <ClInclude Include="core\ecs\system\RenderSystem.h" />
@@ -517,7 +511,6 @@
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
     <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\Direct3D11\WICTextureLoader.h" />
-    <ClInclude Include="core\graphics\DynamicPointList.h" />
     <ClInclude Include="core\graphics\EffectPass.h" />
     <ClInclude Include="core\graphics\EffectTechnique.h" />
     <ClInclude Include="core\graphics\GraphicsManager.h" />
@@ -589,7 +582,6 @@
     <ClInclude Include="core\ecs\StablePool.h" />
     <ClInclude Include="GameObject\Camera.h" />
     <ClInclude Include="resource.h" />
-    <ClInclude Include="Scene\CanvasTestScene.h" />
     <ClInclude Include="Scene\Canvas3DScene.h" />
     <ClInclude Include="Scene\LabObject.h" />
     <ClInclude Include="Scene\LabScene.h" />
@@ -598,7 +590,6 @@
     <ClInclude Include="Scene\GamePlayScene.h" />
     <ClInclude Include="Scene\OptionsScene.h" />
     <ClInclude Include="Scene\PauseMenuScene.h" />
-    <ClInclude Include="Scene\GeometryShaderCanvasTestScene.h" />
     <ClInclude Include="Scene\MusicGamePrototypeScene.h" />
     <ClInclude Include="blue_sky\ai\JumpArc.h" />
     <ClInclude Include="blue_sky\ecs\chase\BellWave.h" />
@@ -624,13 +615,11 @@
     <ClInclude Include="blue_sky\chase\ChaseStageLayoutLarge.h" />
     <ClInclude Include="Scene\EnemyAiTestScene.h" />
     <ClInclude Include="Scene\NavMeshBoxes.h" />
-    <ClInclude Include="Scene\ParticleSystemTestScene.h" />
     <ClInclude Include="Scene\PhysicsTestScene.h" />
     <ClInclude Include="Scene\Scene.h" />
     <ClInclude Include="Scene\StageSelectScene.h" />
     <ClInclude Include="Scene\StoryTextScene.h" />
     <ClInclude Include="Scene\TitleScene.h" />
-    <ClInclude Include="Scene\TransformTestScene.h" />
     <ClInclude Include="blue_sky\ecs\component\ContactCacheComponent.h" />
     <ClInclude Include="blue_sky\ecs\system\ContactCacheSystem.h" />
     <ClInclude Include="blue_sky\ecs\component\SwitchComponent.h" />
@@ -753,7 +742,6 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
     </None>
     <None Include="blye-sky.ico" />
-    <None Include="media\script\scene\canvas_test.lua" />
     <None Include="media\script\test\clone.lua" />
     <None Include="media\script\test\init.lua" />
     <None Include="media\script\test\switch_post_effect_shader.lua" />
@@ -775,7 +763,7 @@
     <None Include="media\shader\halo.fx" />
     <None Include="media\shader\human_touch.fx" />
     <None Include="media\shader\instance.hlsl" />
-    <None Include="media\shader\line_cube.fx" />
+    <None Include="media\lab\line_cube\line_cube.fx" />
     <None Include="media\shader\lit.fx" />
     <None Include="media\shader\matcap.fx" />
     <None Include="media\shader\msdf.fx" />

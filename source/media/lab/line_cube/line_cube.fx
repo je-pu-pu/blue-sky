@@ -1,5 +1,5 @@
 /**
- * 線を、ゆがんだ短い筆の列で描く（GeometryShaderCanvasTestScene）
+ * 線を、ゆがんだ短い筆の列で描く
  */
 #include "common.hlsl"
 

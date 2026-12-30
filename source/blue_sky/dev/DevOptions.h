@@ -49,6 +49,10 @@ struct DevOptions
 	float_t						camera_walk_pitch = 0.f;	///< 同上。下を向く角度（度。省略すれば 0）
 	float_t						camera_walk_seconds = 0.f;
 
+	/// 立つ場所 (m) と向き（度）
+	struct Viewpoint { float_t x = 0.f, y = 0.f, z = 0.f, yaw = 0.f, pitch = 0.f; };
+	std::optional< Viewpoint >	start_viewpoint;			///< BLUE_SKY_DEBUG_START_VIEW="x,y,z,向き,下を向く角度" : 追いかけっこを始める場所と向き（いつも同じ所の絵を撮るため）
+
 	std::vector< SceneRequest >	scene_sequence;				///< BLUE_SKY_DEBUG_SCENE_SEQUENCE="stage_select,game_play:1-1,title" : 順に置き換えるベースシーン
 
 	/// 環境変数を読んで値を作る（読めない・形の違う値は、設定しなかったのと同じにする）

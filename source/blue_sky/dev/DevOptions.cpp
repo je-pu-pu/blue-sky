@@ -98,6 +98,16 @@ DevOptions DevOptions::read( const GetEnvironment& get_environment )
 		}
 	}
 
+	if ( const auto view = non_empty( get_environment( "BLUE_SKY_DEBUG_START_VIEW" ) ) )
+	{
+		Viewpoint v;
+
+		if ( sscanf_s( view->c_str(), "%f,%f,%f,%f,%f", & v.x, & v.y, & v.z, & v.yaw, & v.pitch ) == 5 )
+		{
+			o.start_viewpoint = v;
+		}
+	}
+
 	// "シーン[:ステージ]" を , で並べる
 	if ( const auto sequence = non_empty( get_environment( "BLUE_SKY_DEBUG_SCENE_SEQUENCE" ) ) )
 	{

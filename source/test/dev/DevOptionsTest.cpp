@@ -60,6 +60,19 @@ TEST( DevOptionsTest, Direct3DDebug )
 	EXPECT_TRUE( read( { { "BLUE_SKY_DEBUG_D3D", "" } } ).is_direct_3d_debug_enabled );
 }
 
+/// 始める場所と向きは、5 つの数がそろったときだけ使う
+TEST( DevOptionsTest, StartViewpoint )
+{
+	const auto view = read( { { "BLUE_SKY_DEBUG_START_VIEW", "-28,3.5,-42,90,10" } } ).start_viewpoint;
+	ASSERT_TRUE( view );
+	EXPECT_FLOAT_EQ( view->x, -28.f );
+	EXPECT_FLOAT_EQ( view->y, 3.5f );
+	EXPECT_FLOAT_EQ( view->z, -42.f );
+	EXPECT_FLOAT_EQ( view->yaw, 90.f );
+	EXPECT_FLOAT_EQ( view->pitch, 10.f );
+	EXPECT_FALSE( read( { { "BLUE_SKY_DEBUG_START_VIEW", "1,2,3" } } ).start_viewpoint );
+}
+
 /// 起動のシーン・ステージ・オーバーレイ（空の値は設定しなかったのと同じ。以前の GetEnvironmentVariableA と同じ）
 TEST( DevOptionsTest, StartSceneStageOverlay )
 {

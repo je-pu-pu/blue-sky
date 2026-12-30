@@ -104,6 +104,21 @@ chase_stage::Layout load_large_layout()
 	return chase_stage::make_large_layout( file );
 }
 
+/// @param viewpoint 始める場所と向き（開発用。無ければ配置のとおり）
+chase_stage::Layout make_stage_layout( ChaseScene::StageKind kind, const std::optional< dev::DevOptions::Viewpoint >& viewpoint )
+{
+	auto layout = kind == ChaseScene::StageKind::Large ? load_large_layout() : chase_stage::make_layout();
+
+	if ( viewpoint )
+	{
+		layout.spawn = { viewpoint->x, viewpoint->y, viewpoint->z };
+		layout.spawn_yaw = math::degree_to_radian( viewpoint->yaw );
+		layout.spawn_pitch = math::degree_to_radian( viewpoint->pitch );
+	}
+
+	return layout;
+}
+
 } // namespace
 
 ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
@@ -116,7 +131,7 @@ ChaseScene::ChaseScene( GameMain& game_main, StageKind kind )
 	style_lab_ = std::make_unique< graphics::StyleLab >( get_graphics_manager() );
 	if ( const auto& style = get_game_main()->get_dev_options().style ) { style_lab_->set_mode_by_name( * style ); }
 
-	const auto layout = kind == StageKind::Large ? load_large_layout() : chase_stage::make_layout();
+	const auto layout = make_stage_layout( kind, get_game_main()->get_dev_options().start_viewpoint );
 	focus_objects_ = { layout.enemies.size(), layout.hideouts.size(), layout.cans.size(), layout.pickups.size(), layout.ziplines.size() };
 
 	load_sounds();

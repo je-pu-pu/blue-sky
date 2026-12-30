@@ -116,7 +116,7 @@ struct InstancingFixture
 
 	std::vector< std::unique_ptr< blue_sky::graphics::Mesh > >	meshes;
 	std::vector< std::unique_ptr< FakeShader > >				shaders;
-	core::SkinningAnimationSet									skinning;
+	core::animation::SkinningAnimationSet									skinning;
 
 	InstancingFixture()
 	{

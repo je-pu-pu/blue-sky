@@ -16,7 +16,7 @@ namespace blue_sky::ecs
 namespace
 {
 
-void process( core::Sound& sound, const SoundComponent::Request& request, core::ecs::Entity* entity )
+void process( core::sound::Sound& sound, const SoundComponent::Request& request, core::ecs::Entity* entity )
 {
 	switch ( request.action )
 	{
@@ -97,7 +97,7 @@ void SoundSystem::update()
 
 		for ( const auto& request : requests )
 		{
-			if ( core::Sound* sound = context_->sound_manager ? context_->sound_manager->get_sound( request.name.c_str() ) : nullptr )
+			if ( core::sound::Sound* sound = context_->sound_manager ? context_->sound_manager->get_sound( request.name.c_str() ) : nullptr )
 			{
 				process( * sound, request, entity );
 			}
@@ -107,7 +107,7 @@ void SoundSystem::update()
 
 		std::erase_if( component.muffles, [&] ( const SoundComponent::Muffle& muffle )
 		{
-			core::Sound* sound = context_->sound_manager ? context_->sound_manager->get_sound( muffle.name.c_str() ) : nullptr;
+			core::sound::Sound* sound = context_->sound_manager ? context_->sound_manager->get_sound( muffle.name.c_str() ) : nullptr;
 			if ( ! sound || ! sound->is_playing() ) { return true; }
 			sound->set_muffle( muffle.amount );
 			return false;

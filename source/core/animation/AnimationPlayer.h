@@ -3,7 +3,7 @@
 #include "SkinningAnimationSet.h"
 #include <core/ConstantBuffers.h>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -62,4 +62,4 @@ public:
 
 }; // class AnimationPlayer
 
-} // namespace core
+} // namespace core::animation

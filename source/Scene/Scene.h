@@ -9,7 +9,6 @@
 #include <string>
 
 class App;
-class OculusRift;
 
 namespace game
 {
@@ -20,12 +19,16 @@ namespace game
 namespace core
 {
 	class TimeManager;
-	class Sound;
 
 	/// 音を指すハンドル（core/sound/SoundManager.h と同じ型。シーンのヘッダが SoundManager を含まずに持てるように、ここでも宣言する）
-	using SoundHandle = core::ResourceHandle< Sound >;
+	namespace sound
+	{
+		class Sound;
+		class SoundManager;
 
-	namespace sound { class SoundManager; }
+		using SoundHandle = core::ResourceHandle< Sound >;
+	}
+
 	namespace physics { class PhysicsManager; }
 
 	namespace ecs
@@ -38,6 +41,7 @@ namespace core
 	namespace graphics
 	{
 		class DebugDraw;
+		class OculusRift;
 		class Texture;
 	}
 }
@@ -69,11 +73,11 @@ public:
 	using Mesh				= graphics::Mesh;
 	using Texture			= core::graphics::Texture;
 
-	using Sound				= core::Sound;
+	using Sound				= core::sound::Sound;
 
 	using TextureHandle		= core::graphics::TextureHandle;
 	using ModelHandle		= core::graphics::ModelHandle;
-	using SoundHandle		= core::SoundHandle;
+	using SoundHandle		= core::sound::SoundHandle;
 	using Config			= game::Config;
 	using MainLoop			= game::MainLoop;
 
@@ -118,7 +122,7 @@ protected:
 	Config* get_config() const;
 	Config* get_save_data() const;
 
-	OculusRift* get_oculus_rift() const;
+	core::graphics::OculusRift* get_oculus_rift() const;
 
 	const MainLoop* get_main_loop() const;
 

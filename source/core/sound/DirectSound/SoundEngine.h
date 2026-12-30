@@ -9,10 +9,10 @@
 
 #include <memory>
 
-class DirectSound;
-
 namespace core::sound::direct_sound
 {
+
+class DirectSound;
 
 /**
  * DirectSound を使った SoundEngine

@@ -3,7 +3,7 @@
 #include "AnimationChannel.h"
 #include <array>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -100,4 +100,4 @@ public:
 
 }; // class Animation
 
-} // namespace core
+} // namespace core::animation

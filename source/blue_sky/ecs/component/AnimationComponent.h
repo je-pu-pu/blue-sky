@@ -16,7 +16,7 @@ namespace blue_sky::ecs
  */
 struct AnimationComponent : public core::ecs::Component
 {
-	std::unique_ptr< core::AnimationPlayer > player;
+	std::unique_ptr< core::animation::AnimationPlayer > player;
 };
 
 } // namespace blue_sky::ecs

@@ -28,7 +28,7 @@
 namespace core
 {
 	class TimeManager;
-	class AnimationPlayer;
+	namespace animation { class AnimationPlayer; }
 
 	namespace ecs { class EntityManager; }
 
@@ -173,7 +173,7 @@ protected:
 	void render_shadow_map( const BaseShadowMapShader* , bool ) const;
 	void render_shadow_map_instances( const BaseShadowMapShader*, const core::graphics::ObjectInstanceBuffer&, const ecs::ObjectRenderDataSystem&, int level ) const;
 
-	void render_debug_axis_for_bones( const core::Transform&, const core::AnimationPlayer&, const Model* ) const;
+	void render_debug_axis_for_bones( const core::Transform&, const core::animation::AnimationPlayer&, const Model* ) const;
 	virtual void render_debug_axis_model() const = 0;
 
 	/// メッシュの頂点バッファを作る（create_named_mesh が使う）

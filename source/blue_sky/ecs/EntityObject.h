@@ -5,7 +5,7 @@
 
 namespace core::physics { class RigidBody; }
 
-namespace core { class AnimationPlayer; }
+namespace core::animation { class AnimationPlayer; }
 
 namespace core::ecs
 {
@@ -107,7 +107,7 @@ public:
 	void play_animation( const char_t* name, bool force, bool loop );
 
 	/// アニメーションの再生（無ければ nullptr）
-	core::AnimationPlayer* get_animation_player() const;
+	core::animation::AnimationPlayer* get_animation_player() const;
 
 	/// 目標地点に置いて止める（着いたとき。MoveToTargetSystem が使う）
 	void stop_at_target_location( const core::Vector& target_location );

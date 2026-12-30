@@ -1220,7 +1220,7 @@ void GraphicsManager::render_debug_axis() const
  * 物体の全ボーンに対してデバッグ用の軸を表示する
  *
  */
-void GraphicsManager::render_debug_axis_for_bones( const core::Transform& t, const core::AnimationPlayer& animation_player, const Model* model ) const
+void GraphicsManager::render_debug_axis_for_bones( const core::Transform& t, const core::animation::AnimationPlayer& animation_player, const Model* model ) const
 {
 	get_shared_object_render_data()->bind_to_vs();
 	get_shared_object_render_data()->bind_to_ps();

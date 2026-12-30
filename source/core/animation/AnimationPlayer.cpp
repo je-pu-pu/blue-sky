@@ -1,7 +1,7 @@
 #include "AnimationPlayer.h"
 #include <core/type.h>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -158,4 +158,4 @@ Matrix AnimationPlayer::get_bone_local_matrix( uint_t bone_index ) const
 }
 
 
-} // namespace core
+} // namespace core::animation

@@ -2,6 +2,9 @@
 
 #include <core/type.h>
 
+namespace core::graphics
+{
+
 /**
  * Oculus Rift（VR）の窓口
  *
@@ -42,3 +45,5 @@ public:
 	virtual float_t get_delta_roll() const = 0;
 
 }; // class OculusRift
+
+} // namespace core::graphics

@@ -219,7 +219,7 @@ void RobotBehaviorSystem::update_robot( core::ecs::Entity& entity, RobotBehavior
 		object.set_velocity( object.get_velocity() * 0.5f );
 		robot.look = Look::NORMAL;
 
-		if ( const core::AnimationPlayer* animation = object.get_animation_player(); animation && animation->get_current_frame() >= 60 )
+		if ( const core::animation::AnimationPlayer* animation = object.get_animation_player(); animation && animation->get_current_frame() >= 60 )
 		{
 			// 倒れた敵に引っかからないようにする（やり直しても戻さない。以前と同じ）
 			if ( core::physics::RigidBody* body = object.get_rigid_body() )
@@ -238,7 +238,7 @@ void RobotBehaviorSystem::update_robot( core::ecs::Entity& entity, RobotBehavior
 			object.chase_direction_to( target->get_location(), 0.5f );
 		}
 
-		if ( core::AnimationPlayer* animation = object.get_animation_player() )
+		if ( core::animation::AnimationPlayer* animation = object.get_animation_player() )
 		{
 			animation->set_speed( 0.25f );
 		}

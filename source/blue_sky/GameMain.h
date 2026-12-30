@@ -29,10 +29,6 @@ namespace blue_sky::dev
 
 class DirectWrite;
 
-class DirectInput;
-
-class OculusRift;
-
 namespace game
 {
 	class Config;
@@ -55,6 +51,12 @@ namespace core
 	namespace graphics
 	{
 		class DebugDraw;
+		class OculusRift;
+	}
+
+	namespace input
+	{
+		class DirectInput;
 	}
 
 	namespace graphics::direct_3d_11
@@ -127,11 +129,11 @@ private:
 	std::unique_ptr< Direct3D >				direct_3d_;				///< Direct3D
 	std::unique_ptr< core::graphics::direct_3d_11::GpuTimer >	gpu_timer_;	///< GPU の時間を測る（開発用。DevTools が Hooks で使う）
 
-	std::unique_ptr< DirectInput >			direct_input_;			///< DirectInput
+	std::unique_ptr< core::input::DirectInput >		direct_input_;			///< DirectInput
 	ScopedCoutToLog							cout_to_log_;			///< std::cout をログ（log/blue-sky.log）にも流す（ログの出口をそろえる）
 	std::unique_ptr< Input >				input_;					///< Game Input
 
-	std::unique_ptr< OculusRift >			oculus_rift_;			///< Oculus Rift
+	std::unique_ptr< core::graphics::OculusRift >		oculus_rift_;			///< Oculus Rift
 
 	std::unique_ptr< SoundEngine >			sound_engine_;			///< SoundEngine
 
@@ -248,7 +250,7 @@ public:
 
 	Input* get_input() const { return input_.get(); }
 	
-	OculusRift* get_oculus_rift() const { return oculus_rift_.get(); }
+	core::graphics::OculusRift* get_oculus_rift() const { return oculus_rift_.get(); }
 
 	PhysicsManager* get_physics_manager() const { return physics_manager_.get(); }	///< 物理の世界（本編も ECS のテストシーンも。以前は core::Service から取っていた）
 	const TimeManager* get_time_manager() const { return & time_manager_; }		///< 時間の管理（以前は core::Service から取っていた）

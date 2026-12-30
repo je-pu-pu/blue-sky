@@ -313,13 +313,13 @@ bool EntityObject::is_dead() const
 
 void EntityObject::play_animation( const char_t* name, bool force, bool loop )
 {
-	if ( core::AnimationPlayer* player = get_animation_player() )
+	if ( core::animation::AnimationPlayer* player = get_animation_player() )
 	{
 		player->play( name, force, loop );
 	}
 }
 
-core::AnimationPlayer* EntityObject::get_animation_player() const
+core::animation::AnimationPlayer* EntityObject::get_animation_player() const
 {
 	auto* animation = entity_->get_component< AnimationComponent >();
 

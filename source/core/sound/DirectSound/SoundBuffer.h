@@ -3,10 +3,10 @@
 #include <core/sound/SoundBuffer.h>
 #include <windows.h>
 
-class DirectSoundBuffer;
-
 namespace core::sound::direct_sound
 {
+
+class DirectSoundBuffer;
 
 /**
  * DirectSound サウンドバッファ

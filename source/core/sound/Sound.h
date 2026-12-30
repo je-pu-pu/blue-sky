@@ -8,12 +8,6 @@
 #include <vector>
 #include <string>
 
-class DirectSound;
-class DirectSoundBuffer;
-
-class WaveFile;
-class OggVorbisFile;
-
 namespace game
 {
 
@@ -21,13 +15,12 @@ class SoundFile;
 
 } // namespace game
 
-namespace core
+namespace core::sound
 {
-	namespace sound
-	{
-		class SoundEngine;
-		class SoundBuffer;
-	}
+
+class SoundEngine;
+class SoundBuffer;
+class OggVorbisFile;
 
 /**
  * サウンドクラス
@@ -163,4 +156,4 @@ public:
 
 }; // class Sound
 
-} // namespace core
+} // namespace core::sound

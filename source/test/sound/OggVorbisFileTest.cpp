@@ -12,8 +12,8 @@
 TEST( OggVorbisFileTest, たくさんの音を同時に持てて_どれも最初から読める )
 {
 	const auto path = ( std::filesystem::path( __FILE__ ).parent_path() / "../../media/sound/chase-switch.ogg" ).string();
-	std::vector< std::unique_ptr< OggVorbisFile > > files;
-	for ( int i = 0; i < 700; ++i ) { ASSERT_NO_THROW( files.push_back( std::make_unique< OggVorbisFile >( path.c_str() ) ) ) << i << " 個目"; }
+	std::vector< std::unique_ptr< core::sound::OggVorbisFile > > files;
+	for ( int i = 0; i < 700; ++i ) { ASSERT_NO_THROW( files.push_back( std::make_unique< core::sound::OggVorbisFile >( path.c_str() ) ) ) << i << " 個目"; }
 
 	const std::size_t size = files.front()->size();
 	ASSERT_GT( size, 1000u );
@@ -25,5 +25,5 @@ TEST( OggVorbisFileTest, たくさんの音を同時に持てて_どれも最初
 
 TEST( OggVorbisFileTest, 無いファイルは例外にする )
 {
-	EXPECT_ANY_THROW( OggVorbisFile( "media/sound/no-such-file.ogg" ) );
+	EXPECT_ANY_THROW( core::sound::OggVorbisFile( "media/sound/no-such-file.ogg" ) );
 }

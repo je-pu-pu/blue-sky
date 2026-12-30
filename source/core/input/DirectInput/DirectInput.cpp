@@ -4,6 +4,9 @@
 #pragma comment (lib, "dinput8.lib")
 #pragma comment (lib, "dxguid.lib")
 
+namespace core::input
+{
+
 /**
  * コンストラクタ
  */
@@ -191,3 +194,5 @@ void DI_UnInit()
 	}
 }
 */
+
+} // namespace core::input

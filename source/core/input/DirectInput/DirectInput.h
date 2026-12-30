@@ -4,6 +4,9 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 
+namespace core::input
+{
+
 /**
  * DirectInput のラッパークラス
  *
@@ -23,5 +26,7 @@ public:
 	const DIMOUSESTATE& get_mouse_state() const { return mouse_state_; }
 
 }; // class DirectInput
+
+} // namespace core::input
 
 #endif // DIRECT_3D_H

@@ -8,6 +8,8 @@
 
 #include <vector>
 
+namespace core::sound
+{
 
 /**
  * Ogg Vorbis のファイル。中身をまとめて読み込んでから、少しずつ音に戻す
@@ -42,3 +44,5 @@ public:
 	const SoundFormat& format() const override { return format_; }
 
 }; // class OggVorbisFile
+
+} // namespace core::sound

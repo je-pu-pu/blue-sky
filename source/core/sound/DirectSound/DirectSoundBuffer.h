@@ -4,6 +4,9 @@
 #define DIRECTSOUND_VERSION 0x1000
 #include <dsound.h>
 
+namespace core::sound::direct_sound
+{
+
 /**
  * DirectSoundBuffer8 のラッパークラス
  *
@@ -38,5 +41,7 @@ public:
 
 
 }; // class DirectSound
+
+} // namespace core::sound::direct_sound
 
 #endif // DIRECT_SOUND_H

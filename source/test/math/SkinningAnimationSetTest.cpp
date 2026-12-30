@@ -15,7 +15,7 @@ core::Vector transform_point( const core::Matrix& m, const core::Vector& p )
 
 TEST( SkinningAnimationSetTest, ボーンの数を決めるとオフセット行列は単位行列になる )
 {
-	core::SkinningAnimationSet set;
+	core::animation::SkinningAnimationSet set;
 	set.set_bone_count( 3 );
 
 	ASSERT_EQ( 3u, set.get_bone_count() );
@@ -29,11 +29,11 @@ TEST( SkinningAnimationSetTest, ボーンの数を決めるとオフセット行
 TEST( SkinningAnimationSetTest, コピーしてもオフセット行列は別々に持つ )
 {
 	// 以前は new した行列のポインタを持っていて、コピーすると同じ行列を二重に解放していた
-	core::SkinningAnimationSet a;
+	core::animation::SkinningAnimationSet a;
 	a.set_bone_count( 1 );
 
 	{
-		core::SkinningAnimationSet b = a;
+		core::animation::SkinningAnimationSet b = a;
 		b.get_bone_offset_matrix_by_bone_index( 0 ).set_translation( 5.f, 0.f, 0.f );
 
 		EXPECT_FLOAT_EQ( 5.f, transform_point( b.get_bone_offset_matrix_by_bone_index( 0 ), core::Vector( 0.f, 0.f, 0.f, 1.f ) ).x() );

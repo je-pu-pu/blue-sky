@@ -3,7 +3,7 @@
 #include "Sound.h"
 #include <windows.h>
 
-namespace core
+namespace core::sound
 {
 
 /**
@@ -48,4 +48,4 @@ public:
 
 }; // class StreamingSound
 
-} // namespace core
+} // namespace core::sound

@@ -45,7 +45,7 @@ TEST( PlaybackRateTest, 22050Hzの音楽は出力の周波数で鳴らすと元�
 
 	for ( const char* name : { "road.ogg", "semi.ogg", "washer.ogg" } )
 	{
-		OggVorbisFile file( music_path( name ).c_str() );
+		core::sound::OggVorbisFile file( music_path( name ).c_str() );
 		const auto& format = file.format();
 		ASSERT_EQ( 22050, format.sampling_rate ) << name;
 

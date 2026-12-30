@@ -2,7 +2,7 @@
 
 #include "Animation.h"
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -108,4 +108,4 @@ public:
 
 }; // class SkinningAnimation
 
-} // namespace core
+} // namespace core::animation

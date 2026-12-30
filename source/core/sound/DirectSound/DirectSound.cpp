@@ -9,6 +9,9 @@
 
 #pragma comment( lib, "dsound.lib" )
 
+namespace core::sound::direct_sound
+{
+
 DirectSound::DirectSound( HWND hwnd )
 	: direct_sound_( 0 )
 	, primary_buffer_( 0 )
@@ -71,3 +74,5 @@ DirectSoundBuffer* DirectSound::create_sound_buffer( const DSBUFFERDESC& buffer_
 
 	return new DirectSoundBuffer( buffer_8 );
 }
+
+} // namespace core::sound::direct_sound

@@ -223,7 +223,7 @@ void GameMain::create_input()
 	// 両方を使うとゲームの窓にマウスの WM_INPUT が届かなくなり、視点が回らなくなる（キーボードは届く）
 	if ( ! get_app()->is_raw_input_enabled() )
 	{
-		direct_input_.reset( new DirectInput( get_app()->GetInstanceHandle(), get_app()->GetWindowHandle() ) );
+		direct_input_.reset( new core::input::DirectInput( get_app()->GetInstanceHandle(), get_app()->GetWindowHandle() ) );
 	}
 
 	input_.reset( new Input( get_app() ) );
@@ -726,7 +726,7 @@ void GameMain::on_special_key_down( int key )
 	{
 		get_sound_manager()->set_mute( ! get_sound_manager()->is_mute() || get_app()->is_background() );	// 裏で動かすときは鳴らさない
 		settings_->sync_from_runtime( game_settings::AUDIO_MUTE, get_sound_manager()->is_mute() );
-		core::Sound* bgm = get_sound_manager()->get_sound( "bgm" );
+		core::sound::Sound* bgm = get_sound_manager()->get_sound( "bgm" );
 
 		if ( bgm )
 		{

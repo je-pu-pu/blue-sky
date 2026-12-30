@@ -26,7 +26,8 @@
 #include <algorithm>
 #include <functional>
 
-class DirectInput;
+namespace core::input { class DirectInput; }
+
 class App;
 
 namespace game
@@ -59,7 +60,7 @@ public:
 	using ConfigKeyCodeMap		= std::unordered_map< std::string, int >;
 
 private:
-	const DirectInput* direct_input_;						///< DirectInput
+	const core::input::DirectInput* direct_input_;						///< DirectInput
 
 	unsigned int state_[ static_cast< int >( Button::MAX ) ];						///< 全てのボタンの状態
 
@@ -130,7 +131,7 @@ public:
 	explicit Input( const App* app );
 	~Input();
 
-	void set_direct_input( const DirectInput* i ) { direct_input_ = i; }
+	void set_direct_input( const core::input::DirectInput* i ) { direct_input_ = i; }
 	void set_mouse_x_sensitivity( float s ) { mouse_x_sensitivity_ = s; }
 	void set_mouse_y_sensitivity( float s ) { mouse_y_sensitivity_ = s; }
 

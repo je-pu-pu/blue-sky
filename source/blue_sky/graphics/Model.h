@@ -7,7 +7,7 @@
 
 namespace core
 {
-	class SkinningAnimationSet;
+	namespace animation { class SkinningAnimationSet; }
 
 	namespace graphics
 	{
@@ -32,7 +32,7 @@ public:
 	using Line					= Line;
 	using Shader				= core::graphics::Shader;
 	using ShaderList			= std::vector< Shader* >;
-	using SkinningAnimationSet	= core::SkinningAnimationSet;
+	using SkinningAnimationSet	= core::animation::SkinningAnimationSet;
 
 private:
 	Mesh*					mesh_;

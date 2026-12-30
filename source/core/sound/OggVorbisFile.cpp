@@ -9,6 +9,9 @@
 #include <fstream>
 #include <iterator>
 
+namespace core::sound
+{
+
 OggVorbisFile::OggVorbisFile( const char* file_name )
 {
 	std::ifstream in( file_name, std::ios::binary );
@@ -126,3 +129,5 @@ void OggVorbisFile::seek( SizeType position )
 		COMMON_THROW_EXCEPTION;
 	}
 }
+
+} // namespace core::sound

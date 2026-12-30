@@ -21,18 +21,13 @@ struct SoundFormat;
 
 }
 
-namespace core
+namespace core::sound
 {
 
 class Sound;
 
 /// 音を指すハンドル（解放の後は nullptr、差し替え（reload など）の後は新しい音を引ける。引くときは SoundManager::resolve）
 using SoundHandle = core::ResourceHandle< Sound >;
-
-}
-
-namespace core::sound
-{
 
 class SoundEngine;
 class SoundBuffer;
@@ -52,8 +47,8 @@ class SoundManager
 {
 public:
 	using SoundFormat		= game::SoundFormat;
-	using Sound				= core::Sound;
-	using SoundHandle		= core::SoundHandle;
+	using Sound				= core::sound::Sound;
+	using SoundHandle		= core::sound::SoundHandle;
 	using SoundResources	= core::ResourceManager< Sound >;
 	using GroupedSoundMap	= std::unordered_map< string_t, std::unordered_set< string_t > >;	///< グループ名 → そのグループで読んだ音の名前
 

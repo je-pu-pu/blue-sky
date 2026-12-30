@@ -7,7 +7,7 @@
 
 #include <mutex>
 
-namespace core
+namespace core::sound
 {
 
 const Sound::T Sound::VOLUME_MIN = 0.f;
@@ -18,11 +18,6 @@ const Sound::T Sound::VOLUME_FADE_SPEED_FAST = 0.025f;
 const Sound::T Sound::PAN_LEFT = -1.f;
 const Sound::T Sound::PAN_RIGHT = 1.f;
 const Sound::T Sound::PAN_CENTER = 0.f;
-
-}
-
-namespace core
-{
 
 Sound::Sound( SoundEngine* sound_engine )
 	: sound_engine_( sound_engine )
@@ -188,4 +183,4 @@ void Sound::update()
 	}
 }
 
-} // namespace core
+} // namespace core::sound

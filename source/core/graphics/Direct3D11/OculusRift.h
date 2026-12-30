@@ -14,10 +14,10 @@ namespace core::graphics::direct_3d_11
 {
 
 /**
- * Oculus Rift（Direct3D 11 と Oculus SDK の実装。使う側は抽象の ::OculusRift で受け取る）
+ * Oculus Rift（Direct3D 11 と Oculus SDK の実装。使う側は抽象の core::graphics::OculusRift で受け取る）
  *
  */
-class OculusRift : public ::OculusRift
+class OculusRift : public core::graphics::OculusRift
 {
 public:
 	using Direct3D = core::graphics::direct_3d_11::Direct3D11;

@@ -6,7 +6,7 @@
 #include <vector>
 #include <unordered_map>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -204,4 +204,4 @@ public:
 
 }; // class SkinningAnimation
 
-} // namespace core
+} // namespace core::animation

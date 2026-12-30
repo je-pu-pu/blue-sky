@@ -2,7 +2,7 @@
 
 #include <core/type.h>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -46,4 +46,4 @@ public:
 
 }; // class AnimationKeyFrame
 
-} // namespace core
+} // namespace core::animation

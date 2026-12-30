@@ -3,6 +3,9 @@
 #define DIRECTSOUND_VERSION 0x1000
 #include <dsound.h>
 
+namespace core::sound::direct_sound
+{
+
 class DirectSoundBuffer;
 
 /**
@@ -33,3 +36,4 @@ public:
 
 }; // class DirectSound
 
+} // namespace core::sound::direct_sound

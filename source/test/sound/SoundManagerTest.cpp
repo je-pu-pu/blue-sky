@@ -22,15 +22,15 @@ TEST( SoundManagerTest, 同じ名前で別のファイルを読むとハンド�
 	FakeSoundEngine engine;
 	core::sound::SoundManager m( & engine );
 
-	core::Sound* a = m.load( "se", "silence" );
-	const core::SoundHandle h = m.get_sound_handle( "se" );
+	core::sound::Sound* a = m.load( "se", "silence" );
+	const core::sound::SoundHandle h = m.get_sound_handle( "se" );
 	ASSERT_FALSE( h.is_null() );
 	EXPECT_EQ( a, m.resolve( h ) );
 	EXPECT_EQ( a, m.get_sound( "se" ) );
 	EXPECT_EQ( a, m.load( "se", "silence" ) );		// 同じファイルなら使い回す
 	EXPECT_EQ( 1, FakeSoundBuffer::alive );
 
-	core::Sound* b = m.load( "se", "fall" );		// 同じ名前で別のファイル（ステージの load_sound と同じ）
+	core::sound::Sound* b = m.load( "se", "fall" );		// 同じ名前で別のファイル（ステージの load_sound と同じ）
 	m.flush_releases();								// 古い音の解放はフレームの終わり
 	EXPECT_EQ( h, m.get_sound_handle( "se" ) );		// 番号は変わらない
 	EXPECT_EQ( b, m.resolve( h ) );
@@ -53,12 +53,12 @@ TEST( SoundManagerTest, 読み直すと同じファイルでも作り直しハ�
 	FakeSoundEngine engine;
 	core::sound::SoundManager m( & engine );
 
-	core::Sound* first = m.reload( "fin", "silence" );	// 読み込んでいなければ普通に読む
-	const core::SoundHandle h = m.get_sound_handle( "fin" );
+	core::sound::Sound* first = m.reload( "fin", "silence" );	// 読み込んでいなければ普通に読む
+	const core::sound::SoundHandle h = m.get_sound_handle( "fin" );
 	EXPECT_EQ( first, m.resolve( h ) );
 
 	const int created = FakeSoundBuffer::created;
-	core::Sound* second = m.reload( "fin", "silence" );	// load_sound fin silence 1（replace）と同じ
+	core::sound::Sound* second = m.reload( "fin", "silence" );	// load_sound fin silence 1（replace）と同じ
 	m.flush_releases();									// 古い音の解放はフレームの終わり
 
 	EXPECT_EQ( created + 1, FakeSoundBuffer::created );	// 作り直した
@@ -79,11 +79,11 @@ TEST( SoundManagerTest, グループを外すとそのグループで読んだ�
 	core::sound::SoundManager m( & engine );
 
 	m.load( "keep", "silence" );
-	const core::SoundHandle keep = m.get_sound_handle( "keep" );
+	const core::sound::SoundHandle keep = m.get_sound_handle( "keep" );
 
 	m.push_group( "stage" );
 	m.load( "stage-se", "silence" );
-	const core::SoundHandle stage = m.get_sound_handle( "stage-se" );
+	const core::sound::SoundHandle stage = m.get_sound_handle( "stage-se" );
 	m.pop_group();
 	m.flush_releases();
 
@@ -91,7 +91,7 @@ TEST( SoundManagerTest, グループを外すとそのグループで読んだ�
 	EXPECT_NE( nullptr, m.resolve( keep ) );
 	EXPECT_EQ( 1, FakeSoundBuffer::alive );
 	EXPECT_TRUE( m.get_sound_handle( "none" ).is_null() );
-	EXPECT_EQ( nullptr, m.resolve( core::SoundHandle() ) );
+	EXPECT_EQ( nullptr, m.resolve( core::sound::SoundHandle() ) );
 }
 
 TEST( SoundManagerTest, 3Dの音は種類の届き方で鳴り_届き方が変わると読み直す )

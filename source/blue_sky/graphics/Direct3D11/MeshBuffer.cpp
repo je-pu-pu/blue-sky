@@ -34,7 +34,7 @@ void MeshBuffer::create_vertex_buffer()
 	
 		DIRECT_X_FAIL_CHECK( direct_3d_->getDevice()->CreateBuffer( & buffer_desc, & data, & buffer ) );
 
-		vertex_buffer_list_.push_back( com_ptr< ID3D11Buffer >( buffer ) );
+		vertex_buffer_list_.push_back( core::com_ptr< ID3D11Buffer >( buffer ) );
 	}
 
 	if ( ! get_vertex_weight_list().empty() )
@@ -51,7 +51,7 @@ void MeshBuffer::create_vertex_buffer()
 	
 		DIRECT_X_FAIL_CHECK( direct_3d_->getDevice()->CreateBuffer( & buffer_desc, & data, & buffer ) );
 
-		vertex_buffer_list_.push_back( com_ptr< ID3D11Buffer >( buffer ) );
+		vertex_buffer_list_.push_back( core::com_ptr< ID3D11Buffer >( buffer ) );
 	}
 }
 

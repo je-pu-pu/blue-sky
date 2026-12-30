@@ -187,7 +187,7 @@ Scene::Config* Scene::get_save_data() const
 	return get_game_main()->get_save_data();
 }
 
-OculusRift* Scene::get_oculus_rift() const
+core::graphics::OculusRift* Scene::get_oculus_rift() const
 {
 	return get_game_main()->get_oculus_rift();
 }

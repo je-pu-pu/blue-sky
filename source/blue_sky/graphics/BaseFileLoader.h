@@ -7,7 +7,7 @@
 
 namespace core
 {
-	class SkinningAnimationSet;
+	namespace animation { class SkinningAnimationSet; }
 
 	namespace graphics
 	{
@@ -32,7 +32,7 @@ class BaseFileLoader
 public:
 	using Model					= blue_sky::graphics::Model;
 	using Mesh					= blue_sky::graphics::Mesh;
-	using SkinningAnimationSet	= core::SkinningAnimationSet;
+	using SkinningAnimationSet	= core::animation::SkinningAnimationSet;
 	using Shader				= core::graphics::Shader;
 	using Texture				= core::graphics::Texture;
 

@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace core
+namespace core::sound
 {
 
 StreamingSound::StreamingSound( SoundEngine* sound_engine )
@@ -171,4 +171,4 @@ float StreamingSound::get_current_peak_level() const
 	return result;
 }
 
-} // namespace core
+} // namespace core::sound

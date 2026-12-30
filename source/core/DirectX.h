@@ -7,6 +7,9 @@ template< typename T > inline void DIRECT_X_RELEASE( T& x ) { if ( x ) { x->Rele
 
 #define DIRECT_X_FAIL_CHECK( x ) { HRESULT hresult = x; if ( FAILED( hresult ) ) { throw common::exception< HRESULT >( __FILE__, __LINE__, hresult ); } }
 
+namespace core
+{
+
 template< typename T >
 class com_ptr
 {
@@ -70,3 +73,5 @@ public:
 	inline T* get() { return ptr_; }
 	inline T* get() const { return ptr_; }
 }; 
+
+} // namespace core

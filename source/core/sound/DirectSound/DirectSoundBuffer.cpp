@@ -4,6 +4,9 @@
 
 #include <common/exception.h>
 
+namespace core::sound::direct_sound
+{
+
 DirectSoundBuffer::DirectSoundBuffer( LPDIRECTSOUNDBUFFER8 buffer )
 	: buffer_( buffer )
 	, buffer_3d_( 0 )
@@ -36,3 +39,5 @@ void DirectSoundBuffer::play( bool loop )
 	buffer_->SetCurrentPosition( 0 );
 	buffer_->Play( 0, 0, loop ? DSBPLAY_LOOPING : 0 );
 }
+
+} // namespace core::sound::direct_sound

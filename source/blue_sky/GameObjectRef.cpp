@@ -373,7 +373,7 @@ void GameObjectRef::set_model( Model* model )
 	if ( model && model->get_skinning_animation_set() && ! entity->get_component< ecs::AnimationComponent >() )
 	{
 		auto* animation = entity->add_component< ecs::AnimationComponent >();
-		animation->player = std::make_unique< core::AnimationPlayer >( model->get_skinning_animation_set() );
+		animation->player = std::make_unique< core::animation::AnimationPlayer >( model->get_skinning_animation_set() );
 		render->bone_constant_buffer = resources_->create_constant_buffer( sizeof( core::BoneConstantBufferData ), core::BoneConstantBuffer::SLOT, core::graphics::ConstantBufferUsage::DYNAMIC );	// 毎フレーム書き換える
 	}
 }

@@ -4,7 +4,7 @@
 #include <vector>
 #include <algorithm>
 
-namespace core
+namespace core::animation
 {
 
 /**
@@ -66,4 +66,4 @@ public:
 
 }; // class AnimationChannel
 
-} // namespace core
+} // namespace core::animation

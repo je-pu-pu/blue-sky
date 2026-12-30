@@ -13,7 +13,7 @@
 #include <memory>
 #include <vector>
 
-namespace core
+namespace core::animation
 {
 	class SkinningAnimationSet;
 }
@@ -52,7 +52,7 @@ public:
 	using ConstantBufferUsage			= core::graphics::ConstantBufferUsage;
 	using RenderTargetTextureOptions	= core::graphics::RenderTargetTextureOptions;
 
-	using SkinningAnimationSet			= core::SkinningAnimationSet;
+	using SkinningAnimationSet			= core::animation::SkinningAnimationSet;
 
 	using ModelHandle					= core::graphics::ModelHandle;
 	using TextureHandle					= core::ResourceHandle< Texture >;	///< Texture.h の core::graphics::TextureHandle と同じ型

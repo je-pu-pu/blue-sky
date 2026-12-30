@@ -2,18 +2,25 @@
 
 #include "Scene.h"
 
+#include <blue_sky/ecs/component/VertexListComponent.h>
+
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
+
+namespace sol { class state; }
 
 namespace core::ecs
 {
+	class CameraComponent;
 	class TransformComponent;
 }
 
 namespace blue_sky
 {
 	class ClonedResources;
+	class LabObject;
 
 namespace lab
 {
@@ -49,6 +56,14 @@ private:
 		string_t text;
 	};
 
+	/// ペン（ペンタブレットかマウス）の状態
+	struct Pen
+	{
+		Vector position;			///< 描く面の上の位置
+		float_t pressure = 0.f;		///< 押す強さ（0 : 離している 〜 1）
+		bool is_eraser = false;		///< 消す側か
+	};
+
 	/// 見る位置（原点の周りを回る）
 	struct Orbit
 	{
@@ -70,9 +85,11 @@ private:
 	std::vector< Label >				labels_;
 
 	core::ecs::TransformComponent*		camera_transform_ = nullptr;
+	core::ecs::CameraComponent*			camera_component_ = nullptr;
 	Orbit								orbit_;
 	bool								is_view_kept_ = false;		///< 読み直しなので、見る位置を変えない
 	Color								background_;
+	bool								is_left_drag_used_ = false;	///< 左ドラッグを表現が使う（見る位置は右ドラッグだけで回す）
 
 	bool								is_window_visible_ = true;	///< 一覧と調整の窓（F7）
 
@@ -81,10 +98,17 @@ private:
 	void load_shaders();
 	string_t shorten_path( string_t ) const;
 	void open( const string_t& folder );
+	void bind( sol::state& );
 	void clear_objects();
 	void watch_files();
 
 	core::ecs::EntityId add_model( const string_t& model_name, const Vector& position );
+	core::ecs::EntityId add_vertex_list( const ecs::VertexListComponent::Layout& );
+	LabObject make_object( core::ecs::EntityId );
+
+	std::vector< string_t > find_model_names() const;
+	std::vector< string_t > find_model_shader_names() const;
+	Pen get_pen( float_t depth ) const;
 
 	void update_camera();
 	void render_window();

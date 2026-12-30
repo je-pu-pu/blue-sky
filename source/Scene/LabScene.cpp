@@ -1,5 +1,6 @@
 #include "LabScene.h"
 #include "ClonedResources.h"
+#include "LabObject.h"
 
 #include <blue_sky/DebugLog.h>
 #include <blue_sky/GameMain.h>
@@ -7,22 +8,30 @@
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/lab/LabScript.h>
 #include <blue_sky/dev/DevOptions.h>
-#include <blue_sky/ecs/component/AnimationComponent.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
+#include <blue_sky/ecs/component/VertexListComponent.h>
 #include <blue_sky/ecs/system/ObjectAnimationSystem.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
+#include <blue_sky/ecs/system/ParticleVertexSystem.h>
+#include <blue_sky/ecs/system/VertexListRenderSystem.h>
 #include <blue_sky/graphics/GraphicsManager.h>
 
 #include <core/ecs/EntityManager.h>
 #include <core/ecs/component/CameraComponent.h>
+#include <core/ecs/component/ParticleSystemComponent.h>
 #include <core/ecs/component/TransformComponent.h>
+#include <core/ecs/system/ParticleSystem.h>
+#include <core/graphics/EffectTechnique.h>
 #include <core/graphics/LightDirection.h>
 #include <core/graphics/Shader.h>
 #include <core/graphics/TextStyle.h>
 
 #include <common/math.h>
 
-#include <boost/algorithm/string/join.hpp>
+#include <game/MainLoop.h>
+
+#include <win/Tablet.h>
+
 #include <boost/algorithm/string/replace.hpp>
 #include <imgui.h>
 
@@ -38,6 +47,8 @@ namespace
 
 constexpr float_t WATCH_INTERVAL = 0.5f;		///< ファイルが変わったかを調べる間隔（秒）
 constexpr const char_t* SHADER_LIBRARY = "media/shader";
+constexpr const char_t* MODEL_DIRECTORY = "media/model";
+constexpr float_t DEFAULT_FOV = 30.f;			///< 正面から見た形がゆがまないように、狭くする
 const Color DEFAULT_BACKGROUND( 0.62f, 0.78f, 0.90f, 1.f );
 
 string_t read_file( const std::filesystem::path& path )
@@ -61,148 +72,6 @@ Quaternion make_rotation( float_t x, float_t y, float_t z )
 	return Quaternion::from_yaw_pitch_roll( math::degree_to_radian( y ), math::degree_to_radian( x ), math::degree_to_radian( z ) );
 }
 
-/**
- * main.lua に渡す、物 1 つ
- *
- * 物は番号（EntityId）で指すので、片付けた後に触っても壊れず、理由の付いた誤りになる
- */
-class LabObject
-{
-private:
-	graphics::GraphicsManager* graphics_manager_;
-	core::ecs::EntityManager* entity_manager_;
-	ClonedResources* resources_;
-	core::ecs::EntityId id_;
-	std::function< void( core::ecs::EntityId, const string_t& ) > set_label_;
-
-	template< typename Component >
-	Component& get() const
-	{
-		auto* entity = entity_manager_->find( id_ );
-		if ( ! entity ) { throw std::runtime_error( "もう片付けた物です" ); }
-		return * entity->get_component< Component >();
-	}
-
-	Transform& transform() const { return get< core::ecs::TransformComponent >().transform; }
-	graphics::Model& model() const { return * graphics_manager_->resolve_model( get< ecs::ObjectRenderComponent >().model ); }
-
-	/// 面のまとまりごとの見た目のうち、name の値を持つものへ、apply を行う
-	template< typename Function >
-	void apply_parameter( const string_t& name, const Function& apply ) const
-	{
-		bool is_found = false;
-		string_t names;
-
-		for ( size_t n = 0; n < model().get_shader_count(); n++ )
-		{
-			auto* shader = model().get_shader_at( n );
-
-			for ( const auto& p : shader->get_parameter_list() )
-			{
-				names += ( names.empty() ? "" : "・" ) + p.name;
-
-				if ( p.name == name )
-				{
-					apply( shader, p );
-					is_found = true;
-				}
-			}
-		}
-
-		if ( ! is_found )
-		{
-			throw std::runtime_error( "シェーダーに " + name + " という値はありません（使える値 : " + ( names.empty() ? "なし" : names ) + "）" );
-		}
-	}
-
-public:
-	LabObject( graphics::GraphicsManager* g, core::ecs::EntityManager* e, ClonedResources* r, core::ecs::EntityId id, std::function< void( core::ecs::EntityId, const string_t& ) > set_label )
-		: graphics_manager_( g ), entity_manager_( e ), resources_( r ), id_( id ), set_label_( std::move( set_label ) )
-	{
-	}
-
-	void set_position( float_t x, float_t y, float_t z ) { transform().set_position( Vector( x, y, z ) ); }
-	void move( float_t x, float_t y, float_t z ) { transform().set_position( transform().get_position() + Vector( x, y, z, 0.f ) ); }
-	void set_rotation( float_t x, float_t y, float_t z ) { transform().set_rotation( make_rotation( x, y, z ) ); }
-	void rotate( float_t x, float_t y, float_t z ) { transform().set_rotation( transform().get_rotation() * make_rotation( x, y, z ) ); }
-	void set_visible( bool v ) { get< ecs::ObjectRenderComponent >().is_visible = get< ecs::ObjectRenderComponent >().is_mesh_visible = v; }
-	void set_label( const string_t& text ) { set_label_( id_, text ); }
-
-	/// 見た目を替える。物の色の画像は引き継ぐ。骨のあるモデルなら、骨で動く版を選ぶ
-	void set_shader( const string_t& look )
-	{
-		const string_t name = model().get_shader_name( look );
-		const auto* original = graphics_manager_->find_shader( name.c_str() );
-
-		if ( ! original )
-		{
-			throw std::runtime_error( "シェーダー " + name + " がありません（.fx の TECHNIQUE に書いた名前を渡してください）" );
-		}
-
-		for ( size_t n = 0; n < model().get_shader_count(); n++ )
-		{
-			auto* shader = graphics_manager_->clone_shader( original );
-			resources_->add( shader );
-
-			if ( ! shader->get_texture_at( 0 ) )
-			{
-				shader->set_texture_at( 0, model().get_shader_at( n )->get_texture_at( 0 ) );
-			}
-
-			model().set_shader_at( n, shader );
-		}
-	}
-
-	/// 骨のあるモデルの動きを、繰り返し再生する
-	void play_animation( const string_t& name, sol::optional< float_t > speed )
-	{
-		const auto* entity = entity_manager_->find( id_ );
-		const auto* animation = entity ? entity->get_component< ecs::AnimationComponent >() : nullptr;
-
-		if ( ! animation )
-		{
-			throw std::runtime_error( "このモデルには動きがありません" );
-		}
-
-		const auto* set = animation->player->get_skinning_animation_set();
-
-		if ( ! set->get_skinning_animation( name.c_str() ) )
-		{
-			throw std::runtime_error( "動き " + name + " がありません（使える名前 : " + boost::algorithm::join( set->get_skinning_animation_names(), "・" ) + "）" );
-		}
-
-		animation->player->play( name.c_str(), false, true );
-		animation->player->set_speed( speed.value_or( 1.f ) );
-	}
-
-	/// シェーダーの cbuffer Material の値を変える
-	void set( const string_t& name, float_t x, sol::optional< float_t > y, sol::optional< float_t > z, sol::optional< float_t > w )
-	{
-		apply_parameter( name, [&] ( core::graphics::Shader* shader, const core::graphics::ShaderParameter& p )
-		{
-			if ( p.is_int ) { shader->set_int( name.c_str(), static_cast< int_t >( x ) ); }
-			else if ( p.component_count == 1 ) { shader->set_float( name.c_str(), x ); }
-			else { shader->set_vector( name.c_str(), Vector( x, y.value_or( 0.f ), z.value_or( 0.f ), w.value_or( 1.f ) ) ); }
-		} );
-	}
-
-	/// シェーダーの画像を替える。name はシェーダーの Texture2D の名前
-	void set_texture( const string_t& name, const string_t& path )
-	{
-		auto* texture = graphics_manager_->load_texture( path.c_str() );
-
-		if ( ! texture )
-		{
-			throw std::runtime_error( "画像 " + path + " を読めません" );
-		}
-
-		for ( size_t n = 0; n < model().get_shader_count(); n++ )
-		{
-			model().get_shader_at( n )->set_texture( name.c_str(), texture );
-		}
-	}
-};
-
 } // namespace
 
 LabScene::LabScene( GameMain& game_main )
@@ -212,14 +81,17 @@ LabScene::LabScene( GameMain& game_main )
 {
 	get_entity_manager()->add_system< ecs::ObjectAnimationSystem >( 0 );
 	get_entity_manager()->add_system< ecs::ObjectRenderDataSystem >( 0, get_graphics_manager() );
+	get_entity_manager()->add_system< core::ecs::ParticleSystem >( 0 );
+	get_entity_manager()->add_system< ecs::ParticleVertexSystem >( 1 );
+	get_entity_manager()->add_system< ecs::VertexListRenderSystem >( core::ecs::RENDER_PRIORITY, get_graphics_manager() );
 
 	auto* camera = get_entity_manager()->create_entity();
 	camera_transform_ = camera->add_component< core::ecs::TransformComponent >();
 	camera_transform_->transform.set_identity();
 
-	auto* camera_component = camera->add_component< core::ecs::CameraComponent >();
-	camera_component->fov = 30.f;	// 正面から見た形がゆがまないように、狭くする
-	get_graphics_manager()->set_main_camera_info( camera_transform_, camera_component );
+	camera_component_ = camera->add_component< core::ecs::CameraComponent >();
+	camera_component_->fov = DEFAULT_FOV;
+	get_graphics_manager()->set_main_camera_info( camera_transform_, camera_component_ );
 
 	find_entries();
 	load_shaders();
@@ -333,6 +205,9 @@ void LabScene::open( const string_t& folder )
 
 	current_ = folder;
 	background_ = DEFAULT_BACKGROUND;
+	is_left_drag_used_ = false;
+	* camera_component_ = { };
+	camera_component_->fov = DEFAULT_FOV;
 	get_graphics_manager()->set_light_direction( core::graphics::LightDirection::get_default() );
 
 	if ( ! is_view_kept_ )
@@ -340,45 +215,7 @@ void LabScene::open( const string_t& folder )
 		orbit_ = { };
 	}
 
-	const auto bind = [this] ( sol::state& lua )
-	{
-		lua.new_usertype< LabObject >( "Object", sol::no_constructor,
-			"set_position", & LabObject::set_position,
-			"move", & LabObject::move,
-			"set_rotation", & LabObject::set_rotation,
-			"rotate", & LabObject::rotate,
-			"set_visible", & LabObject::set_visible,
-			"set_label", & LabObject::set_label,
-			"play_animation", & LabObject::play_animation,
-			"set_shader", & LabObject::set_shader,
-			"set", & LabObject::set,
-			"set_texture", & LabObject::set_texture
-		);
-
-		lua.set_function( "add_model", [this] ( const string_t& model_name, sol::optional< float_t > x, sol::optional< float_t > y, sol::optional< float_t > z )
-		{
-			const auto id = add_model( model_name, Vector( x.value_or( 0.f ), y.value_or( 0.f ), z.value_or( 0.f ) ) );
-
-			return LabObject( get_graphics_manager(), get_entity_manager(), resources_.get(), id, [this] ( core::ecs::EntityId entity_id, const string_t& text )
-			{
-				std::erase_if( labels_, [entity_id] ( const Label& l ) { return l.entity_id == entity_id; } );
-				labels_.push_back( { entity_id, text } );
-			} );
-		} );
-
-		lua.set_function( "camera", [this] ( float_t distance, sol::optional< float_t > yaw, sol::optional< float_t > pitch )
-		{
-			if ( ! is_view_kept_ ) { orbit_ = { distance, yaw.value_or( 0.f ), pitch.value_or( 0.f ) }; }
-		} );
-
-		lua.set_function( "background", [this] ( float_t r, float_t g, float_t b ) { background_ = Color( r, g, b, 1.f ); } );
-		lua.set_function( "light", [this] ( float_t x, float_t y, float_t z )
-		{
-			if ( ! get_graphics_manager()->set_light_direction( Vector( x, y, z, 0.f ) ) ) { throw std::runtime_error( "光の向きが 0 です" ); }
-		} );
-	};
-
-	script_ = std::make_unique< lab::LabScript >( read_file( directory_ / std::filesystem::u8path( folder ) / "main.lua" ), folder + "/main.lua", bind );
+	script_ = std::make_unique< lab::LabScript >( read_file( directory_ / std::filesystem::u8path( folder ) / "main.lua" ), folder + "/main.lua", [this] ( sol::state& lua ) { bind( lua ); } );
 	script_->inherit_values( old_parameters );
 	script_->setup();
 
@@ -386,6 +223,155 @@ void LabScene::open( const string_t& folder )
 	{
 		debug_log( "[Lab] " + script_->get_error() );
 	}
+}
+
+/// main.lua から呼べる関数を登録する
+void LabScene::bind( sol::state& lua )
+{
+	LabObject::bind( lua );
+
+	lua.set_function( "add_model", [this] ( const string_t& model_name, sol::optional< float_t > x, sol::optional< float_t > y, sol::optional< float_t > z )
+	{
+		return make_object( add_model( model_name, Vector( x.value_or( 0.f ), y.value_or( 0.f ), z.value_or( 0.f ) ) ) );
+	} );
+
+	lua.set_function( "add_lines", [this] { return make_object( add_vertex_list( ecs::VertexListComponent::LINE ) ); } );
+	lua.set_function( "add_points", [this] { return make_object( add_vertex_list( ecs::VertexListComponent::POINT ) ); } );
+	lua.set_function( "add_particles", [this]
+	{
+		const auto id = add_vertex_list( ecs::VertexListComponent::PARTICLE );
+		get_entity_manager()->find( id )->add_component< core::ecs::ParticleSystemComponent >();
+		return make_object( id );
+	} );
+
+	lua.set_function( "model_names", [this] { return sol::as_table( find_model_names() ); } );
+	lua.set_function( "shader_names", [this] { return sol::as_table( find_model_shader_names() ); } );
+
+	lua.set_function( "camera", [this] ( float_t distance, sol::optional< float_t > yaw, sol::optional< float_t > pitch )
+	{
+		if ( ! is_view_kept_ ) { orbit_ = { distance, yaw.value_or( 0.f ), pitch.value_or( 0.f ) }; }
+	} );
+
+	lua.set_function( "camera_lens", [this] ( float_t fov, sol::optional< float_t > near_clip, sol::optional< float_t > far_clip )
+	{
+		const core::ecs::CameraComponent initial;
+		const float_t n = near_clip.value_or( initial.near_clip ), f = far_clip.value_or( initial.far_clip );
+
+		if ( fov <= 0.f || fov >= 180.f || n <= 0.f || f <= n ) { throw std::runtime_error( "視野の角度は 0 より大きく 180 より小さく、映る距離は 0 < 近い方 < 遠い方 にしてください" ); }
+
+		camera_component_->fov = fov;
+		camera_component_->near_clip = n;
+		camera_component_->far_clip = f;
+	} );
+
+	lua.set_function( "use_left_drag", [this] ( bool is_used ) { is_left_drag_used_ = is_used; } );
+	lua.set_function( "pen", [this] ( sol::optional< float_t > depth )
+	{
+		const auto pen = get_pen( depth.value_or( 0.f ) );
+		return std::make_tuple( pen.position.x(), pen.position.y(), pen.position.z(), pen.pressure, pen.is_eraser );
+	} );
+
+	lua.set_function( "background", [this] ( float_t r, float_t g, float_t b ) { background_ = Color( r, g, b, 1.f ); } );
+	lua.set_function( "light", [this] ( float_t x, float_t y, float_t z )
+	{
+		if ( ! get_graphics_manager()->set_light_direction( Vector( x, y, z, 0.f ) ) ) { throw std::runtime_error( "光の向きが 0 です" ); }
+	} );
+}
+
+LabObject LabScene::make_object( core::ecs::EntityId id )
+{
+	return LabObject( get_graphics_manager(), get_entity_manager(), resources_.get(), id, [this] ( core::ecs::EntityId entity_id, const string_t& text )
+	{
+		std::erase_if( labels_, [entity_id] ( const Label& l ) { return l.entity_id == entity_id; } );
+		labels_.push_back( { entity_id, text } );
+	} );
+}
+
+/// add_model で置けるモデルの名前
+std::vector< string_t > LabScene::find_model_names() const
+{
+	constexpr std::string_view EXTENSION = ".bin.fbx";
+	std::vector< string_t > names;
+	std::error_code error;
+
+	for ( const auto& file : std::filesystem::directory_iterator( MODEL_DIRECTORY, error ) )
+	{
+		if ( auto name = to_utf8( file.path().filename() ); name.ends_with( EXTENSION ) )
+		{
+			names.push_back( name.substr( 0, name.size() - EXTENSION.size() ) );
+		}
+	}
+
+	std::ranges::sort( names );
+	return names;
+}
+
+/// モデルの見た目に使えるシェーダーの名前（骨の版は、骨のあるモデルに自動で選ばれるので出さない）
+std::vector< string_t > LabScene::find_model_shader_names() const
+{
+	const auto* graphics_manager = get_graphics_manager();
+	std::vector< string_t > names;
+
+	for ( const auto& name : graphics_manager->get_effect_technique_names() )
+	{
+		const auto* technique = graphics_manager->get_effect_technique( name.c_str() );
+		const auto* layout = graphics_manager->find_input_layout( technique );
+		const bool is_model_vertex = layout && ( layout == graphics_manager->get_input_layout( "main" ) || layout == graphics_manager->get_input_layout( "2d" ) );
+		const auto& buffers = technique->get_interface().constant_buffers;
+		const bool uses_object = std::ranges::find( buffers, int( ObjectConstantBuffer::SLOT ), & core::graphics::ShaderConstantBuffer::slot ) != buffers.end();
+
+		if ( is_model_vertex && uses_object && ! name.ends_with( "_instanced" ) )
+		{
+			names.push_back( name );
+		}
+	}
+
+	std::ranges::sort( names );
+	return names;
+}
+
+/// 頂点を直接渡して描く物（線・点・粒）を置く
+core::ecs::EntityId LabScene::add_vertex_list( const ecs::VertexListComponent::Layout& layout )
+{
+	auto* entity = get_entity_manager()->create_entity();
+	entity->add_component< core::ecs::TransformComponent >()->transform.set_identity();
+	entity->add_component< ecs::VertexListComponent >()->layout = layout;
+
+	objects_.push_back( entity->get_id() );
+
+	return entity->get_id();
+}
+
+/**
+ * ペン（ペンタブレットかマウス）の今の状態
+ *
+ * @param depth 描く面の奥行き。原点を通り、見ている向きに垂直な面から、奥へ動かす距離
+ */
+LabScene::Pen LabScene::get_pen( float_t depth ) const
+{
+	const auto& io = ImGui::GetIO();
+	const auto& transform = camera_transform_->transform;
+
+	// マウスの指す向きと、描く面との交点
+	const float_t distance = orbit_.distance + depth;
+	const float_t half_height = std::tan( math::degree_to_radian( camera_component_->fov ) * 0.5f ) * distance;
+	const float_t half_width = half_height * get_width() / get_height();
+	const float_t x = io.MousePos.x / get_width() * 2.f - 1.f, y = 1.f - io.MousePos.y / get_height() * 2.f;
+
+	Pen pen;
+	pen.position = transform.get_position() + transform.forward() * distance + transform.right() * ( x * half_width ) + transform.up() * ( y * half_height );
+
+	if ( ! io.WantCaptureMouse && ImGui::IsMouseDown( ImGuiMouseButton_Left ) )
+	{
+		// ペンの番号は、1 が描く側、2 が消す側。ペンを使っていなければ 0 で、マウスは筆圧の代わりに半分の強さにする
+		const auto* tablet = get_game_main()->get_app()->get_tablet();
+		const int cursor = tablet ? tablet->get_cursor_index() : 0;
+
+		pen.pressure = cursor == 0 ? 0.5f : tablet->get_pressure();
+		pen.is_eraser = cursor == 2;
+	}
+
+	return pen;
 }
 
 core::ecs::EntityId LabScene::add_model( const string_t& model_name, const Vector& position )
@@ -457,7 +443,7 @@ void LabScene::update_camera()
 
 	if ( ! io.WantCaptureMouse )
 	{
-		if ( ImGui::IsMouseDown( ImGuiMouseButton_Left ) || ImGui::IsMouseDown( ImGuiMouseButton_Right ) )
+		if ( ( ! is_left_drag_used_ && ImGui::IsMouseDown( ImGuiMouseButton_Left ) ) || ImGui::IsMouseDown( ImGuiMouseButton_Right ) )
 		{
 			orbit_.yaw += io.MouseDelta.x * 0.3f;
 			orbit_.pitch = std::clamp( orbit_.pitch + io.MouseDelta.y * 0.3f, -89.f, 89.f );
@@ -505,6 +491,7 @@ void LabScene::render()
 	graphics_manager->setup_rendering();
 	graphics_manager->clear_default_view( background_ );
 	graphics_manager->render_object_meshes();
+	get_entity_manager()->render();
 
 	render_labels();
 }
@@ -525,14 +512,16 @@ void LabScene::render_labels()
 	for ( const auto& label : labels_ )
 	{
 		const auto* entity = get_entity_manager()->find( label.entity_id );
+		const auto* render = entity ? entity->get_component< ecs::ObjectRenderComponent >() : nullptr;
+		const auto* list = entity ? entity->get_component< ecs::VertexListComponent >() : nullptr;
 
-		if ( ! entity )
+		if ( ! ( render && render->is_visible ) && ! ( list && list->is_visible ) )
 		{
-			continue;
+			continue;	// 片付けた物・隠した物
 		}
 
-		// 物を囲む球の、下の端
-		const auto* model = get_graphics_manager()->resolve_model( entity->get_component< ecs::ObjectRenderComponent >()->model );
+		// 物を囲む球の、下の端（線・点・粒は、置いた場所）
+		const auto* model = render ? get_graphics_manager()->resolve_model( render->model ) : nullptr;
 		const float_t radius = model && model->get_mesh() ? model->get_mesh()->get_bounds().radius() : 0.f;
 
 		Vector p = entity->get_component< core::ecs::TransformComponent >()->transform.get_position() - camera_transform_->transform.up() * radius;
@@ -579,7 +568,8 @@ void LabScene::render_window()
 	string_t next;
 
 	ImGui::SetNextWindowPos( ImVec2( 10.f, 10.f ), ImGuiCond_FirstUseEver );
-	ImGui::SetNextWindowSize( ImVec2( window_width, 0.f ), ImGuiCond_FirstUseEver );
+	ImGui::SetNextWindowSize( ImVec2( window_width, 0.f ) );		// 高さは中身に合わせる（入りきらなければ、窓の中で送る）
+	ImGui::SetNextWindowSizeConstraints( ImVec2( 0.f, 0.f ), ImVec2( width, height * 0.9f ) );
 	ImGui::Begin( "表現の一覧（F7 : 窓を隠す）", & is_window_visible_ );
 
 	for ( const auto& entry : entries_ )
@@ -595,27 +585,49 @@ void LabScene::render_window()
 		ImGui::TextWrapped( "%s に、main.lua を入れたフォルダーを作ってください", to_utf8( directory_ ).c_str() );
 	}
 
+	ImGui::Separator();
+	ImGui::Text( "%lu fps ・ 描く命令 %u 回", get_main_loop()->get_last_fps(), get_graphics_manager()->get_draw_count() );
 	ImGui::End();
 
 	if ( script_ && ! script_->get_parameters().empty() )
 	{
 		ImGui::SetNextWindowPos( ImVec2( width - 10.f, 10.f ), ImGuiCond_FirstUseEver, ImVec2( 1.f, 0.f ) );
-		ImGui::SetNextWindowSize( ImVec2( window_width * 1.3f, 0.f ), ImGuiCond_FirstUseEver );
+		ImGui::SetNextWindowSize( ImVec2( window_width * 1.3f, 0.f ) );
+		ImGui::SetNextWindowSizeConstraints( ImVec2( 0.f, 0.f ), ImVec2( width, height * 0.9f ) );
 		ImGui::Begin( "調整" );
 		ImGui::PushItemWidth( ImGui::GetWindowWidth() * 0.45f );
+
+		using Kind = lab::LabScript::Parameter::Kind;
 
 		for ( auto& p : script_->get_parameters() )
 		{
 			const string_t label = p.label + "##" + p.name;
 
-			if ( p.is_flag )
+			switch ( p.kind )
 			{
-				bool value = p.value != 0.f;
-				if ( ImGui::Checkbox( label.c_str(), & value ) ) { p.value = value ? 1.f : 0.f; }
-			}
-			else
-			{
-				ImGui::SliderFloat( label.c_str(), & p.value, p.min, p.max, "%.2f" );
+				case Kind::NUMBER:
+					ImGui::SliderFloat( label.c_str(), & p.value, p.min, p.max, "%.2f" );
+					break;
+
+				case Kind::FLAG:
+					if ( bool value = p.value != 0.f; ImGui::Checkbox( label.c_str(), & value ) ) { p.value = value ? 1.f : 0.f; }
+					break;
+
+				case Kind::CHOICE:
+					if ( ImGui::BeginCombo( label.c_str(), p.choices[ static_cast< size_t >( p.value ) ].c_str(), ImGuiComboFlags_HeightLarge ) )
+					{
+						for ( size_t n = 0; n < p.choices.size(); n++ )
+						{
+							if ( ImGui::Selectable( p.choices[ n ].c_str(), n == static_cast< size_t >( p.value ) ) ) { p.value = static_cast< float_t >( n ); }
+						}
+
+						ImGui::EndCombo();
+					}
+					break;
+
+				case Kind::BUTTON:
+					if ( ImGui::Button( label.c_str() ) ) { p.value = 1.f; }
+					break;
 			}
 		}
 

@@ -16,7 +16,12 @@ namespace blue_sky::lab
  * 表現の実験室の、表現 1 つ（media/lab/<名前>/main.lua）
  *
  *     title  = "一覧に出す名前"
- *     params = { split = { "分割数", 1, 32, 8 }, lines = { "線を重ねる", true } }	-- 数はスライダー、真偽はチェックボックスになる
+ *     params = {
+ *         split = { "分割数", 1, 32, 8 },					-- スライダー
+ *         lines = { "線を重ねる", true },					-- チェックボックス
+ *         model = { "モデル", { "goal", "robot" }, "robot" },	-- 一覧から選ぶ（初めの値を省くと、先頭）
+ *         clear = { "全部消す" },								-- 押しボタン（押した次の 1 フレームだけ true）
+ *     }
  *     function setup() … end			-- 選んだとき・書き直したとき
  *     function update( dt ) … end		-- 毎フレーム。params.split は、スライダーの今の値
  *
@@ -28,9 +33,18 @@ public:
 	/// 調整する値 1 つ
 	struct Parameter
 	{
+		enum class Kind
+		{
+			NUMBER,		///< 数
+			FLAG,		///< 真偽（value が 0 以外なら真）
+			CHOICE,		///< 一覧から選ぶ（value は choices の添字）
+			BUTTON,		///< 押しボタン（value が 0 以外なら、押された）
+		};
+
 		string_t	name;				///< Lua での名前
 		string_t	label;				///< 画面での名前
-		bool		is_flag = false;	///< 真偽の値か（value が 0 以外なら真）
+		Kind		kind = Kind::NUMBER;
+		std::vector< string_t >	choices;
 		float_t		min = 0.f;
 		float_t		max = 1.f;
 		float_t		default_value = 0.f;
@@ -51,6 +65,7 @@ private:
 
 	void run( const string_t& source, const string_t& chunk_name, const Bind& );
 	void read_parameters( const string_t& source );
+	static bool read_parameter( const sol::table&, Parameter& );
 	void write_parameters();
 
 	template< typename ... Args > bool call( const char_t* function_name, Args ... );

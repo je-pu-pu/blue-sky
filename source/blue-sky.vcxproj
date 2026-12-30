@@ -130,6 +130,7 @@
     <ClCompile Include="blue_sky\ecs\system\PatrolSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\AlarmPropagationSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ParticleEffectSystem.cpp" />
+    <ClCompile Include="blue_sky\ecs\system\VertexListRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ParticleEffectRenderSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\BalloonSystem.cpp" />
     <ClCompile Include="blue_sky\ecs\system\ObjectRenderDataSystem.cpp" />
@@ -191,6 +192,7 @@
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Scene\CanvasTestScene.cpp" />
     <ClCompile Include="Scene\Canvas3DScene.cpp" />
+    <ClCompile Include="Scene\LabObject.cpp" />
     <ClCompile Include="Scene\LabScene.cpp" />
     <ClCompile Include="Scene\ChaseScene.cpp" />
     <ClCompile Include="blue_sky\chase\ChaseSoundFile.cpp" />
@@ -444,6 +446,7 @@
     <ClInclude Include="blue_sky\ecs\component\AlertComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\PatrolComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\SmokeComponent.h" />
+    <ClInclude Include="blue_sky\ecs\component\VertexListComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\ParticleEffectComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\BalloonComponent.h" />
     <ClInclude Include="blue_sky\ecs\component\ObjectRenderComponent.h" />
@@ -471,6 +474,8 @@
     <ClInclude Include="blue_sky\ecs\system\PatrolSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\AlarmPropagationSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\ParticleEffectSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\VertexListRenderSystem.h" />
+    <ClInclude Include="blue_sky\ecs\system\ParticleVertexSystem.h" />
     <ClInclude Include="blue_sky\ecs\system\ParticleEffectRenderSystem.h" />
     <ClInclude Include="blue_sky\ai\EnemyPerception.h" />
     <ClInclude Include="blue_sky\ecs\system\BalloonSystem.h" />
@@ -586,6 +591,7 @@
     <ClInclude Include="resource.h" />
     <ClInclude Include="Scene\CanvasTestScene.h" />
     <ClInclude Include="Scene\Canvas3DScene.h" />
+    <ClInclude Include="Scene\LabObject.h" />
     <ClInclude Include="Scene\LabScene.h" />
     <ClInclude Include="Scene\DebugScene.h" />
     <ClInclude Include="Scene\EndingScene.h" />

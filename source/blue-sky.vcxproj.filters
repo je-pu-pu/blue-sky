@@ -332,6 +332,9 @@
     <ClCompile Include="Scene\Canvas3DScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
+    <ClCompile Include="Scene\LabObject.cpp">
+      <Filter>Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Scene\LabScene.cpp">
       <Filter>Scene</Filter>
     </ClCompile>
@@ -727,6 +730,9 @@
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\ParticleEffectSystem.cpp">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClCompile>
+    <ClCompile Include="blue_sky\ecs\system\VertexListRenderSystem.cpp">
       <Filter>blue_sky\ecs\system</Filter>
     </ClCompile>
     <ClCompile Include="blue_sky\ecs\system\ParticleEffectRenderSystem.cpp">
@@ -1330,6 +1336,9 @@
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\Canvas3DScene.h">
+      <Filter>Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Scene\LabObject.h">
       <Filter>Scene</Filter>
     </ClInclude>
     <ClInclude Include="Scene\LabScene.h">
@@ -2012,6 +2021,12 @@
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\ParticleEffectSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\VertexListRenderSystem.h">
+      <Filter>blue_sky\ecs\system</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\ecs\system\ParticleVertexSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\ParticleEffectRenderSystem.h">

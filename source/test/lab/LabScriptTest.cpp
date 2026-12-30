@@ -47,7 +47,7 @@ TEST( LabScriptTest, ReadsTitleAndParametersInWrittenOrder )
 	EXPECT_EQ( p[ 0 ].max, 32.f );
 	EXPECT_EQ( p[ 0 ].value, 8.f );
 	EXPECT_EQ( p[ 1 ].name, "push" );
-	EXPECT_TRUE( p[ 2 ].is_flag );
+	EXPECT_EQ( p[ 2 ].kind, LabScript::Parameter::Kind::FLAG );
 	EXPECT_EQ( p[ 2 ].value, 1.f );
 	EXPECT_EQ( p[ 3 ].name, "a" );
 }
@@ -108,4 +108,42 @@ TEST( LabScriptTest, EachScriptHasItsOwnVariables )
 	Fixture b( "function setup() record( x or -1 ) end" );
 
 	EXPECT_EQ( b.recorded, -1.0 );
+}
+
+TEST( LabScriptTest, ReadsChoices )
+{
+	Fixture f( "params = { model = { \"モデル\", { \"goal\", \"robot\" }, \"robot\" }, pen = { \"筆\", { \"丸\", \"草\" } } }\nfunction update() record( #params.model + #params.pen * 100 ) end" );
+	auto& p = f.script.get_parameters();
+
+	ASSERT_EQ( p.size(), 2u ) << f.script.get_error();
+	EXPECT_EQ( p[ 0 ].kind, LabScript::Parameter::Kind::CHOICE );
+	EXPECT_EQ( p[ 0 ].choices, ( std::vector< std::string > { "goal", "robot" } ) );
+	EXPECT_EQ( p[ 0 ].value, 1.f );
+	EXPECT_EQ( p[ 1 ].value, 0.f );			// 初めの値を省くと、先頭
+
+	f.script.update( 0.f );
+	EXPECT_EQ( f.recorded, 5 + 300 );		// "robot" と "丸"（UTF-8 で 3 バイト）
+
+	p[ 0 ].value = 0.f;
+	f.script.update( 0.f );
+	EXPECT_EQ( f.recorded, 4 + 300 );
+
+	EXPECT_TRUE( contains( Fixture( "params = { x = { \"値\", { \"a\" }, \"b\" } }" ).script.get_error(), "params の x" ) );	// 一覧に無い初期値
+	EXPECT_TRUE( contains( Fixture( "params = { x = { \"値\", { } } }" ).script.get_error(), "params の x" ) );				// 空の一覧
+}
+
+TEST( LabScriptTest, TellsButtonOnce )
+{
+	Fixture f( "params = { clear = { \"全部消す\" } }\nn = 0\nfunction update() if params.clear then n = n + 1 end record( n ) end" );
+	auto& p = f.script.get_parameters();
+
+	ASSERT_EQ( p.size(), 1u ) << f.script.get_error();
+
+	f.script.update( 0.f );
+	EXPECT_EQ( f.recorded, 0.0 );
+
+	p[ 0 ].value = 1.f;
+	f.script.update( 0.f );
+	f.script.update( 0.f );
+	EXPECT_EQ( f.recorded, 1.0 );
 }

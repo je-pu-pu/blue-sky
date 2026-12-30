@@ -6,7 +6,6 @@
 #include <blue_sky/graphics/Ground.h>
 #include <blue_sky/graphics/ObjFileLoader.h>
 #include <blue_sky/graphics/FbxFileLoader.h>
-#include <blue_sky/graphics/shader/BypassShader.h>
 #include <blue_sky/graphics/Direct3D11/Line.h>
 
 #include <core/graphics/Direct3D11/PixelFormat.h>
@@ -89,8 +88,6 @@ GraphicsManager::GraphicsManager( Direct3D* direct_3d )
 	, shared_object_render_data_( core::graphics::direct_3d_11::create_typed_constant_buffer< ObjectConstantBuffer >( direct_3d, core::graphics::ConstantBufferUsage::DYNAMIC ) )		// 描画ごとに書き換える
 	, debug_axis_( new core::graphics::direct_3d_11::Axis( direct_3d ) )
 {
-	create_named_shader< shader::BypassShader >( "bypass" );
-
 	direct_3d_->setup_sprite( this );
 
 	msdf_text_renderer_ = std::make_unique< core::graphics::MsdfTextRenderer >( direct_3d_, "media/font/rounded-mplus-1p-regular.ttf" );
@@ -554,6 +551,16 @@ const GraphicsManager::InputLayout* GraphicsManager::get_input_layout( const cha
 GraphicsManager::EffectTechnique* GraphicsManager::get_effect_technique( const char_t* name ) const
 {
 	return direct_3d_->get_effect()->get_technique( name );
+}
+
+const GraphicsManager::InputLayout* GraphicsManager::find_input_layout( const EffectTechnique* technique ) const
+{
+	return direct_3d_->find_input_layout( technique->get_interface().vertex_elements );
+}
+
+std::vector< string_t > GraphicsManager::get_effect_technique_names() const
+{
+	return direct_3d_->get_effect()->get_technique_names();
 }
 
 /**

@@ -22,13 +22,26 @@ RenderSystem::RenderSystem( core::graphics::GraphicsManager* graphics_manager, c
 	, render_result_texture_( get_graphics_manager()->create_render_target_texture() )
 	, instance_buffer_( get_graphics_manager()->create_instance_buffer() )
 	, object_constant_buffer_( get_graphics_manager()->create_constant_buffer( sizeof( core::ObjectConstantBufferData ), core::ObjectConstantBuffer::SLOT, core::graphics::ConstantBufferUsage::DYNAMIC ) )	// 描画ごとに書き換える
-	, instanced_shader_( get_graphics_manager()->get_shader_handle( "lit_instanced" ) )
 	, beat_pulse_shader_( get_graphics_manager()->get_shader_handle( "post_effect_beat_pulse" ) )
 {
+	// 画像を差し替えながら使うので、ほかの物が使う "lit" を変えないように複製する
+	if ( const auto* lit = get_graphics_manager()->find_shader( "lit" ) )
+	{
+		instanced_shader_ = get_graphics_manager()->get_shader_handle_of( get_graphics_manager()->clone_shader( lit ) );
+	}
+
 	if ( beat_pulse_shader_.is_null() )
 	{
 		// 以前は毎フレーム引いて、無ければ落ちていた。今は無いものを使わずに描く
 		std::cout << "[RenderSystem] ポストエフェクトのシェーダーがありません（setup_default_shaders の前に作った）。ポストエフェクトを使わずに描きます" << std::endl;	// core は debug_log を知らない。GameMain が debug_log へ流す
+	}
+}
+
+RenderSystem::~RenderSystem()
+{
+	if ( auto* shader = instanced_shader_.get() )
+	{
+		get_graphics_manager()->destroy_shader( shader );
 	}
 }
 
@@ -160,7 +173,7 @@ void RenderSystem::update()
 				}
 
 				// テクスチャをバインド
-				instanced_shader->set_texture( shader->get_texture_at( 0 ) );
+				instanced_shader->set_texture_at( 0, shader->get_texture_at( 0 ) );
 
 				// インスタンシングシェーダーを使用して描画
 				instanced_shader->render_instanced( model->get_mesh(), n, static_cast< uint_t >( instance_count ), instance_buffer_.get() );

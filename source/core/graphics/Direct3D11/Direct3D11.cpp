@@ -544,7 +544,7 @@ void Direct3D11::create_input_layout( const char_t* input_layout_name, const cha
 
 	auto* pass = static_cast< EffectPass* >( technique->get_pass_list().front().get() );
 
-	input_layout_list_[ input_layout_name ] = std::make_unique< InputLayout >( pass->create_input_layout( layout, layout_array_size ) );
+	input_layout_list_[ input_layout_name ] = std::make_unique< InputLayout >( pass->create_input_layout( layout, layout_array_size ), layout, layout_array_size );
 }
 
 void Direct3D11::set_size( int w, int h )
@@ -800,6 +800,13 @@ const Direct3D11::InputLayout* Direct3D11::get_input_layout( const char* name ) 
 	}
 
 	return i->second.get();
+}
+
+const Direct3D11::InputLayout* Direct3D11::find_input_layout( const std::vector< std::string >& element_names ) const
+{
+	const auto i = std::ranges::find_if( input_layout_list_, [&] ( const auto& l ) { return l.second->get_element_names() == element_names; } );
+
+	return i != input_layout_list_.end() ? i->second.get() : nullptr;
 }
 
 void Direct3D11::set_input_layout( const InputLayout* input_layout )

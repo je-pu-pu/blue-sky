@@ -13,7 +13,6 @@
 
 #include <blue_sky/graphics/GraphicsManager.h>
 #include <blue_sky/graphics/NeuralNprEffect.h>
-#include <blue_sky/graphics/shader/post_effect/HandDrawingShader.h>
 
 #include <core/graphics/Sprite.h>
 #include <core/graphics/RenderTargetTexture.h>
@@ -227,7 +226,7 @@ void DebugScene::update()
 	get_graphics_manager()->clear_debug_bullet();
 	get_physics_manager()->step_simulation( get_elapsed_time() );
 
-	auto* hand_drawing_shader = get_graphics_manager()->get_shader< graphics::shader::post_effect::HandDrawingShader >( "post_effect_hand_drawing" );
+	auto* hand_drawing_shader = get_graphics_manager()->get_shader( "post_effect_hand_drawing" );
 	hand_drawing_shader->render_parameter_gui();
 
 	// テキストスタイル調整

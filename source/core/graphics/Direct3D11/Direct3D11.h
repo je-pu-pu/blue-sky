@@ -191,6 +191,10 @@ public:
 	void set_viewport( float_t, float_t, float_t, float_t, float_t = 0.f, float_t = 1.f );
 
 	const InputLayout* get_input_layout( const char* ) const;
+
+	/// 頂点から読むものの名前がちょうど合う、頂点の並びを探す。無ければ nullptr
+	const InputLayout* find_input_layout( const std::vector< std::string >& element_names ) const;
+
 	void set_input_layout( const char* );
 	void set_input_layout( const InputLayout* );
 

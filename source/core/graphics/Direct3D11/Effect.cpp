@@ -2,6 +2,7 @@
 #include "EffectTechnique.h"
 #include "EffectStateDesc.h"
 #include "Direct3D11.h"
+#include "InputLayout.h"
 
 #include <d3dcompiler.h>
 #include <d3d11shader.h>
@@ -135,6 +136,74 @@ std::string blob_to_string( ID3DBlob* blob )
 	return s;
 }
 
+ShaderStages to_shader_stages( effect::ShaderStage stage )
+{
+	switch ( stage )
+	{
+		case effect::ShaderStage::VS: return shader_stage::VS;
+		case effect::ShaderStage::HS: return shader_stage::HS;
+		case effect::ShaderStage::DS: return shader_stage::DS;
+		case effect::ShaderStage::GS: return shader_stage::GS;
+		case effect::ShaderStage::PS: return shader_stage::PS;
+		default: return 0;
+	}
+}
+
+/// 定数バッファに入っている値の名前・型・位置・初期値を読む
+ShaderConstantBuffer read_constant_buffer( ID3D11ShaderReflectionConstantBuffer* reflection )
+{
+	ShaderConstantBuffer buffer;
+
+	D3D11_SHADER_BUFFER_DESC desc { };
+	DIRECT_X_FAIL_CHECK( reflection->GetDesc( & desc ) );
+
+	buffer.default_values.resize( desc.Size );
+
+	for ( UINT n = 0; n < desc.Variables; n++ )
+	{
+		auto* variable = reflection->GetVariableByIndex( n );
+
+		D3D11_SHADER_VARIABLE_DESC v { };
+		D3D11_SHADER_TYPE_DESC type { };
+		DIRECT_X_FAIL_CHECK( variable->GetDesc( & v ) );
+		DIRECT_X_FAIL_CHECK( variable->GetType()->GetDesc( & type ) );
+
+		if ( v.DefaultValue )
+		{
+			std::memcpy( buffer.default_values.data() + v.StartOffset, v.DefaultValue, v.Size );
+		}
+
+		// 名前で渡せるのは数とベクトルだけ（行列・配列・構造体は、専用の定数バッファで渡す）
+		if ( ( type.Class == D3D_SVC_SCALAR || type.Class == D3D_SVC_VECTOR ) && type.Elements == 0 )
+		{
+			buffer.parameters.push_back( { v.Name, type.Type != D3D_SVT_FLOAT, static_cast< int >( type.Columns ), v.StartOffset } );
+		}
+	}
+
+	return buffer;
+}
+
+/// 頂点シェーダーが頂点から読むものの名前（インスタンスの番号など、GPU が作るものは除く）
+std::vector< std::string > read_vertex_elements( ID3D11ShaderReflection* reflection, const D3D11_SHADER_DESC& desc )
+{
+	std::vector< std::string > list;
+
+	for ( UINT n = 0; n < desc.InputParameters; n++ )
+	{
+		D3D11_SIGNATURE_PARAMETER_DESC p { };
+		DIRECT_X_FAIL_CHECK( reflection->GetInputParameterDesc( n, & p ) );
+
+		if ( const auto name = InputLayout::make_element_name( p.SemanticName, p.SemanticIndex ); name.starts_with( "SV_POSITION" ) || ! name.starts_with( "SV_" ) )
+		{
+			list.push_back( name );
+		}
+	}
+
+	std::ranges::sort( list );
+
+	return list;
+}
+
 std::string join( const std::vector< std::string >& list )
 {
 	std::string s;
@@ -196,6 +265,8 @@ struct ShaderBuilder
 			case effect::ShaderStage::GS: { ComPtr< ID3D11GeometryShader > s; DIRECT_X_FAIL_CHECK( device->CreateGeometryShader( p, n, nullptr, & s ) ); shader->object = s; break; }
 			case effect::ShaderStage::PS: { ComPtr< ID3D11PixelShader > s; DIRECT_X_FAIL_CHECK( device->CreatePixelShader( p, n, nullptr, & s ) ); shader->object = s; break; }
 		}
+
+		shader->interface_of_stage = Effect::read_interface( code, stage );
 
 		ComPtr< ID3D11ShaderReflection > reflection;
 		DIRECT_X_FAIL_CHECK( D3DReflect( p, n, __uuidof( ID3D11ShaderReflection ), reinterpret_cast< void** >( reflection.GetAddressOf() ) ) );
@@ -661,6 +732,73 @@ Effect::Technique* Effect::get_technique( const char* name )
 	const auto i = technique_list_.find( std::string( full_name.substr( full_name.rfind( '|' ) + 1 ) ) );
 
 	return i != technique_list_.end() ? i->second.get() : nullptr;
+}
+
+TechniqueInterface Effect::read_interface( ID3DBlob* code, effect::ShaderStage stage )
+{
+	Microsoft::WRL::ComPtr< ID3D11ShaderReflection > reflection;
+	DIRECT_X_FAIL_CHECK( D3DReflect( code->GetBufferPointer(), code->GetBufferSize(), IID_PPV_ARGS( & reflection ) ) );
+
+	D3D11_SHADER_DESC desc { };
+	DIRECT_X_FAIL_CHECK( reflection->GetDesc( & desc ) );
+
+	TechniqueInterface result;
+	const ShaderStages stage_bit = to_shader_stages( stage );
+
+	for ( UINT n = 0; n < desc.BoundResources; n++ )
+	{
+		D3D11_SHADER_INPUT_BIND_DESC bind { };
+		DIRECT_X_FAIL_CHECK( reflection->GetResourceBindingDesc( n, & bind ) );
+
+		if ( bind.Type == D3D_SIT_CBUFFER )
+		{
+			if ( std::strcmp( bind.Name, "$Globals" ) == 0 ) { continue; }	// 結び付けない（読むときに警告を出す）
+
+			auto buffer = read_constant_buffer( reflection->GetConstantBufferByName( bind.Name ) );
+			buffer.name = bind.Name;
+			buffer.slot = static_cast< int >( bind.BindPoint );
+			buffer.stages = stage_bit;
+			result.constant_buffers.push_back( std::move( buffer ) );
+		}
+		else if ( bind.Type != D3D_SIT_SAMPLER )
+		{
+			result.textures.push_back( { bind.Name, bind.BindPoint, stage_bit, bind.Dimension == D3D_SRV_DIMENSION_TEXTURE2D } );
+		}
+	}
+
+	if ( stage == effect::ShaderStage::VS )
+	{
+		result.vertex_elements = read_vertex_elements( reflection.Get(), desc );
+	}
+	else if ( stage == effect::ShaderStage::HS )
+	{
+		result.topology = PrimitiveTopology::PATCH_LIST_3_CONTROL_POINT;
+	}
+	else if ( stage == effect::ShaderStage::GS )
+	{
+		switch ( reflection->GetGSInputPrimitive() )
+		{
+			case D3D_PRIMITIVE_POINT: result.topology = PrimitiveTopology::POINT_LIST; break;
+			case D3D_PRIMITIVE_LINE: result.topology = PrimitiveTopology::LINE_LIST; break;
+			default: break;
+		}
+	}
+
+	return result;
+}
+
+std::vector< std::string > Effect::get_technique_names() const
+{
+	std::vector< std::string > names;
+
+	for ( const auto& [ name, technique ] : technique_list_ )
+	{
+		names.push_back( name );
+	}
+
+	std::sort( names.begin(), names.end() );
+
+	return names;
 }
 
 } // namespace core::graphics::direct_3d_11

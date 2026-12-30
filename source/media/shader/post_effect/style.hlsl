@@ -12,30 +12,30 @@
  *        手描きのアニメのように、コマが替わるたびに描き直されたように揺れ、コマの間は止まる
  */
 
-cbuffer StyleConstantBuffer : register( b0 )
+cbuffer Material : register( b10 )
 {
-	float StyleMode;			// 0 : 鉛筆・ペンの線画に薄い塗り、1 : インクの線と平らな塗り、2 : 水彩、3 : 筆で塗る、4 : 描き込みの濃淡
-	float StyleBoilFps;			// 1 秒に描き直す回数（0 なら揺らさない）
-	float StyleBoilAmount;		// 揺れの大きさ
-	float StyleLineWidth;		// 線の太さ（画素）
-	float StyleLineStrength;	// 線の濃さ
-	float StyleDepthThreshold;	// 輪郭とみなす深度の差（割合）
-	float StyleNormalThreshold;	// 折れ目とみなす法線の差
-	float StyleColorEdge;		// 元の模様の明るさの差から拾う線の濃さ
-	float StyleFillStrength;	// 塗りの濃さ
-	float StyleHatchSpacing;	// 斜線の間隔（画素）
-	float StyleHatchStrength;	// 斜線の濃さ
-	float StyleRegionRadius;	// 面の色を作るためにぼかす範囲（画素）
-	float StyleLevels;			// 陰の段の数（インク）
-	float StyleBleed;			// にじみのずれ（画素。水彩）
-	float StyleEdgeDarken;		// 輪郭に絵の具がたまる濃さ（水彩）
-	float StyleGranulation;		// 紙の目に絵の具が沈む粒の濃さ（水彩）
-	float StyleDetail;			// 元の細かい模様をどれだけ残すか
-	float StyleSaturation;		// 彩度
-	float StyleToneBias;		// 陰の寄せ方（+ で暗く、- で明るく）
-	float StylePaperGrain;		// 紙の目の濃さ
-	float StylePaperWhite;		// 塗りの隙間に紙の白をどれだけ見せるか（鉛筆。0 なら見せず、筆の跡は同じ色の明暗だけで付ける）
-	float StyleStrokeSize;		// 筆の幅（画素。筆で塗る・描き込みの濃淡）
+	float mode;			// 0 : 鉛筆・ペンの線画に薄い塗り、1 : インクの線と平らな塗り、2 : 水彩、3 : 筆で塗る、4 : 描き込みの濃淡
+	float boil_fps = 8.f;			// 1 秒に描き直す回数（0 なら揺らさない）
+	float boil_amount = 1.f;		// 揺れの大きさ
+	float line_width = 1.5f;		// 線の太さ（画素）
+	float line_strength = 0.85f;	// 線の濃さ
+	float depth_threshold = 0.04f;	// 輪郭とみなす深度の差（割合）
+	float normal_threshold = 0.3f;	// 折れ目とみなす法線の差
+	float color_edge = 0.2f;		// 元の模様の明るさの差から拾う線の濃さ
+	float fill_strength = 0.5f;	// 塗りの濃さ
+	float hatch_spacing = 7.f;	// 斜線の間隔（画素）
+	float hatch_strength = 0.8f;	// 斜線の濃さ
+	float region_radius = 20.f;	// 面の色を作るためにぼかす範囲（画素）
+	float levels = 3.f;			// 陰の段の数（インク）
+	float bleed = 6.f;			// にじみのずれ（画素。水彩）
+	float edge_darken = 0.7f;		// 輪郭に絵の具がたまる濃さ（水彩）
+	float granulation = 0.4f;		// 紙の目に絵の具が沈む粒の濃さ（水彩）
+	float detail = 0.15f;			// 元の細かい模様をどれだけ残すか
+	float saturation = 0.8f;		// 彩度
+	float tone_bias;		// 陰の寄せ方（+ で暗く、- で明るく）
+	float paper_grain = 1.f;		// 紙の目の濃さ
+	float paper_white;		// 塗りの隙間に紙の白をどれだけ見せるか（鉛筆。0 なら見せず、筆の跡は同じ色の明暗だけで付ける）
+	float stroke_size = 10.f;		// 筆の幅（画素。筆で塗る・描き込みの濃淡）
 };
 
 Texture2D style_normal_depth : register( t1 );
@@ -86,7 +86,7 @@ float style_fbm( float2 p )
 /// 今のコマの乱数の種（コマが替わるたびに変わる）
 float2 style_boil_seed()
 {
-	const float frame = StyleBoilFps > 0.f ? floor( Time * StyleBoilFps ) : 0.f;
+	const float frame = boil_fps > 0.f ? floor( Time * boil_fps ) : 0.f;
 	return float2( style_hash12( float2( frame, 1.7f ) ), style_hash12( float2( frame, 9.1f ) ) ) * 97.f;
 }
 
@@ -180,8 +180,8 @@ float style_geometry_edge( float2 px, float width )
 	}
 
 	return max(
-		smoothstep( StyleDepthThreshold, StyleDepthThreshold * 2.f, depth_edge ),
-		smoothstep( StyleNormalThreshold, StyleNormalThreshold * 2.f, normal_edge ) );
+		smoothstep( depth_threshold, depth_threshold * 2.f, depth_edge ),
+		smoothstep( normal_threshold, normal_threshold * 2.f, normal_edge ) );
 }
 
 /// 元の模様の明るさの差（Sobel）から拾う線
@@ -255,7 +255,7 @@ float style_hatch( float2 px, float2 seed, float angle, float spacing )
 {
 	const float2 d = float2( cos( angle ), sin( angle ) );
 	const float2 p = float2( -d.y, d.x );
-	const float2 w = px + style_wobble( px, seed, 50.f, 2.5f * StyleBoilAmount );
+	const float2 w = px + style_wobble( px, seed, 50.f, 2.5f * boil_amount );
 
 	const float t = dot( w, d ) / spacing + seed.x * 0.13f;
 	const float distance_to_line = abs( frac( t ) - 0.5f );
@@ -277,41 +277,41 @@ float3 style_pencil( float2 px, float2 seed )
 {
 	const float3 original = style_color_at( px );
 	const float4 nd = style_normal_depth_at( px );
-	const float3 region = style_region_color( px, StyleRegionRadius, seed.x );
-	const float3 color = lerp( region, original, StyleDetail );
+	const float3 region = style_region_color( px, region_radius, seed.x );
+	const float3 color = lerp( region, original, detail );
 
-	const float3 paper = STYLE_PAPER * ( 1.f + style_paper_grain( px ) * 0.06f * StylePaperGrain );
+	const float3 paper = STYLE_PAPER * ( 1.f + style_paper_grain( px ) * 0.06f * paper_grain );
 
 	// 塗り : 紙の上に、面の色を色鉛筆で薄く置く（筆の跡で、濃さにむらを付ける）
 	const float strokes = style_brush_strokes( px, nd, seed, 26.f, 3.f );
 	// 筆の跡は、紙の白との差ではなく、同じ色の明暗で付ける（紙の白を混ぜると絵の全体が白っぽくなるため。
-	// strokes は 0 を中心に振れるので、平均の明るさは変わらない）。塗りが薄いほど（StyleFillStrength が小さいほど）むらが大きい
-	const float3 fill = style_saturate_color( color, StyleSaturation );
-	const float grain = 1.f + style_paper_grain( px ) * 0.12f * StylePaperGrain;
-	const float coverage = saturate( StyleFillStrength * ( 1.f + strokes * 0.35f ) );
-	const float unevenness = ( 1.f - StyleFillStrength ) * 1.6f * ( 1.f - 0.8f * style_luma( fill ) );	// 明るい面ほど穏やかに（強いと石のようにごつごつする）
+	// strokes は 0 を中心に振れるので、平均の明るさは変わらない）。塗りが薄いほど（fill_strength が小さいほど）むらが大きい
+	const float3 fill = style_saturate_color( color, saturation );
+	const float grain = 1.f + style_paper_grain( px ) * 0.12f * paper_grain;
+	const float coverage = saturate( fill_strength * ( 1.f + strokes * 0.35f ) );
+	const float unevenness = ( 1.f - fill_strength ) * 1.6f * ( 1.f - 0.8f * style_luma( fill ) );	// 明るい面ほど穏やかに（強いと石のようにごつごつする）
 	float3 c = fill * 1.08f * ( 1.f + strokes * unevenness );	// 1.08 : 斜線と線で暗くなる分を補う
-	c = saturate( lerp( c, paper, ( 1.f - coverage ) * StylePaperWhite ) * grain );
+	c = saturate( lerp( c, paper, ( 1.f - coverage ) * paper_white ) * grain );
 
 	// 斜線 : 面の色の暗さと、面の向きの陰で濃さを決める（細かい模様では決めない）
 	// （細部を残すとき（detail が大きいとき）は、元の画素の明るさも使う : 目地などの暗い所に斜線が入る）
-	const float darkness = saturate( ( 1.f - style_luma( color ) ) * 0.8f + ( 1.f - style_light( nd ) ) * 0.7f - 0.45f + StyleToneBias );
+	const float darkness = saturate( ( 1.f - style_luma( color ) ) * 0.8f + ( 1.f - style_light( nd ) ) * 0.7f - 0.45f + tone_bias );
 
-	const float spacing = max( StyleHatchSpacing, 2.f );
+	const float spacing = max( hatch_spacing, 2.f );
 	float hatch = style_hatch( px, seed, 0.785f, spacing ) * smoothstep( 0.15f, 0.25f, darkness );
 	hatch = max( hatch, style_hatch( px, seed + 11.f, 2.356f, spacing * 1.1f ) * smoothstep( 0.42f, 0.52f, darkness ) );
 	hatch = max( hatch, style_hatch( px, seed + 23.f, 0.26f, spacing * 0.9f ) * smoothstep( 0.68f, 0.78f, darkness ) );
 
 	// 鉛筆の色 : その場所の色を暗くした色（固定の灰色だと、暗い所では逆に明るく浮くため）
 	const float3 graphite = min( fill * 0.35f, float3( 0.17f, 0.17f, 0.2f ) );
-	c = lerp( c, graphite, hatch * StyleHatchStrength * 0.6f );
+	c = lerp( c, graphite, hatch * hatch_strength * 0.6f );
 
 	// 線 : 輪郭・折れ目と、元の模様の線（ゆらして、粒を付ける）
-	const float2 q = px + style_wobble( px, seed, 60.f, 1.5f * StyleBoilAmount );
-	float line_value = max( style_geometry_edge( q, StyleLineWidth ), style_color_edge( q ) * StyleColorEdge );
+	const float2 q = px + style_wobble( px, seed, 60.f, 1.5f * boil_amount );
+	float line_value = max( style_geometry_edge( q, line_width ), style_color_edge( q ) * color_edge );
 	line_value *= 0.55f + 0.45f * style_value_noise( px * 0.8f + seed * 5.f );
 
-	return lerp( c, graphite, saturate( line_value ) * StyleLineStrength );
+	return lerp( c, graphite, saturate( line_value ) * line_strength );
 }
 
 float3 style_ink( float2 px, float2 seed )
@@ -320,53 +320,53 @@ float3 style_ink( float2 px, float2 seed )
 
 	// 塗り : 面の色を平らに。陰は面の向きで段にする
 	// （面の色の明るさを段にするのは、やめた。残った細かい模様の名残が、しみのようなむらになったため）
-	float3 flat = style_region_color( px, StyleRegionRadius, 0.f );
-	flat = lerp( flat, style_color_at( px ), StyleDetail );
-	flat = style_saturate_color( flat * 1.15f, StyleSaturation );
+	float3 flat = style_region_color( px, region_radius, 0.f );
+	flat = lerp( flat, style_color_at( px ), detail );
+	flat = style_saturate_color( flat * 1.15f, saturation );
 
 	// 細部を残すときは、元の模様の明るさを段にして（漫画の色の付け方）、写真らしさを消す
 	const float flat_luma = style_luma( flat );
 	const float stepped_luma = ( floor( flat_luma * 5.f ) + 0.6f ) / 5.f;
-	flat *= lerp( 1.f, stepped_luma / max( flat_luma, 0.02f ), StyleDetail );
+	flat *= lerp( 1.f, stepped_luma / max( flat_luma, 0.02f ), detail );
 
-	const float levels = max( StyleLevels, 2.f );
-	const float light = saturate( style_light( nd ) - StyleToneBias );
-	const float band = ( floor( light * levels ) + 1.f ) / levels;
+	const float level_count = max( levels, 2.f );
+	const float light = saturate( style_light( nd ) - tone_bias );
+	const float band = ( floor( light * level_count ) + 1.f ) / level_count;
 	flat *= lerp( 0.6f, 1.f, band );
 
 	// 平らな塗りに、ごく弱い筆の跡
 	flat *= 1.f + style_brush_strokes( px, nd, seed, 40.f, 6.f ) * 0.04f;
 
 	// 線 : 太さを場所で変え、はっきり描く
-	const float width = StyleLineWidth * ( 0.6f + 1.1f * style_value_noise( px / 90.f + seed ) );
-	const float2 q = px + style_wobble( px, seed, 80.f, 1.2f * StyleBoilAmount );
+	const float width = line_width * ( 0.6f + 1.1f * style_value_noise( px / 90.f + seed ) );
+	const float2 q = px + style_wobble( px, seed, 80.f, 1.2f * boil_amount );
 	float line_value = smoothstep( 0.35f, 0.6f, style_geometry_edge( q, width ) );
-	line_value = max( line_value, smoothstep( 0.4f, 0.7f, style_color_edge( q ) ) * StyleColorEdge );
+	line_value = max( line_value, smoothstep( 0.4f, 0.7f, style_color_edge( q ) ) * color_edge );
 
-	float3 c = lerp( saturate( flat ), float3( 0.06f, 0.05f, 0.07f ), line_value * StyleLineStrength );
+	float3 c = lerp( saturate( flat ), float3( 0.06f, 0.05f, 0.07f ), line_value * line_strength );
 
-	return c * ( 1.f + style_paper_grain( px ) * 0.05f * StylePaperGrain );
+	return c * ( 1.f + style_paper_grain( px ) * 0.05f * paper_grain );
 }
 
 float3 style_watercolor( float2 px, float2 seed )
 {
 	// にじみ : 塗りの場所をゆがめてずらす（大きなゆがみは止めておき、小さなゆがみだけコマごとに変える）
-	const float2 q = px + style_wobble( px, float2( 3.1f, 7.7f ), 110.f, StyleBleed ) + style_wobble( px, seed, 35.f, StyleBleed * 0.3f * StyleBoilAmount );
+	const float2 q = px + style_wobble( px, float2( 3.1f, 7.7f ), 110.f, bleed ) + style_wobble( px, seed, 35.f, bleed * 0.3f * boil_amount );
 	const float4 nd = style_normal_depth_at( q );
 
-	float3 pigment = style_region_color( q, StyleRegionRadius, seed.y );
-	pigment = lerp( pigment, style_color_at( q ), StyleDetail );
-	pigment = style_saturate_color( pigment, StyleSaturation );
+	float3 pigment = style_region_color( q, region_radius, seed.y );
+	pigment = lerp( pigment, style_color_at( q ), detail );
+	pigment = style_saturate_color( pigment, saturation );
 
 	// 面の向きの陰を、薄い重ね塗りとして
-	pigment *= lerp( 0.72f, 1.f, saturate( style_light( nd ) - StyleToneBias ) );
+	pigment *= lerp( 0.72f, 1.f, saturate( style_light( nd ) - tone_bias ) );
 
 	// 透明な絵の具を白い紙に重ねる : 絵の具を明るくしてから重ね、紙の白を透かす（濁らせない）
 	pigment = pow( saturate( pigment ), 0.75f );
 
-	const float3 paper = STYLE_PAPER * ( 1.f + style_paper_grain( px ) * 0.05f * StylePaperGrain );
+	const float3 paper = STYLE_PAPER * ( 1.f + style_paper_grain( px ) * 0.05f * paper_grain );
 	const float strokes = style_brush_strokes( q, nd, seed * 0.2f, 90.f, 22.f );
-	float3 c = paper * ( 1.f - ( 1.f - pigment ) * saturate( StyleFillStrength * ( 1.f + strokes * 0.12f ) ) );
+	float3 c = paper * ( 1.f - ( 1.f - pigment ) * saturate( fill_strength * ( 1.f + strokes * 0.12f ) ) );
 
 	// 絵の具の濃さのむら（大きな模様。水が乾くときにできる、にじみの輪）
 	const float density = style_fbm( px / 180.f + seed * 0.05f );
@@ -375,16 +375,16 @@ float3 style_watercolor( float2 px, float2 seed )
 	// 輪郭に絵の具がたまる（乾いた縁）: 細い濃い縁と、その内側の少し広い縁
 	const float rim = style_geometry_edge( q, 2.f );
 	const float wide_rim = style_geometry_edge( q, 6.f );
-	c *= 1.f - StyleEdgeDarken * ( 0.35f * rim + 0.12f * wide_rim );
+	c *= 1.f - edge_darken * ( 0.35f * rim + 0.12f * wide_rim );
 
 	// 紙の目に沈む粒（暗い所ほど目立つ）
 	const float granule = style_value_noise( px * 0.55f ) * 0.6f + style_value_noise( px * 1.7f ) * 0.4f;
-	c *= 1.f - StyleGranulation * ( granule - 0.5f ) * ( 1.f - style_luma( c ) ) * 0.9f;
+	c *= 1.f - granulation * ( granule - 0.5f ) * ( 1.f - style_luma( c ) ) * 0.9f;
 
 	// 下書きの鉛筆の線（薄く）
-	const float2 r = px + style_wobble( px, seed, 60.f, 1.2f * StyleBoilAmount );
-	const float under = max( style_geometry_edge( r, 1.f ), style_color_edge( r ) * StyleColorEdge ) * ( 0.5f + 0.5f * style_value_noise( px * 0.8f + seed ) );
-	c = lerp( c, c * 0.45f, under * StyleLineStrength * 0.5f );
+	const float2 r = px + style_wobble( px, seed, 60.f, 1.2f * boil_amount );
+	const float under = max( style_geometry_edge( r, 1.f ), style_color_edge( r ) * color_edge ) * ( 0.5f + 0.5f * style_value_noise( px * 0.8f + seed ) );
+	c = lerp( c, c * 0.45f, under * line_strength * 0.5f );
 
 	return saturate( c );
 }
@@ -543,7 +543,7 @@ float3 style_stroke_layer( float3 under, StyleSurface s, float2 px, float2 seed,
 			}
 
 			// コマごとの描き直し : 同じ筆が、少しだけずれた所に置き直される
-			const float2 redraw = ( float2( style_hash12( key + seed ), style_hash12( key + seed + 5.1f ) ) - 0.5f ) * StyleBoilAmount;
+			const float2 redraw = ( float2( style_hash12( key + seed ), style_hash12( key + seed + 5.1f ) ) - 0.5f ) * boil_amount;
 			const float2 center = ( id + 0.5f + float2( h1 - 0.5f, ( h2 - 0.5f ) * 0.8f ) + redraw * float2( 0.06f, 0.25f ) ) * cell_size;
 			const float tilt = ( h2 - 0.5f ) * 0.35f + redraw.x * 0.05f;
 
@@ -588,8 +588,8 @@ float3 style_stroke_layer( float3 under, StyleSurface s, float2 px, float2 seed,
 /// 下描きの線 : 同じ輪郭を、ずらして 2 回引く（手で引き直した線）
 float style_sketch_line( float2 px, float2 seed )
 {
-	const float a = style_geometry_edge( px + style_wobble( px, seed, 90.f, 2.2f * StyleBoilAmount ), StyleLineWidth );
-	const float b = style_geometry_edge( px + style_wobble( px, seed + 19.f, 140.f, 4.5f * StyleBoilAmount ), StyleLineWidth * 0.7f );
+	const float a = style_geometry_edge( px + style_wobble( px, seed, 90.f, 2.2f * boil_amount ), line_width );
+	const float b = style_geometry_edge( px + style_wobble( px, seed + 19.f, 140.f, 4.5f * boil_amount ), line_width * 0.7f );
 
 	return max( a * ( 0.6f + 0.4f * style_value_noise( px * 0.5f + seed * 5.f ) ), b * 0.6f * smoothstep( 0.3f, 0.6f, style_value_noise( px / 70.f + seed ) ) );
 }
@@ -601,23 +601,23 @@ float style_sketch_line( float2 px, float2 seed )
  */
 float3 style_paint( float2 px, float2 seed )
 {
-	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * StyleBoilAmount );	// 形ごとゆらす
+	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * boil_amount );	// 形ごとゆらす
 	const StyleSurface s = style_surface_at( q );
 
-	const float lod = log2( max( StyleStrokeSize, 2.f ) * s.PixelSize );
+	const float lod = log2( max( stroke_size, 2.f ) * s.PixelSize );
 	const float level = floor( lod );
 	const float fine = exp2( level );
 
-	float3 c = style_region_color( q, StyleRegionRadius, 0.f ) * 0.8f;	// 下塗り（筆の隙間から見える）
+	float3 c = style_region_color( q, region_radius, 0.f ) * 0.8f;	// 下塗り（筆の隙間から見える）
 	c = style_stroke_layer( c, s, q, seed, fine * 4.f, 1.f, 0.16f );
 	c = style_stroke_layer( c, s, q, seed, fine * 2.f, 0.95f, 0.2f );
 	c = style_stroke_layer( c, s, q, seed, fine, 0.9f * ( 1.f - ( lod - level ) ), 0.2f );
-	c = style_saturate_color( c, StyleSaturation );
+	c = style_saturate_color( c, saturation );
 
-	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
-	c *= 1.f + style_paper_grain( px ) * 0.08f * StylePaperGrain;
+	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - tone_bias ) );
+	c *= 1.f + style_paper_grain( px ) * 0.08f * paper_grain;
 
-	return saturate( lerp( c, c * 0.25f, style_sketch_line( px, seed ) * StyleLineStrength ) );
+	return saturate( lerp( c, c * 0.25f, style_sketch_line( px, seed ) * line_strength ) );
 }
 
 /**
@@ -627,31 +627,31 @@ float3 style_paint( float2 px, float2 seed )
  */
 float3 style_focus( float2 px, float2 seed )
 {
-	const float2 q = px + style_wobble( px, seed, 90.f, 2.f * StyleBoilAmount );
+	const float2 q = px + style_wobble( px, seed, 90.f, 2.f * boil_amount );
 	const StyleSurface s = style_surface_at( q );
 
-	const float lod = log2( max( StyleStrokeSize, 2.f ) * 2.f * s.PixelSize );
+	const float lod = log2( max( stroke_size, 2.f ) * 2.f * s.PixelSize );
 	const float level = floor( lod );
 	const float fine = exp2( level );
 
-	const float3 region = style_region_color( q, StyleRegionRadius, 0.f );
+	const float3 region = style_region_color( q, region_radius, 0.f );
 	float3 c = style_stroke_layer( region, s, q, seed, fine * 2.f, 1.f, 0.1f );
 	c = style_stroke_layer( c, s, q, seed, fine, 1.f - ( lod - level ), 0.1f );	// 段の替わり目が見えないように、遠ざかるにつれて減らす
 	c = lerp( c, region, 0.45f );
 
 	// 描き込む所 : 面にくっついた大きなむら
 	const float patch_noise = style_fbm( s.Uv / 2.6f + s.Seed * 40.f );
-	const float focus = smoothstep( 0.47f, 0.62f, patch_noise + StyleDetail * 0.2f - 0.1f );
+	const float focus = smoothstep( 0.47f, 0.62f, patch_noise + detail * 0.2f - 0.1f );
 
 	// 描き込む所では元の絵の色も少し戻し、模様を鉛筆の線で描き起こす
 	c = lerp( c, style_color_at( q ), focus * 0.45f );
-	c = style_saturate_color( c, StyleSaturation );
-	c *= lerp( 0.72f, 1.06f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
-	c *= 1.f + style_paper_grain( px ) * 0.1f * StylePaperGrain;
+	c = style_saturate_color( c, saturation );
+	c *= lerp( 0.72f, 1.06f, saturate( style_light( s.NormalDepth ) - tone_bias ) );
+	c *= 1.f + style_paper_grain( px ) * 0.1f * paper_grain;
 
 	const float grain = 0.5f + 0.5f * style_value_noise( px * 0.8f + seed * 5.f );
-	const float pattern = style_color_edge( q ) * StyleColorEdge * lerp( 0.06f, 1.f, focus );
+	const float pattern = style_color_edge( q ) * color_edge * lerp( 0.06f, 1.f, focus );
 	const float line_value = saturate( max( style_sketch_line( px, seed ), pattern * grain ) );
 
-	return saturate( lerp( c, c * 0.25f, line_value * StyleLineStrength ) );
+	return saturate( lerp( c, c * 0.25f, line_value * line_strength ) );
 }

@@ -43,15 +43,8 @@ void ParticleRenderSystem::update()
 		object_data.color = Color::White;
 		object_constant_buffer_->update( & object_data );
 
-		get_graphics_manager()->set_input_layout( "pos_norm" );
-		get_graphics_manager()->set_primitive_topology( core::graphics::PrimitiveTopology::POINT_LIST );
-		get_graphics_manager()->render_technique( "point_sprite", [this, particle_system] {
-
-			object_constant_buffer_->bind_to_vs();
-			object_constant_buffer_->bind_to_gs();
-			shader_->bind();
-			vertex_buffer_->draw( particle_system->particle_list.size() );
-		} );
+		get_graphics_manager()->set_current_object_constant_buffer( object_constant_buffer_.get() );
+		shader_->render( [&] { vertex_buffer_->draw( particle_system->particle_list.size() ); } );
 	}
 
 	shader_->render_parameter_gui();

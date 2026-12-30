@@ -73,7 +73,7 @@ protected:
 
 		lua_.new_usertype< Shader >(
 			"Shader",
-			"get_texture_at", sol::resolve< Shader::Texture* ( uint_t ) >( & Shader::get_texture_at ),
+			"get_texture_at", & Shader::get_texture_at,
 			"set_texture_at", & Shader::set_texture_at
 		);
 

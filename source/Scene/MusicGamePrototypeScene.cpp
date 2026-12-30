@@ -4,7 +4,6 @@
 #include <blue_sky/SceneManager.h>
 #include <blue_sky/GameMain.h>
 #include <blue_sky/graphics/GraphicsManager.h>
-#include <blue_sky/graphics/shader/LitShader.h>
 #include <blue_sky/Input.h>
 
 #include <core/ecs/component/TransformComponent.h>
@@ -110,7 +109,7 @@ MusicGamePrototypeScene::MusicGamePrototypeScene( GameMain& game_main )
 	{
 		for ( size_t n = 0; n < m->get_shader_count(); n++ )
 		{
-			if ( dynamic_cast< const graphics::shader::LitShader* >( m->get_shader_at( n ) ) )
+			if ( m->get_shader_at( n )->get_name() == string_t( "lit" ) )
 			{
 				continue;
 			}

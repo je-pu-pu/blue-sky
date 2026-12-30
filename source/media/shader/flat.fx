@@ -19,7 +19,7 @@ COMMON_POS_UV_COLOR vs_flat( COMMON_POS_NORM_UV input )
 /**
  * vs_flat の、同じモデルの物体をまとめて描く版（物体ごとの定数を object_instance.hlsl から読む）
  */
-COMMON_POS_UV_COLOR vs_flat_object_instanced( COMMON_POS_NORM_UV input, uint instance_id : SV_InstanceID )
+COMMON_POS_UV_COLOR vs_flat_instanced( COMMON_POS_NORM_UV input, uint instance_id : SV_InstanceID )
 {
 	const ObjectInstanceData object = get_object_instance( instance_id );
 
@@ -35,4 +35,4 @@ float4 ps_main_wrap_flat( COMMON_POS_UV_COLOR input ) : SV_Target
 TECHNIQUE( flat, vs_flat, ps_main_wrap_flat, NoBlend, WriteDepth, Default )
 
 // シェーディングなし・スキニングなし（同じモデルの物体をまとめて描く版。頂点シェーダーのほかは flat と同じ）
-TECHNIQUE( flat_object_instanced, vs_flat_object_instanced, ps_main_wrap_flat, NoBlend, WriteDepth, Default )
+TECHNIQUE( flat_instanced, vs_flat_instanced, ps_main_wrap_flat, NoBlend, WriteDepth, Default )

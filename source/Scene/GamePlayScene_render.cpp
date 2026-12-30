@@ -12,7 +12,6 @@
 
 #include <blue_sky/graphics/GraphicsManager.h>
 #include <blue_sky/graphics/Model.h>
-#include <blue_sky/graphics/shader/ShadowMapShader.h>
 
 #include <core/graphics/ShadowMap.h>
 #include <core/physics/PhysicsManager.h>

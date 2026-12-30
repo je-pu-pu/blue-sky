@@ -13,7 +13,7 @@
 #include <core/ecs/System/RenderSystem.h>
 #include <core/ecs/System/ParticleSystem.h>
 #include <core/ecs/System/ParticleRenderSystem.h>
-#include <blue_sky/graphics/shader/PointSpriteShader.h>
+#include <blue_sky/graphics/Material.h>
 #include <core/ecs/EntityManager.h>
 
 #include <game/MainLoop.h>
@@ -33,7 +33,7 @@ ParticleSystemTestScene::ParticleSystemTestScene( GameMain& game_main )
 	get_graphics_manager()->load_paper_textures();
 
 	// System を追加する
-	auto particle_shader = std::make_unique< blue_sky::graphics::shader::PointSpriteShader >( get_graphics_manager() );
+	auto particle_shader = std::make_unique< blue_sky::graphics::Material >( get_graphics_manager(), "point_sprite" );
 	particle_shader->set_texture_at( 0, get_graphics_manager()->load_texture( "media/texture/pen/circle.png" ) );
 	get_entity_manager()->add_system< core::ecs::ParticleRenderSystem >( core::ecs::RENDER_PRIORITY + 1, get_graphics_manager(), std::move( particle_shader ) );
 	get_entity_manager()->add_system< core::ecs::ParticleSystem >( 0 );

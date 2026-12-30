@@ -70,11 +70,17 @@ public:
 	/// technique を名前で引く。無ければ nullptr（"|main" のようなグループ付きの名前は | の後ろを使う）
 	Technique* get_technique( const char* name );
 
+	/// 読んだ technique の名前（名前の順）
+	std::vector< std::string > get_technique_names() const;
+
 	/// effect ファイルをプリプロセスする（#include を展開し、コメントを除く）。失敗したら例外
 	static std::string preprocess( const std::string& file_path, const std::string& library_directory );
 
 	/// シェーダーを 1 つコンパイルする（デバイスは使わない）。失敗したら nullptr を返し、message に理由を入れる。成功しても警告があれば message に入る
 	static Microsoft::WRL::ComPtr< ID3DBlob > compile_shader( const std::string& source, const char* source_name, const effect::ShaderRef&, std::string& message );
+
+	/// コンパイル済みのシェーダー 1 つが読むもの（定数バッファ・画像・頂点）を調べる（デバイスは使わない）
+	static TechniqueInterface read_interface( ID3DBlob*, effect::ShaderStage );
 
 }; // class Effect
 

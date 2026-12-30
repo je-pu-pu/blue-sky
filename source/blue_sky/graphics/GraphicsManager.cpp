@@ -9,7 +9,8 @@
 #include <blue_sky/graphics/FbxFileLoader.h>
 #include <blue_sky/graphics/Line.h>
 
-#include <blue_sky/graphics/shader/AllShaders.h>
+#include <blue_sky/graphics/Material.h>
+#include <blue_sky/graphics/NullShader.h>
 
 
 #include <core/animation/AnimationPlayer.h>
@@ -52,18 +53,11 @@ GraphicsManager::~GraphicsManager()
 void GraphicsManager::setup_shadow_map( uint_t size )
 {
 	shadow_map_.reset( create_shadow_map( size ) );
-		
-	shadow_map_shader_->set_constant_buffer( shadow_map_->get_constant_buffer() );
-	shadow_map_skin_shader_->set_constant_buffer( shadow_map_->get_constant_buffer() );
 }
 
 void GraphicsManager::unset_shadow_map()
 {
 	shadow_map_.reset();
-
-	// 解放した影の定数バッファを、シェーダーに指させたままにしない
-	shadow_map_shader_->set_constant_buffer( nullptr );
-	shadow_map_skin_shader_->set_constant_buffer( nullptr );
 }
 
 ecs::ObjectRenderDataSystem* GraphicsManager::get_object_render_data_system() const
@@ -429,66 +423,42 @@ void GraphicsManager::setup_default_shaders()
 	update_texture( white_texture_.get(), white );
 
 	create_default_shaders();
-	select_shadow_map_shaders();
 	setup_screen_rectangles();
 }
 
 /**
- * 既定の名前付きシェーダーを作る
+ * 読んだシェーダー（technique）ごとに、同じ名前の材質を作る
  *
- * スクリプトから作れるようにしたいときは、シェーダーの型に名前を付けて登録し、型名・入力レイアウト名・テクニック名を受け取って作る関数をスクリプトに渡す
+ * .fx を足すだけで、get_shader( "名前" ) で使えるようになる。もう作った名前は飛ばすので、後から読んだ .fx の分を足すのにも使う。
  */
-void GraphicsManager::create_default_shaders()
+void GraphicsManager::create_materials()
 {
-	auto* matcap_texture = load_named_texture( "matcap", "media/texture/matcap/skin.png" );
-
-	create_named_shader< shader::NullShader >( "null" );
-	create_named_shader< shader::FlatShader >( "flat", "main", "flat" );
-	create_named_shader< shader::FlatShader >( "flat_skin", "skin", "flat_skin" );
-	create_named_shader< shader::LitShader >( "lit", "main", "lit" );
-	create_named_shader< shader::LitInstancedShader >( "lit_instanced", "main", "lit_instanced" );
-	create_named_shader< shader::MatcapShader >( "matcap", "main", "matcap" )->set_texture( matcap_texture );
-	create_named_shader< shader::MatcapShader >( "matcap_skin", "skin", "matcap_skin" )->set_texture( matcap_texture );
-	create_named_shader< shader::ShadowMapShader >( "shadow_map" );
-	create_named_shader< shader::SkinningShadowMapShader >( "shadow_map_skin" );
-	create_named_shader< shader::TessellationMatcapShader >( "tess_matcap" )->set_texture( matcap_texture );
-	create_named_shader< shader::SkinningTessellationMatcapShader >( "tess_matcap_skin" )->set_texture( matcap_texture );
-	create_named_shader< shader::UnicolorShader >( "unicolor", "main", "unicolor" );
-	create_named_shader< shader::BoxSurfaceShader >( "box_surface", "main", "box_surface" );	// 箱にテクスチャを貼る
-	create_named_shader< shader::ParticleEffectShader >( "particle_effect", "sprite", "particle_effect" );	// 煙・土ぼこりなど
-	create_named_shader< shader::HaloShader >( "halo", "sprite", "halo" );	// 光っている物のにじみ
-	create_named_shader< shader::UnicolorShader >( "lit_unicolor", "main", "lit_unicolor" );	// 単色＋面陰影
-	create_named_shader< shader::VelocityShader >( "velocity", "main", "velocity" );	// モーションベクトル ( 案B / 段階0b )
-	create_named_shader< shader::NormalDepthShader >( "normal_depth_skin", "skin", "normal_depth_skin" );	// 法線と深度（骨で動く物）
-	create_named_shader< shader::NormalDepthShader >( "normal_depth_write", "main", "normal_depth_write", "normal_depth_write_instanced" );	// 同じものを、深度も書きながら描く
-	create_named_shader< shader::NormalDepthShader >( "normal_depth", "main", "normal_depth", "normal_depth_instanced" );	// 法線と深度（手描き風の表現の実験）
-
-	// ポストエフェクトは 2D の入力レイアウト（法線なし）で描く
-	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_default" );
-	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_chromatic_aberration", "2d", "post_effect_chromatic_aberration" );
-	create_named_shader< shader::post_effect::HandDrawingShader >( "post_effect_hand_drawing", "2d", "post_effect_hand_drawing" );
-	create_named_shader< shader::post_effect::RecolorShader >( "post_effect_recolor", "2d", "post_effect_recolor" );
-	create_named_shader< shader::post_effect::StyleShader >( "post_effect_style", "2d", "post_effect_style" );
-	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_under", "2d", "post_effect_stroke_under" );	// 筆を 1 本ずつ描く表現の下塗り
-	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_watercolor_flow", "2d", "post_effect_stroke_watercolor_flow" );	// 水彩 : にじみ（前のフレームから引き継いで流す）
-	create_named_shader< shader::post_effect::StyleShader >( "post_effect_stroke_watercolor_finish", "2d", "post_effect_stroke_watercolor_finish" );	// 水彩 : 仕上げ（細かい書き込み）
-
-	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_id_to_color", "2d", "post_effect_id_to_color" );
-	create_named_shader< shader::post_effect::NoiseShader >( "post_effect_noise", "2d", "post_effect_noise" );
-	create_named_shader< shader::post_effect::DefaultShader >( "post_effect_beat_pulse", "2d", "post_effect_beat_pulse" );
-
-	create_named_shader< shader::DebugShadowMapTextureShader >( "debug_shadow_map_texture" );
-
-	create_named_shader< shader::FaderShader >( "fader" );
+	for ( const auto& name : get_effect_technique_names() )
+	{
+		// まとめて描く版（名前_instanced）は、元の材質が使う。材質として使えない物（決まった頂点の並びに合わない物）は飛ばす
+		if ( ! name.ends_with( "_instanced" ) && ! get_shader( name.c_str() ) && find_input_layout( get_effect_technique( name.c_str() ) ) )
+		{
+			create_named_shader< Material >( name.c_str(), name.c_str() );
+		}
+	}
 }
 
 /**
- * シャドウマップを描くシェーダーを選ぶ（create_default_shaders で作ったものから）
+ * どの場面でも使う見た目を作る
  */
-void GraphicsManager::select_shadow_map_shaders()
+void GraphicsManager::create_default_shaders()
 {
-	shadow_map_shader_ = get_shader< graphics::shader::BaseShadowMapShader >( "shadow_map" );
-	shadow_map_skin_shader_ = get_shader< graphics::shader::BaseShadowMapShader >( "shadow_map_skin" );
+	create_named_shader< NullShader >( "null" );
+	create_materials();
+
+	auto* matcap_texture = load_named_texture( "matcap", "media/texture/matcap/skin.png" );
+
+	for ( const char_t* name : { "matcap", "matcap_skin", "tess_matcap", "tess_matcap_skin" } )
+	{
+		get_shader( name )->set_texture_at( 0, matcap_texture );
+	}
+
+	get_shader( "tess_matcap" )->set_texture( "normal_texture", load_texture( "media/model/balloon-norm.png" ) );
 }
 
 /**
@@ -522,6 +492,8 @@ void GraphicsManager::refresh_all_shaders()
 	{
 		s->reload();
 	}
+
+	create_materials();
 }
 
 /**
@@ -581,6 +553,28 @@ std::size_t GraphicsManager::flush_releases()
 /**
  * 紙テクスチャをシェーダーにバインドする（アンロード済みなら何もしない）
  */
+bool GraphicsManager::is_shared_constant_buffer( int slot ) const
+{
+	using namespace core::graphics::shader_slot::constant_buffer;
+
+	return slot == GAME || slot == FRAME || slot == OBJECT || slot == FRAME_DRAWING || slot == BONE;
+}
+
+const GraphicsManager::ConstantBuffer* GraphicsManager::get_shared_constant_buffer( int slot ) const
+{
+	using namespace core::graphics::shader_slot::constant_buffer;
+
+	switch ( slot )
+	{
+		case GAME: return get_game_render_data();
+		case FRAME: return get_frame_render_data();
+		case OBJECT: return get_current_object_constant_buffer();
+		case FRAME_DRAWING: return get_frame_drawing_render_data();
+		case BONE: return get_current_skinning_constant_buffer();
+		default: return nullptr;
+	}
+}
+
 void GraphicsManager::bind_paper_texture() const
 {
 	if ( Texture* t = paper_texture_.get() )
@@ -716,8 +710,8 @@ void GraphicsManager::render_shadow_map() const
 
 	shadow_map_->ready_to_render_shadow_map();
 
-	render_shadow_map( shadow_map_shader_, false );
-	render_shadow_map( shadow_map_skin_shader_, true );
+	render_shadow_map( find_shader( "shadow_map" ), false );
+	render_shadow_map( find_shader( "shadow_map_skin" ), true );
 }
 
 /**
@@ -726,12 +720,14 @@ void GraphicsManager::render_shadow_map() const
  * @param shader シェーダー
  * @param is_skin_mesh スキンメッシュフラグ
  */
-void GraphicsManager::render_shadow_map( const BaseShadowMapShader* shader, bool is_skin_mesh ) const
+void GraphicsManager::render_shadow_map( const core::graphics::Shader* shader, bool is_skin_mesh ) const
 {
 	for ( int n = 0; n < shadow_map_->get_cascade_levels(); n++ )
 	{
 		shadow_map_->ready_to_render_shadow_map_with_cascade_level( n );
 
+		shadow_map_->get_constant_buffer()->bind_to_vs();
+		get_frame_render_data()->bind_to_vs();
 		get_frame_drawing_render_data()->bind_to_gs(); // for line
 
 		const auto* system = get_object_render_data_system();
@@ -791,7 +787,7 @@ void GraphicsManager::render_shadow_map( const BaseShadowMapShader* shader, bool
  * メッシュ → 影を落とす線の順に描く（以前は物体ごとにメッシュ・線の順。シャドウマップは深さだけで、深さの比べ方は描く順によらない）。
  * 以前は線を、直前に当てたメッシュのシャドウマップのパスのまま描いていた。今は線用のパス（shadow_map_line_instanced。同じ計算）で描く
  */
-void GraphicsManager::render_shadow_map_instances( const BaseShadowMapShader* shader, const core::graphics::ObjectInstanceBuffer& instances, const ecs::ObjectRenderDataSystem& system, int level ) const
+void GraphicsManager::render_shadow_map_instances( const core::graphics::Shader* shader, const core::graphics::ObjectInstanceBuffer& instances, const ecs::ObjectRenderDataSystem& system, int level ) const
 {
 	const auto& targets = system.get_render_targets();
 
@@ -832,7 +828,9 @@ void GraphicsManager::render_shadow_map_instances( const BaseShadowMapShader* sh
 		}
 	}
 
-	// 影を落とす線
+	// 影を落とす線（線分のまま描く）
+	set_input_layout( "pos_color" );
+
 	{
 		const auto& list = system.get_draw_list( ecs::ObjectRenderDataSystem::shadow_line_pass( level ) );
 
@@ -848,7 +846,7 @@ void GraphicsManager::render_shadow_map_instances( const BaseShadowMapShader* sh
 			const auto& batch = list.batches[ item.batch ];
 
 			instances.bind_to_vs( batch.first );
-			shader->render_line_instances( batch.model->get_line(), batch.count );
+			render_technique( "shadow_map_line_instanced", [&] { batch.model->get_line()->render_instanced( batch.count ); } );
 		}
 	}
 }
@@ -1014,7 +1012,7 @@ void GraphicsManager::render_object_lines() const
  */
 void GraphicsManager::render_objects_velocity() const
 {
-	render_objects_with_shader( const_cast< GraphicsManager* >( this )->get_shader< shader::VelocityShader >( "velocity" ) );
+	render_objects_with_shader( find_shader( "velocity" ) );
 }
 
 /**
@@ -1025,8 +1023,8 @@ void GraphicsManager::render_objects_velocity() const
 void GraphicsManager::render_objects_normal_depth( ObjectLayer layer ) const
 {
 	// 骨で動く物は、頂点の並びも位置の求め方も違うので、別のシェーダーで描く（同じもので描くと形が崩れる）
-	const auto* shader = const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth" );
-	const auto* skin_shader = const_cast< GraphicsManager* >( this )->get_shader< shader::NormalDepthShader >( "normal_depth_skin" );
+	const auto* shader = find_shader( "normal_depth" );
+	const auto* skin_shader = find_shader( "normal_depth_skin" );
 
 	render_objects_with( [shader, skin_shader] ( const Model* model, const core::Transform& )
 	{

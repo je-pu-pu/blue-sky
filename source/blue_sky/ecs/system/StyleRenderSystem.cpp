@@ -5,7 +5,6 @@
 #include <blue_sky/ecs/component/StyleForegroundComponent.h>
 #include <blue_sky/graphics/StyleLab.h>
 #include <blue_sky/graphics/stroke/StrokeBuilder.h>
-#include <blue_sky/graphics/shader/NormalDepthShader.h>
 
 #include <core/ecs/system/RenderSystem.h>
 #include <core/ecs/Entity.h>
@@ -118,7 +117,7 @@ core::graphics::ConstantBuffer& StyleRenderSystem::get_object_constant_buffer( s
 
 void StyleRenderSystem::render_objects( const char_t* shader_name, graphics::ObjectLayer layer )
 {
-	const auto* shader = graphics_manager_->get_shader< graphics::shader::NormalDepthShader >( shader_name );
+	const auto* shader = graphics_manager_->find_shader( shader_name );
 
 	if ( ! shader )
 	{

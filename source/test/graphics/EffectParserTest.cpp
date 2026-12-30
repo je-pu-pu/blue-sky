@@ -4,6 +4,7 @@
 #include <core/graphics/Direct3D11/Effect.h>
 
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -435,4 +436,85 @@ TEST( EffectParserTest, TechniqueNamesAreUniqueAndComplete )
 	{
 		EXPECT_TRUE( file_of_technique.contains( name ) ) << name;
 	}
+}
+
+// ---- コンパイル済みのシェーダーから、使う物を読み取る（材質が、値と画像を名前で渡すのに使う） ----
+
+namespace
+{
+
+core::graphics::TechniqueInterface read_interface( const std::string& source, ShaderStage stage, const char* profile )
+{
+	ShaderRef ref;
+	ref.profile = profile;
+	ref.function = ref.entry_point = "f";
+
+	std::string message;
+	const auto code = direct_3d_11::Effect::compile_shader( source, "test", ref, message );
+	EXPECT_TRUE( code ) << message;
+
+	return code ? direct_3d_11::Effect::read_interface( code.Get(), stage ) : core::graphics::TechniqueInterface();
+}
+
+} // namespace
+
+TEST( TechniqueInterfaceTest, ReadsValuesWithDefaults )
+{
+	const auto r = read_interface(
+		"cbuffer Material : register( b10 ) { float4 color = float4( 1.f, 0.5f, 0.f, 1.f ); float tile = 3.f; int count = 7; float unused; };\n"
+		"float4 f() : SV_Target { return color * tile * count; }", ShaderStage::PS, "ps_5_0" );
+
+	const auto* buffer = r.find_constant_buffer( "Material" );
+	ASSERT_TRUE( buffer );
+	EXPECT_EQ( buffer->slot, 10 );
+	EXPECT_EQ( buffer->stages, core::graphics::shader_stage::PS );
+	ASSERT_EQ( buffer->parameters.size(), 4u );		// 使っていない値も、名前は残る
+	EXPECT_EQ( buffer->default_values.size(), 32u );
+
+	EXPECT_EQ( buffer->parameters[ 0 ].name, "color" );
+	EXPECT_EQ( buffer->parameters[ 0 ].component_count, 4 );
+	EXPECT_EQ( buffer->parameters[ 1 ].name, "tile" );
+	EXPECT_FALSE( buffer->parameters[ 1 ].is_int );
+	EXPECT_TRUE( buffer->parameters[ 2 ].is_int );
+
+	float tile = 0.f;
+	int count = 0;
+	std::memcpy( & tile, & buffer->default_values[ buffer->parameters[ 1 ].offset ], sizeof( tile ) );
+	std::memcpy( & count, & buffer->default_values[ buffer->parameters[ 2 ].offset ], sizeof( count ) );
+	EXPECT_EQ( tile, 3.f );
+	EXPECT_EQ( count, 7 );
+}
+
+TEST( TechniqueInterfaceTest, ReadsTextures )
+{
+	const auto r = read_interface(
+		"Texture2D wood : register( t1 ); Texture2DMS< float > depth : register( t6 ); Texture2D unused : register( t3 ); SamplerState s;\n"
+		"float4 f( float4 p : SV_Position ) : SV_Target { return wood.Sample( s, p.xy ) + depth.Load( int2( p.xy ), 0 ); }", ShaderStage::PS, "ps_5_0" );
+
+	ASSERT_EQ( r.textures.size(), 2u );		// 読まない画像とサンプラーは入らない
+	ASSERT_TRUE( r.find_texture( "wood" ) );
+	EXPECT_EQ( r.find_texture( "wood" )->slot, 1u );
+	EXPECT_TRUE( r.find_texture( "wood" )->is_plain_image );
+	ASSERT_TRUE( r.find_texture( "depth" ) );
+	EXPECT_FALSE( r.find_texture( "depth" )->is_plain_image );		// 1 画素に標本が複数ある。白い画像で代わりにできない
+	EXPECT_TRUE( r.uses_texture_slot( 6 ) );
+	EXPECT_FALSE( r.uses_texture_slot( 3 ) );
+}
+
+TEST( TechniqueInterfaceTest, ReadsVertexElementsInOrderOfName )
+{
+	const auto r = read_interface(
+		"float4 f( float4 p : SV_POSITION, float2 uv : TEXCOORD0, float3 n : Normal, uint id : SV_InstanceID ) : SV_Position { return p + float4( n, 0 ) + uv.xyxy * id; }", ShaderStage::VS, "vs_5_0" );
+
+	EXPECT_EQ( r.vertex_elements, ( std::vector< std::string >{ "NORMAL0", "SV_POSITION0", "TEXCOORD0" } ) );
+	EXPECT_EQ( r.topology, core::graphics::PrimitiveTopology::TRIANGLE_LIST );
+}
+
+TEST( TechniqueInterfaceTest, ReadsTopologyFromGeometryShader )
+{
+	const auto r = read_interface(
+		"struct V { float4 p : SV_Position; };\n"
+		"[maxvertexcount( 1 )] void f( point V input[ 1 ], inout TriangleStream< V > stream ) { stream.Append( input[ 0 ] ); }", ShaderStage::GS, "gs_5_0" );
+
+	EXPECT_EQ( r.topology, core::graphics::PrimitiveTopology::POINT_LIST );
 }

@@ -47,7 +47,7 @@ private:
 
 	/// 使うシェーダー（コンストラクタで名前から一度だけハンドルを引き、描くたびに resolve する。以前は毎フレーム名前で引いていた）。
 	/// 以前は生ポインタで持ち、シェーダーが解放（destroy_shader）されると壊れ得た。解放されていれば使わずに描く
-	core::graphics::ShaderHandle instanced_shader_;
+	core::graphics::ShaderHandle instanced_shader_;		///< まとめて描けない見た目の物を、まとめて描くときに代わりに使う（"lit" の複製）
 	core::graphics::ShaderHandle beat_pulse_shader_;
 
 	/// モデルのハンドルごとの world 行列（メンバにして中身だけ消し、容量を使い回す。以前は毎フレーム map と vector を作り直していた）。
@@ -67,7 +67,7 @@ private:
 
 public:
 	RenderSystem( core::graphics::GraphicsManager* graphics_manager, const core::TimeManager* time_manager, core::graphics::ScreenFilter* screen_filter = nullptr );
-	~RenderSystem() = default;
+	~RenderSystem();
 
 	void update() override;
 

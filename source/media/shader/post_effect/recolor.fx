@@ -7,12 +7,12 @@
 
 Texture2D content_texture : register( t1 );  /// 元シーン（色の基準）
 
-cbuffer ObjectConstantBuffer : register( b0 )
+cbuffer Material : register( b10 )
 {
-	float Blue;			// 青方向(db<0)の増幅		( default : 3.0 )
-	float Yellow;		// 黄方向(db>0)の倍率		( default : 0.0 )
-	float ASpread;		// a 軸のスプレッド			( default : 0.5 )
-	float DarkClip;		// 暗化の許容(L 単位 0-100)	( default : 60.0 )
+	float blue = 3.f;			// 青方向(db<0)の増幅		( default : 3.0 )
+	float yellow;		// 黄方向(db>0)の倍率		( default : 0.0 )
+	float a_spread = 0.5f;		// a 軸のスプレッド			( default : 0.5 )
+	float dark_clip = 60.f;		// 暗化の許容(L 単位 0-100)	( default : 60.0 )
 };
 
 // --- sRGB <-> linear ---（色域外の負値で pow が NaN を出さないよう max(c,0) でガード）
@@ -70,11 +70,11 @@ float4 ps_post_effect_recolor( COMMON_POS_UV input ) : SV_Target
 	float3 ol = rgb_to_lab( out_rgb );
 	float3 cl = rgb_to_lab( con_rgb );
 
-	float L  = cl.x + max( ol.x - cl.x, -DarkClip );     // 暗化のみ制限
+	float L  = cl.x + max( ol.x - cl.x, -dark_clip );     // 暗化のみ制限
 	float da = ol.y - cl.y;
 	float db = ol.z - cl.z;
-	float a  = cl.y + da * ASpread;                       // a は控えめ
-	float b  = cl.z + ( db < 0.0 ? db * Blue : db * Yellow );  // 青増幅・黄カット
+	float a  = cl.y + da * a_spread;                       // a は控えめ
+	float b  = cl.z + ( db < 0.0 ? db * blue : db * yellow );  // 青増幅・黄カット
 
 	return float4( saturate( lab_to_rgb( float3( L, a, b ) ) ), 1.0 );
 }

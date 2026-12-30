@@ -221,31 +221,33 @@ struct ParameterLabel
 {
 	const char_t* name;
 	const char_t* label;
+	float_t min;
+	float_t max;
 	bool is_used_by_stroke;		///< 「筆を 1 本ずつ」の下塗り（stroke.fx の stroke_under_paint）でも使うか
 };
 
 constexpr ParameterLabel PARAMETER_LABELS[] = {
-	{ "stroke_size",		"筆の幅（画素）##style",				true },
-	{ "region_radius",		"面の色をぼかす範囲（画素）##style",	true },
-	{ "line_width",			"線の太さ（画素）##style",				true },
-	{ "line_strength",		"線の濃さ##style",						true },
-	{ "color_edge",			"模様から拾う線の濃さ##style",			false },
-	{ "depth_threshold",	"輪郭とみなす奥行きの差##style",		true },
-	{ "normal_threshold",	"折れ目とみなす向きの差##style",		true },
-	{ "fill_strength",		"塗りの濃さ##style",					false },
-	{ "hatch_spacing",		"斜線の間隔（画素）##style",			false },
-	{ "hatch_strength",		"斜線の濃さ##style",					false },
-	{ "levels",				"陰の段の数（インク）##style",			false },
-	{ "bleed",				"にじみ（水彩）##style",				false },
-	{ "edge_darken",		"縁にたまる濃さ（水彩）##style",		false },
-	{ "granulation",		"絵の具の粒（水彩）##style",			false },
-	{ "detail",				"細かい模様を残す量##style",			false },
-	{ "saturation",			"彩度##style",							true },
-	{ "tone_bias",			"陰の寄せ方（+ で暗く）##style",		true },
-	{ "paper_grain",		"紙の目の濃さ##style",					true },
-	{ "paper_white",		"紙の白を見せる量（鉛筆）##style",		false },
-	{ "boil_amount",		"揺れの大きさ##style",					true },
-	{ "boil_fps",			"1 秒に描き直す回数##style",			true },
+	{ "stroke_size",		"筆の幅（画素）##style",				3.f, 40.f, true },
+	{ "region_radius",		"面の色をぼかす範囲（画素）##style",	2.f, 60.f, true },
+	{ "line_width",			"線の太さ（画素）##style",				0.5f, 6.f, true },
+	{ "line_strength",		"線の濃さ##style",						0.f, 1.f, true },
+	{ "color_edge",			"模様から拾う線の濃さ##style",			0.f, 1.f, false },
+	{ "depth_threshold",	"輪郭とみなす奥行きの差##style",		0.001f, 0.5f, true },
+	{ "normal_threshold",	"折れ目とみなす向きの差##style",		0.01f, 1.f, true },
+	{ "fill_strength",		"塗りの濃さ##style",					0.f, 1.f, false },
+	{ "hatch_spacing",		"斜線の間隔（画素）##style",			2.f, 30.f, false },
+	{ "hatch_strength",		"斜線の濃さ##style",					0.f, 1.f, false },
+	{ "levels",				"陰の段の数（インク）##style",			2.f, 8.f, false },
+	{ "bleed",				"にじみ（水彩）##style",				0.f, 20.f, false },
+	{ "edge_darken",		"縁にたまる濃さ（水彩）##style",		0.f, 1.f, false },
+	{ "granulation",		"絵の具の粒（水彩）##style",			0.f, 1.f, false },
+	{ "detail",				"細かい模様を残す量##style",			0.f, 1.f, false },
+	{ "saturation",			"彩度##style",							0.f, 2.f, true },
+	{ "tone_bias",			"陰の寄せ方（+ で暗く）##style",		-0.5f, 0.5f, true },
+	{ "paper_grain",		"紙の目の濃さ##style",					0.f, 3.f, true },
+	{ "paper_white",		"紙の白を見せる量（鉛筆）##style",		0.f, 1.f, false },
+	{ "boil_amount",		"揺れの大きさ##style",					0.f, 4.f, true },
+	{ "boil_fps",			"1 秒に描き直す回数##style",			0.f, 30.f, true },
 };
 
 /// style.hlsl の表現の番号（StyleMode）。細部を残す版は、同じ表現を値だけ替えて使う
@@ -279,12 +281,9 @@ void StyleLab::set_mode( Mode mode )
 		shader->set_float( "mode", static_cast< float_t >( get_shader_mode( mode_ ) ) );
 
 		// 前の表現だけが変えた値（揺れ・紙の目など）を残さない
-		for ( const auto& info : * shader->get_parameter_info_list() )
+		for ( const auto& label : PARAMETER_LABELS )
 		{
-			if ( info.default_value && std::ranges::any_of( PARAMETER_LABELS, [&] ( const auto& label ) { return info.name == label.name; } ) )
-			{
-				shader->set_float( info.name.c_str(), * info.default_value );
-			}
+			shader->reset_parameter( label.name );
 		}
 
 		for ( const auto& preset : get_presets( mode_ ) )
@@ -547,7 +546,7 @@ void StyleLab::render_strokes( StyleObjects& objects )
 	auto* style_shader = get_style_shader();
 	auto* under_shader = graphics_manager_->get_shader( "post_effect_stroke_under" );
 
-	for ( const auto& parameter : * style_shader->get_parameter_info_list() )
+	for ( const auto& parameter : style_shader->get_parameter_list() )
 	{
 		under_shader->set_float( parameter.name.c_str(), style_shader->get_float( parameter.name.c_str() ) );
 	}
@@ -663,14 +662,11 @@ void StyleLab::render_gui()
 				continue;
 			}
 
-			for ( const auto& info : * shader->get_parameter_info_list() )
-			{
-				float_t value = shader->get_float( label.name );
+			float_t value = shader->get_float( label.name );
 
-				if ( info.name == label.name && ImGui::SliderFloat( label.label, & value, info.min, info.max ) )
-				{
-					shader->set_float( label.name, value );
-				}
+			if ( ImGui::SliderFloat( label.label, & value, label.min, label.max ) )
+			{
+				shader->set_float( label.name, value );
 			}
 		}
 	}

@@ -64,8 +64,6 @@ void ParticleEffectRenderSystem::update()
 	// 深度を読むので、描いている間だけ描画先から深度を外す
 	const auto screen = graphics_manager_->keep_render_target();
 	graphics_manager_->set_default_render_target( false );
-	graphics_manager_->set_input_layout( "sprite" );
-	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::TRIANGLE_LIST );
 
 	// 同じ種類の効果が続く間を、1 回で描く
 	for ( std::size_t begin = 0; begin < items_.size(); )
@@ -117,8 +115,7 @@ void ParticleEffectRenderSystem::update()
 		shader->set_color( "shade", setting.shade_color );
 		shader->set_float( "softness", setting.softness );
 		shader->set_float( "near", setting.near_fade );
-		shader->update();
-		graphics_manager_->render_technique( "particle_effect", [&] { shader->bind(); vertex_buffer_->draw( vertices_.size() ); } );
+		shader->render( [&] { vertex_buffer_->draw( vertices_.size() ); } );
 	}
 }
 

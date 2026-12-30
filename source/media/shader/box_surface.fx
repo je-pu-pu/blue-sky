@@ -8,14 +8,14 @@
  * モデルの UV は使わず、箱の向きと大きさから貼り方を決めるので、どんな大きさの箱でも模様が伸びない。
  * 横の面には t0、上と下の面には t1 を貼る。
  */
-cbuffer BoxSurfaceConstantBuffer : register( b10 )
+cbuffer Material : register( b10 )
 {
-	float4 BoxSurfaceColor;		// テクスチャに掛ける色
-	float BoxSurfaceTile;		// 模様 1 枚の大きさ (m)
-	float BoxSurfaceFit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機（絵の左 2/3 が正面、右 1/3 が側面）　5 : 1 と同じだが、縦は世界の高さで階にそろえる
-	float BoxSurfaceGrime;		// 地面に近い所の暗さ (0..1)
-	float BoxSurfaceStorey;		// 建物の 1 階ぶんの高さ (m)。横の面の縦だけ、模様 1 枚をこの高さにする（0 なら BoxSurfaceTile と同じ）
-	float BoxSurfaceWeather;	// 広い壁の、年月のむら（0 で無し）。打ち継ぎごとの色の違い・大きなしみ・雨だれで、模様の繰り返しを目立たなくする
+	float4 color = float4( 1.f, 1.f, 1.f, 1.f );		// テクスチャに掛ける色
+	float tile = 1.f;		// 模様 1 枚の大きさ (m)
+	float fit;		// 0 : 世界の座標で続ける　1 : 面の中に割り切れる数だけ並べる　2 : 1 面に 1 枚　3 : モデルの UV（箱でない物）　4 : 室外機（絵の左 2/3 が正面、右 1/3 が側面）　5 : 1 と同じだが、縦は世界の高さで階にそろえる
+	float grime;		// 地面に近い所の暗さ (0..1)
+	float storey;		// 建物の 1 階ぶんの高さ (m)。横の面の縦だけ、模様 1 枚をこの高さにする（0 なら tile と同じ）
+	float weather;	// 広い壁の、年月のむら（0 で無し）。打ち継ぎごとの色の違い・大きなしみ・雨だれで、模様の繰り返しを目立たなくする
 };
 
 Texture2D box_side_texture : register( t0 );
@@ -41,7 +41,7 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 
 	// box-1x1x1 は底面の中心が原点なので、角から測り直す
 	const float3 local = ( input.Position.xyz + float3( 0.5f, 0.f, 0.5f ) ) * size;
-	const float3 p = BoxSurfaceFit < 0.5f ? world : local;
+	const float3 p = fit < 0.5f ? world : local;
 	const float3 n = input.Normal;
 	const float3 a = abs( n );
 
@@ -64,12 +64,12 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 		extent = size.xy;
 	}
 
-	if ( BoxSurfaceFit > 4.5f && a.y < 0.5f )
+	if ( fit > 4.5f && a.y < 0.5f )
 	{
 		// 途中でくり抜かれた建物でも、窓と床の高さがそろう
-		uv = float2( uv.x * max( 1.f, round( extent.x / BoxSurfaceTile ) ) / extent.x, -world.y / BoxSurfaceStorey );
+		uv = float2( uv.x * max( 1.f, round( extent.x / tile ) ) / extent.x, -world.y / storey );
 	}
-	else if ( BoxSurfaceFit > 3.5f && BoxSurfaceFit < 4.5f )
+	else if ( fit > 3.5f && fit < 4.5f )
 	{
 		uv /= extent;
 		if ( a.y < 0.5f )
@@ -79,29 +79,29 @@ BOX_SURFACE_PS_INPUT box_surface_vertex( COMMON_POS_NORM_UV input, matrix object
 			const bool is_side = extent.x < beside - 0.01f || ( extent.x < beside + 0.01f && a.x > 0.5f );
 			if ( ( a.x > 0.5f && n.x < 0.f ) || ( a.z > 0.5f && n.z > 0.f ) ) { uv.x += 1.f; }    // 0 .. 1 にそろえる
 			uv.x = is_side ? lerp( 0.672f, 0.996f, uv.x ) : lerp( 0.004f, 0.662f, uv.x );
-			uv.y *= max( 1.f, round( extent.y / BoxSurfaceTile ) );
+			uv.y *= max( 1.f, round( extent.y / tile ) );
 		}
 	}
-	else if ( BoxSurfaceFit > 2.5f && BoxSurfaceFit < 4.5f )
+	else if ( fit > 2.5f && fit < 4.5f )
 	{
 		uv = input.TexCoord;
 	}
-	else if ( BoxSurfaceFit > 1.5f && BoxSurfaceFit < 4.5f )
+	else if ( fit > 1.5f && fit < 4.5f )
 	{
 		uv /= extent;
 	}
-	else if ( BoxSurfaceFit > 0.5f )
+	else if ( fit > 0.5f )
 	{
-		uv *= max( float2( 1.f, 1.f ), round( extent / float2( BoxSurfaceTile, a.y < 0.5f && BoxSurfaceStorey > 0.f ? BoxSurfaceStorey : BoxSurfaceTile ) ) ) / extent;
+		uv *= max( float2( 1.f, 1.f ), round( extent / float2( tile, a.y < 0.5f && storey > 0.f ? storey : tile ) ) ) / extent;
 	}
 	else
 	{
-		uv /= BoxSurfaceTile;
+		uv /= tile;
 	}
 
 	output.TexCoord = uv;
 	output.Normal = common_w_norm_w( n, object_world );
-	output.Height = float2( world.y, a.y > 0.5f && ( BoxSurfaceFit < 2.5f || BoxSurfaceFit > 3.5f ) ? 1.f : 0.f );
+	output.Height = float2( world.y, a.y > 0.5f && ( fit < 2.5f || fit > 3.5f ) ? 1.f : 0.f );
 
 	output.World = world;
 
@@ -162,14 +162,14 @@ float4 ps_box_surface( BOX_SURFACE_PS_INPUT input ) : SV_Target
 	const float3 top  = box_top_texture.Sample( wrap_texture_sampler, input.TexCoord ).rgb;
 	const float  is_top = step( 0.5f, input.Height.y );
 
-	float3 color = lerp( side, top, is_top ) * BoxSurfaceColor.rgb * box_surface_light( input.World, normalize( input.Normal ) );
+	float3 result = lerp( side, top, is_top ) * color.rgb * box_surface_light( input.World, normalize( input.Normal ) );
 
 	// 壁の足元にたまった汚れと暗がり
-	color *= 1.f - BoxSurfaceGrime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );
+	result *= 1.f - grime * ( 1.f - is_top ) * ( 1.f - smoothstep( 0.f, 0.9f, input.Height.x ) );
 
-	color *= lerp( float3( 1.f, 1.f, 1.f ), box_surface_weather( input.World ), BoxSurfaceWeather * ( 1.f - is_top ) );
+	result *= lerp( float3( 1.f, 1.f, 1.f ), box_surface_weather( input.World ), weather * ( 1.f - is_top ) );
 
-	return float4( color, 1.f );
+	return float4( result, 1.f );
 }
 
 TECHNIQUE( box_surface, vs_box_surface, ps_box_surface, NoBlend, WriteDepth, Default )

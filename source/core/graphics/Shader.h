@@ -1,10 +1,11 @@
 #pragma once
 
-#include <core/type.h>
+#include <core/graphics/EffectTechnique.h>
 #include <core/ResourceHandle.h>
+#include <core/type.h>
+
+#include <functional>
 #include <vector>
-#include <optional>
-#include <limits>
 
 namespace core::graphics
 {
@@ -18,9 +19,10 @@ namespace core::graphics
 using ShaderHandle = core::ResourceHandle< Shader >;
 
 /**
- * 抽象シェーダークラス
+ * 物の見た目（描き方と、それに渡す値・画像）の窓口
  *
- * パラメータ（int・float・vector・color）は名前で設定・取得する。テクスチャは番号（スロット）で設定・取得する
+ * 値（int・float・vector・color）は名前で、画像は番号か名前で渡す。実装は blue_sky::graphics::Material。
+ * 何も上書きしなければ、値も画像も持たず、何も描かない。
  */
 class Shader
 {
@@ -28,32 +30,7 @@ public:
 	using Vector = core::Vector;
 	using Color = core::Color;
 	using Texture = Texture;
-
-	/**
-	 * パラメータの型
-	 */
-	enum class ParameterType
-	{
-		INT,
-		FLOAT,
-		VECTOR,
-		COLOR,
-	};
-
-	/// 既定値は数（INT・FLOAT）だけ持つ。VECTOR・COLOR の既定値が要るときは default_value を型ごとに持たせる
-	/// 各パラメータの情報
-	struct ParameterInfo
-	{
-		ParameterType				type;			// 型
-		std::string					name;			// 名前
-		std::optional< float_t >	default_value;	// デフォルト値
-		float_t						min = std::numeric_limits< float_t >::lowest();	// 最小値
-		float_t						max  = std::numeric_limits< float_t >::max();	// 最大値
-		std::size_t					offset = 0;		// メモリアドレスのオフセット ( 通常 0 で良い )
-	};
-
-	/// 全パラメーターの情報
-	using ParameterInfoList = std::vector< ParameterInfo >;
+	using ParameterList = std::vector< ShaderParameter >;
 
 public:
 	Shader() { }
@@ -63,65 +40,64 @@ public:
 
 	virtual const char_t* get_name() const { return typeid( *this ).name(); }
 
-	virtual void reload() = 0;
+	/// シェーダーのファイルを読み直した後に呼ぶ
+	virtual void reload() { }
 
-	virtual const ParameterInfoList* get_parameter_info_list() const = 0;
+	/// 渡せる値の一覧
+	virtual const ParameterList& get_parameter_list() const { static const ParameterList empty; return empty; }
 
-	virtual int_t get_int( const char_t* ) const = 0;
-	
-	virtual void set_int( const char_t*, int_t ) = 0;
+	/// 値を、シェーダーに書いてある初期値に戻す
+	virtual void reset_parameter( const char_t* ) { }
 
-	virtual float_t get_float( const char_t* ) const = 0;
-	
-	virtual void set_float( const char_t*, float_t ) = 0;
+	virtual int_t get_int( const char_t* ) const { return 0; }
+	virtual void set_int( const char_t*, int_t ) { }
 
-	virtual Vector get_vector( const char_t* ) const = 0;
+	virtual float_t get_float( const char_t* ) const { return 0.f; }
+	virtual void set_float( const char_t*, float_t ) { }
 
-	virtual void set_vector( const char_t*, const Vector& ) = 0;
+	virtual Vector get_vector( const char_t* ) const { return Vector::Zero; }
+	virtual void set_vector( const char_t*, const Vector& ) { }
 
-	virtual Color get_color( const char_t* ) const = 0;
+	virtual Color get_color( const char_t* ) const { return Color::Black; }
+	virtual void set_color( const char_t*, const Color& ) { }
 
-	virtual void set_color( const char_t*, const Color& ) = 0;
+	/// 画像を渡す。番号は、シェーダーの register( tN )（0 番が物の色）
+	virtual Texture* get_texture_at( uint_t ) const { return nullptr; }
+	virtual void set_texture_at( uint_t, Texture* ) { }
+	virtual void set_texture( const char_t*, Texture* ) { }
 
-	virtual Texture* get_texture( const char_t* ) = 0;
-	virtual Texture* get_texture_at( uint_t ) = 0;
+	/// mesh の頂点のまとまり n を描く（mesh は結んであること）
+	virtual void render( const Mesh*, uint_t ) const { }
 
-	virtual const Texture* get_texture( const char_t* ) const = 0;
-	virtual const Texture* get_texture_at( uint_t ) const = 0;
+	/// 描く準備（シェーダー・値・画像）をして、draw を呼ぶ。Mesh でない頂点（粒子など）を描くとき
+	virtual void render( const std::function< void() >& ) const { }
 
-	virtual void set_texture( const char_t*, Texture* ) = 0;
-	virtual void set_texture_at( uint_t, Texture* ) = 0;
+	/// モデルの形の全部を、この見た目で描く
+	void render_model( const Model* ) const;
 
-	virtual void update() const = 0;
-	virtual void bind() const = 0;
-	virtual void render_model( const Model* ) const = 0;
-	virtual void render( const Mesh*, uint_t ) const = 0;
-
-	// インスタンシング描画 (デフォルトは何もしない)
-	virtual void set_texture( Texture* t ) { set_texture_at( 0, t ); }
+	/**
+	 * 自分の見た目のまま render_instanced でまとめて描けるか（core の RenderSystem 用）
+	 *
+	 * できない物を RenderSystem がまとめて描くときは、陰影とテクスチャ 1 枚だけの見た目で代わりに描く
+	 */
+	virtual bool can_render_instanced() const { return false; }
 	virtual void render_instanced( const Mesh*, uint_t, uint_t, const InstanceBuffer* ) const { }
 
 	/**
-	 * 自分の見た目のまま render_instanced でまとめて描けるか（core の RenderSystem 用。既定はできない）
+	 * 同じモデルの物体をまとめて描けるか（物体ごとの定数を、呼ぶ側が結んだ ObjectInstanceBuffer から読む）
 	 *
-	 * できないシェーダーの物体を RenderSystem がまとめて描くときは、陰影とテクスチャ 1 枚だけの lit_instanced で代わりに描く
-	 */
-	virtual bool can_render_instanced() const { return false; }
-
-	/**
-	 * 同じモデルの物体をまとめて描けるか（物体ごとの定数を、呼ぶ側が結んだ ObjectInstanceBuffer から読む。既定はできない）
-	 *
-	 * できるシェーダーは render_object_instances を実装し、render と同じ見た目を、物体ごとの定数を入れ物から読んで描く
+	 * できるなら render_object_instances で、render と同じ見た目を、物体ごとの定数を入れ物から読んで描く
 	 */
 	virtual bool can_render_object_instances() const { return false; }
 
 	/// mesh の頂点のまとまり n を instance_count 個まとめて描く（物体ごとの定数は呼ぶ側が ObjectInstanceBuffer で結んでおく）
 	virtual void render_object_instances( const Mesh*, uint_t, uint_t ) const { }
 
-	virtual void render_parameter_gui();
+	/// 値と画像を変える窓を出す
+	void render_parameter_gui();
 
 protected:
-	/// パラメーターの GUI で選んだ画像を読み込む（読み込めないシェーダーは nullptr。以前は core::Service の GraphicsManager から読んでいた）
+	/// 窓で選んだ画像を読み込む（読み込めないなら nullptr）
 	virtual Texture* load_texture_from_file( const char_t* ) { return nullptr; }
 
 }; // Shader

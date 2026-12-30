@@ -22,6 +22,7 @@ public:
 
 private:
 	PassList			pass_list_;
+	TechniqueInterface	interface_;
 
 public:
 	EffectTechnique( Direct3D*, const PassSetupList* );
@@ -37,6 +38,7 @@ public:
 	void rebind( Direct3D*, const PassSetupList* );
 
 	const PassList& get_pass_list() const override { return pass_list_; }
+	const TechniqueInterface& get_interface() const override { return interface_; }
 
 }; // class EffectTechinique
 

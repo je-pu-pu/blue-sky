@@ -88,8 +88,7 @@ void HaloRenderSystem::update()
 		vertex_buffer_->update( vertices_.data(), vertices_.size() );
 		shader->set_float( "core", core );
 		shader->set_float( "half_width", half_width );
-		shader->update();
-		graphics_manager_->render_technique( "halo", [&] { shader->bind(); vertex_buffer_->draw( vertices_.size() ); } );
+		shader->render( [&] { vertex_buffer_->draw( vertices_.size() ); } );
 		vertices_.clear();
 	};
 
@@ -99,8 +98,6 @@ void HaloRenderSystem::update()
 	// 深度を読むので、描いている間だけ描画先から深度を外す
 	const auto screen = graphics_manager_->keep_render_target();
 	graphics_manager_->set_default_render_target( false );
-	graphics_manager_->set_input_layout( "sprite" );
-	graphics_manager_->set_primitive_topology( core::graphics::PrimitiveTopology::TRIANGLE_LIST );
 
 	vertices_.clear();
 	float core = 0.f, half_width = 0.f;

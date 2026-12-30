@@ -1,7 +1,7 @@
 #include "CityGenerator.h"
 #include "graphics/Mesh.h"
 #include "graphics/GraphicsManager.h"
-#include "graphics/shader/FlatShader.h"
+#include "graphics/Material.h"
 
 #include <blue_sky/GameMain.h>
 #include <blue_sky/type.h>
@@ -50,13 +50,13 @@ CityGenerator::CityGenerator( graphics::GraphicsManager* gm )
 {
 	model_->set_mesh( gm->create_named_mesh( "generated_city", Mesh::Buffer::Type::UPDATABLE ) );
 	
-	model_->set_shader_at( 0, gm->create_shader< graphics::shader::FlatShader >() );
+	model_->set_shader_at( 0, gm->create_shader< graphics::Material >( "flat" ) );
 	model_->get_shader_at( 0 )->set_texture_at( 0, gm->load_texture( "media/model/road.png" ) );
 
-	model_->set_shader_at( 1, gm->create_shader< graphics::shader::FlatShader >() );
+	model_->set_shader_at( 1, gm->create_shader< graphics::Material >( "flat" ) );
 	model_->get_shader_at( 1 )->set_texture_at( 0, gm->load_texture( "media/model/road-cross.png" ) );
 
-	model_->set_shader_at( 2, gm->create_shader< graphics::shader::FlatShader >() );
+	model_->set_shader_at( 2, gm->create_shader< graphics::Material >( "flat" ) );
 	model_->get_shader_at( 2 )->set_texture_at( 0, gm->load_texture( "media/model/road-t.png" ) );
 
 	for ( uint_t n = 0; n < model_->get_shader_count(); n++ )
@@ -80,7 +80,7 @@ CityGenerator::CityGenerator( graphics::GraphicsManager* gm )
 
 	debug_model_->set_mesh( gm->create_named_mesh( "generated_city_debug", Mesh::Buffer::Type::DEFAULT ) );
 	
-	debug_model_->set_shader_at( 0, gm->create_shader< graphics::shader::FlatShader >() );
+	debug_model_->set_shader_at( 0, gm->create_shader< graphics::Material >( "flat" ) );
 	debug_model_->get_shader_at( 0 )->set_texture_at( 0, gm->load_texture( "media/model/road.png" ) );	
 
 	debug_model_->get_mesh()->create_vertex_group();

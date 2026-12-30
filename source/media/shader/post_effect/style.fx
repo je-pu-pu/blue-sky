@@ -7,19 +7,19 @@ float4 ps_post_effect_style( COMMON_POS_UV input ) : SV_Target
 
 	float3 c;
 
-	if ( StyleMode < 0.5f )
+	if ( mode < 0.5f )
 	{
 		c = style_pencil( px, seed );
 	}
-	else if ( StyleMode < 1.5f )
+	else if ( mode < 1.5f )
 	{
 		c = style_ink( px, seed );
 	}
-	else if ( StyleMode < 2.5f )
+	else if ( mode < 2.5f )
 	{
 		c = style_watercolor( px, seed );
 	}
-	else if ( StyleMode < 3.5f )
+	else if ( mode < 3.5f )
 	{
 		c = style_paint( px, seed );
 	}

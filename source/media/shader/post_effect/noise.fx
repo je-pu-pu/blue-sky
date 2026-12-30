@@ -6,18 +6,18 @@
 
 Texture2D noise_texture : register( t1 );
 
-cbuffer ObjectConstantBuffer : register( b0 )
+cbuffer Material : register( b10 )
 {
-	int Seed;			// ランダムシード
-	float Gain;			// 振幅
-	float Offset;		// オフセット
-	float Size;			// 細かさ
-	float Speed;		// 切り替えスピード
+	int seed;			// ランダムシード
+	float gain = 0.1f;			// 振幅
+	float offset;		// オフセット
+	float size = 5.f;			// 細かさ
+	float speed = 5.f;		// 切り替えスピード
 };
 
-float random( float2 texCoord, int Seed )
+float random( float2 texCoord, int n )
 {
-    return frac(sin(dot(texCoord.xy, float2(12.9898, 78.233)) + Seed) * 43758.5453);
+    return frac(sin(dot(texCoord.xy, float2(12.9898, 78.233)) + n) * 43758.5453);
 }
 
 /**
@@ -27,15 +27,15 @@ float4 ps_post_effect_noise( COMMON_POS_UV input ) : SV_Target
 {
 	// return source_texture.Sample( texture_sampler, input.TexCoord );
 	
-	float2 uv = input.TexCoord + noise_texture.Sample( wrap_texture_sampler, input.TexCoord / Size + floor( Offset * Speed ) / Speed * 0.1f ).xw * Gain;
+	float2 uv = input.TexCoord + noise_texture.Sample( wrap_texture_sampler, input.TexCoord / size + floor( offset * speed ) / speed * 0.1f ).xw * gain;
 
 	return source_texture.Sample( texture_sampler, uv );
 	
 
-	float4 c1 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, Seed + 0 ) * Gain );
-	float4 c2 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, Seed + 1 ) * Gain );
-	float4 c3 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, Seed + 2 ) * Gain );
-	float4 c4 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, Seed + 3 ) * Gain );
+	float4 c1 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, seed + 0 ) * gain );
+	float4 c2 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, seed + 1 ) * gain );
+	float4 c3 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, seed + 2 ) * gain );
+	float4 c4 = source_texture.Sample( texture_sampler, input.TexCoord + random( input.TexCoord, seed + 3 ) * gain );
 
 	// return ( c1 + c2 + c3 + c4 ) / 4.f;
 	

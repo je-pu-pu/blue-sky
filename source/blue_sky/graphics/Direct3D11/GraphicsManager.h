@@ -72,6 +72,8 @@ private:
 protected:
 	const InputLayout* get_input_layout( const char_t* ) const override;
 	EffectTechnique* get_effect_technique( const char_t* ) const override;
+	const InputLayout* find_input_layout( const EffectTechnique* ) const override;
+	std::vector< string_t > get_effect_technique_names() const override;
 
 	void set_input_layout( const char_t* ) const override;
 	void set_input_layout( const InputLayout* ) const override;

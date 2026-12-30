@@ -1,7 +1,7 @@
 #include "Model.h"
 #include <blue_sky/graphics/GraphicsManager.h>
 #include <core/graphics/GraphicsManager.h>
-#include <blue_sky/graphics/shader/FlatShader.h>
+#include <blue_sky/graphics/Material.h>
 #include <boost/filesystem.hpp>
 
 namespace blue_sky::graphics
@@ -14,28 +14,11 @@ namespace blue_sky::graphics
  */
 Model::Shader* Model::create_shader( GraphicsManager* graphics_manager ) const
 {
-	if ( graphics_manager->is_shadow_enabled() )
-	{
-		if ( is_skin_mesh() )
-		{
-			return graphics_manager->create_shader< shader::FlatShadowShader >( "skin", "skin_with_shadow" );
-		}
-		else
-		{
-			return graphics_manager->create_shader< shader::FlatShadowShader >( "main", "main_with_shadow", "main_with_shadow_instanced" );
-		}
-	}
-	else
-	{
-		if ( is_skin_mesh() )
-		{
-			return graphics_manager->create_shader< shader::FlatShader >( "skin", "flat_skin" );
-		}
-		else
-		{
-			return graphics_manager->create_shader< shader::FlatShader >( "main", "flat", "flat_object_instanced" );
-		}
-	}
+	const char_t* name = graphics_manager->is_shadow_enabled()
+		? ( is_skin_mesh() ? "skin_with_shadow" : "main_with_shadow" )
+		: ( is_skin_mesh() ? "flat_skin" : "flat" );
+
+	return graphics_manager->create_shader< Material >( name );
 }
 
 bool Model::get_cull_sphere( Vector3& center, float_t& radius ) const
@@ -111,9 +94,6 @@ void Model::render() const
 
 	for ( uint_t n = 0; n < get_shader_count(); n++ )
 	{
-		get_shader_at( n )->update();
-		get_shader_at( n )->bind();
-
 		get_shader_at( n )->render( get_mesh(), n );
 	}
 }
@@ -145,7 +125,6 @@ void Model::render_object_instances( uint_t instance_count ) const
 
 	for ( uint_t n = 0; n < get_shader_count(); n++ )
 	{
-		get_shader_at( n )->update();
 		get_shader_at( n )->render_object_instances( get_mesh(), n, instance_count );
 	}
 }

@@ -105,6 +105,6 @@ COMMON_POS_NORM_UV ds_phong_tessellation( HS_CONSTANT_OUTPUT input, float3 uvw :
 	return output;
 }
 
-TECHNIQUE_TESSELLATION( tessellation, vs_nop_pos_norm_uv, hs_phong_tessellation, ds_phong_tessellation, ps_common_normal_map_pos_norm_uv, Blend, WriteDepth, Default )
+TECHNIQUE_TESSELLATION( tess_matcap, vs_nop_pos_norm_uv, hs_phong_tessellation, ds_phong_tessellation, ps_common_normal_map_pos_norm_uv, Blend, WriteDepth, Default )
 
-TECHNIQUE_TESSELLATION( tessellation_skin, vs_skin_tess_test, hs_phong_tessellation, ds_phong_tessellation, ps_common_sample_matcap_pos_norm_uv, Blend, WriteDepth, Default )
+TECHNIQUE_TESSELLATION( tess_matcap_skin, vs_skin_tess_test, hs_phong_tessellation, ds_phong_tessellation, ps_common_sample_matcap_pos_norm_uv, Blend, WriteDepth, Default )

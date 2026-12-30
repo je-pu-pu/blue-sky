@@ -420,10 +420,10 @@ void stroke_emit( GS_STROKE_INPUT s, uint instance_id, inout TriangleStream< PS_
 	// 拍に反応するのは輪郭の線だけ（面を塗る筆は落ち着かせる）
 	const bool on_beat = s.Color.a > 0.5f;
 	const float frame = on_beat ? stroke_drawing() : stroke_boil_frame();
-	const float boil_amount = StrokeBoil * ( on_beat ? 1.f + stroke_beat_wild() * 5.f : 1.f );	// 拍の頭のコマは、大きくずらして描く
+	const float stroke_boil = StrokeBoil * ( on_beat ? 1.f + stroke_beat_wild() * 5.f : 1.f );	// 拍の頭のコマは、大きくずらして描く
 	const float2 boil_seed = float2( seed, frame * 0.137f + seed );
-	const float2 boil_a = ( stroke_random2( boil_seed ) - 0.5f ) * 2.f * boil_amount;
-	const float2 boil_b = ( stroke_random2( boil_seed + 5.3f ) - 0.5f ) * 2.f * boil_amount;
+	const float2 boil_a = ( stroke_random2( boil_seed ) - 0.5f ) * 2.f * stroke_boil;
+	const float2 boil_b = ( stroke_random2( boil_seed + 5.3f ) - 0.5f ) * 2.f * stroke_boil;
 	const float bend = ( frac( seed * 91.3f ) - 0.5f ) * ( is_line ? 1.f : 2.2f );
 
 	// 遅れは両端で違える（先は手について行き、根元は残る）
@@ -646,15 +646,15 @@ float3 stroke_watercolor_pigment( float3 c )
 float stroke_watercolor_alpha( float2 px, float t, float v, float seed, float bristle )
 {
 	const float flow = style_value_noise( px * 0.045f + seed * 7.3f ) * 0.65f + style_value_noise( px * 0.15f + seed * 3.1f ) * 0.35f;
-	const float bleed = StrokeWatercolorBleed;
-	const float across = abs( v ) + ( flow - 0.5f ) * 0.7f * bleed;
-	const float along = abs( t ) + ( flow - 0.5f ) * 0.5f * bleed;
-	const float soft = lerp( 0.08f, 0.45f, bleed );
+	const float stroke_bleed = StrokeWatercolorBleed;
+	const float across = abs( v ) + ( flow - 0.5f ) * 0.7f * stroke_bleed;
+	const float along = abs( t ) + ( flow - 0.5f ) * 0.5f * stroke_bleed;
+	const float soft = lerp( 0.08f, 0.45f, stroke_bleed );
 
 	// 中はにじんで薄く、乾いた縁は細く濃い（縁の手前で絵の具がたまる）
 	const float edge = max( across, along * 0.95f );
 	const float body = ( 1.f - smoothstep( 0.9f - soft * 0.35f, 0.97f, across ) ) * ( 1.f - smoothstep( 0.9f - soft * 0.3f, 0.99f, along ) );
-	const float inside = lerp( 1.f, 0.88f + 0.12f * ( 1.f - smoothstep( 0.f, 0.8f, edge ) ), bleed );
+	const float inside = lerp( 1.f, 0.88f + 0.12f * ( 1.f - smoothstep( 0.f, 0.8f, edge ) ), stroke_bleed );
 	const float rim = smoothstep( 0.7f, 0.9f, edge ) * body;
 	const float grain = style_value_noise( px * 0.55f ) * 0.6f + style_value_noise( px * 1.3f + 17.f ) * 0.4f;
 
@@ -870,16 +870,16 @@ float3 stroke_sky_color( float2 px )
  */
 float3 stroke_under_paint( float2 px, float2 seed )
 {
-	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * StyleBoilAmount );
+	const float2 q = px + style_wobble( px, seed, 160.f, 3.f * boil_amount );
 	const StyleSurface s = style_surface_at( q );
 	const bool is_skin = style_normal_depth.Load( int3( clamp( int2( q ), int2( 0, 0 ), style_size() - 1 ), 0 ) ).a < 0.f;		// 骨で動く物（筆のデータが無い）
-	const float variant = StyleBoilAmount > 0.f ? floor( frac( seed.x ) * STROKE_TILE_VARIANT_COUNT ) : 0.f;
+	const float variant = boil_amount > 0.f ? floor( frac( seed.x ) * STROKE_TILE_VARIANT_COUNT ) : 0.f;
 
-	const float lod = log2( max( StyleStrokeSize, 2.f ) * s.PixelSize );
+	const float lod = log2( max( stroke_size, 2.f ) * s.PixelSize );
 	const float level = floor( lod );
 	const float fine = exp2( level );
 
-	float3 c = style_region_color( q, StyleRegionRadius, 0.f, 8 ) * 0.8f;
+	float3 c = style_region_color( q, region_radius, 0.f, 8 ) * 0.8f;
 	c = stroke_tile_layer( c, s, q, variant, fine * 4.f, 1.f, 0.16f );
 
 	[branch]
@@ -889,16 +889,16 @@ float3 stroke_under_paint( float2 px, float2 seed )
 		c = stroke_tile_layer( c, s, q, variant, fine, 0.9f * ( 1.f - ( lod - level ) ), 0.2f );
 	}
 
-	c = style_saturate_color( c, StyleSaturation );
-	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - StyleToneBias ) );
+	c = style_saturate_color( c, saturation );
+	c *= lerp( 0.8f, 1.05f, saturate( style_light( s.NormalDepth ) - tone_bias ) );
 
 	[branch]
 	if ( is_skin )
 	{
-		c = lerp( c, c * 0.25f, style_geometry_edge( q, StyleLineWidth ) * StyleLineStrength );
+		c = lerp( c, c * 0.25f, style_geometry_edge( q, line_width ) * line_strength );
 	}
 
-	c *= 1.f + ( style_value_noise( px * 0.9f ) - 0.5f ) * 0.08f * StylePaperGrain;
+	c *= 1.f + ( style_value_noise( px * 0.9f ) - 0.5f ) * 0.08f * paper_grain;
 
 	return saturate( c );
 }
@@ -931,7 +931,7 @@ float4 ps_stroke_under( COMMON_POS_UV input ) : SV_Target
 	{
 		// 水彩 : 空は筆を置かず、広く色をならして一度で塗る（空の箱の面の境目で色が変わっても、筆の縁が輪郭のように出ない）。
 		// いつも濡らしておき、にじみで色を溶かし合わせる
-		const float3 sky = style_saturate_color( stroke_sky_color( q ), StyleSaturation );
+		const float3 sky = style_saturate_color( stroke_sky_color( q ), saturation );
 		const float bloom = style_value_noise( q * 0.003f + seed * 0.2f );
 		const float wash = saturate( StrokeWatercolorWash * 0.85f * ( 0.94f + 0.12f * bloom ) );
 

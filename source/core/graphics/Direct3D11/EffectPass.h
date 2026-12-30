@@ -2,6 +2,7 @@
 
 #include <core/graphics/EffectPass.h>
 #include <core/graphics/EffectParser.h>
+#include <core/graphics/EffectTechnique.h>
 
 #include <d3d11.h>
 #include <wrl/client.h>
@@ -31,6 +32,9 @@ struct EffectShader
 
 	/// このシェーダーが使うサンプラー（スロット → 状態）。スロットはリフレクションで調べたもの
 	std::vector< std::pair< UINT, ComPtr< ID3D11SamplerState > > > sampler_list;
+
+	/// このシェーダーが読むもの（リフレクションで調べたもの）
+	TechniqueInterface interface_of_stage;
 };
 
 /**

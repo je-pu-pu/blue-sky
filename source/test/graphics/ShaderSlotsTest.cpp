@@ -23,7 +23,7 @@ namespace fs = std::filesystem;
 namespace buffer = core::graphics::shader_slot::constant_buffer;
 namespace texture = core::graphics::shader_slot::texture;
 
-/// シェーダーでの名前 → C++ の番号。post_effect/ は、同じ名前で別の番号を使う
+/// シェーダーでの名前 → C++ の番号
 const std::map< std::string, int > BUFFERS =
 {
 	{ "GameConstantBuffer",				buffer::GAME },
@@ -35,10 +35,7 @@ const std::map< std::string, int > BUFFERS =
 	{ "ObjectInstanceConstantBuffer",	buffer::OBJECT_INSTANCE_OFFSET },
 	{ "StrokeConstantBuffer",			buffer::BRUSH },
 	{ "HumanTouchConstantBuffer",		buffer::BRUSH },
-	{ "BoxSurfaceConstantBuffer",		buffer::EFFECT },
-	{ "HaloConstantBuffer",				buffer::EFFECT },
-	{ "ParticleEffectConstantBuffer",	buffer::EFFECT },
-	{ "UnicolorConstantBuffer",			buffer::EFFECT },
+	{ "Material",						buffer::MATERIAL },
 	{ "ShadowMapConstantBuffer",		buffer::SHADOW_MAP },
 	{ "SunShadowConstantBuffer",		buffer::SUN_SHADOW },
 	{ "SpriteConstantBuffer",			buffer::SPRITE },
@@ -55,7 +52,7 @@ const std::map< std::string, unsigned int > TEXTURES =
 	{ "shadow_texture",				texture::SHADOW_MAP },
 	{ "pen_texture",				texture::PEN },
 	{ "paper_texture",				texture::PAPER },
-	{ "matcap_texture",				texture::MATCAP },
+	{ "matcap_texture",				texture::COLOR },
 	{ "normal_texture",				texture::NORMAL },
 	{ "sun_shadow_near_texture",	texture::SUN_SHADOW_NEAR },
 	{ "sun_shadow_whole_texture",	texture::SUN_SHADOW_WHOLE },
@@ -106,12 +103,6 @@ TEST( ShaderSlotsTest, ConstantBuffersMatchTheShaders )
 	for_each_register( [&] ( const std::string& file, const std::string& name, char kind, int number )
 	{
 		if ( kind != 'b' ) { return; }
-
-		if ( file.rfind( "post_effect/", 0 ) == 0 )
-		{
-			EXPECT_EQ( number, buffer::POST_EFFECT ) << file << " : " << name;
-			return;
-		}
 
 		const auto i = BUFFERS.find( name );
 		ASSERT_NE( i, BUFFERS.end() ) << file << " : " << name << " が、表に無い";

@@ -82,12 +82,14 @@ public:
 	template< typename Type, typename ... Args > Type* create_shader( Args ... args ) { return shader_manager_.create< Type >( this, args ... ); }
 	template< typename Type, typename ... Args > Type* create_named_shader( const char_t* name, Args ... args ) { return shader_manager_.create_named< Type >( name, this, args ... ); }
 	template< typename Type=Shader > Type* get_shader( const char_t* name ) { return shader_manager_.get< Type >( name ); }
+	const Shader* find_shader( const char_t* name ) const { return shader_manager_.get_handle( name ).get(); }	///< 描くだけで、値を変えないとき
 
 	/// 名前のシェーダーのハンドル（無ければ空）・ハンドルから引く（解放済み・空なら nullptr）。シェーダーを長く持つ側はハンドルを持つ
 	ShaderHandle get_shader_handle( const char_t* name ) const { return shader_manager_.get_handle( name ); }
 	Shader* resolve_shader( ShaderHandle h ) const { return h.get(); }
 	ShaderHandle get_shader_handle_of( const Shader* s ) const { return shader_manager_.handle_of( s ); }	///< 管理しているシェーダー（clone_shader の結果など）のハンドル
 	Shader* clone_shader( const Shader* s ) { Shader* s2 = s->clone(); shader_manager_.add( s2 ); return s2; }
+	void destroy_shader( Shader* s ) { shader_manager_.release( s ); }	///< clone_shader・create_shader で作ったシェーダーを、使い終わったら解放する（フレームの終わりに行う）
 
 	const ShaderManager::ResourceList& get_shader_list() const { return shader_manager_.get_resource_list(); }
 

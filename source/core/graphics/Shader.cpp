@@ -2,13 +2,30 @@
 #include <common/exception.h>
 #include <common/serialize.h>
 #include <imgui.h>
+
+#include <algorithm>
+#include <cmath>
 #include <string>
 
+#include <core/graphics/Mesh.h>
+#include <core/graphics/Model.h>
 #include <core/graphics/Texture.h>
 #include <portable-file-dialogs.h>
 
 namespace core::graphics
 {
+
+void Shader::render_model( const Model* model ) const
+{
+	const auto* mesh = model->get_mesh();
+
+	mesh->bind();
+
+	for ( uint_t n = 0; n < mesh->get_rendering_vertex_group_count(); n++ )
+	{
+		render( mesh, n );
+	}
+}
 
 /**
  * シェーダーのパラメーターを操作するための GUI を描画する
@@ -17,55 +34,33 @@ void Shader::render_parameter_gui()
 {
 	ImGui::Begin( get_name() );
 
-	if ( get_parameter_info_list() )
+	for ( const auto& p : get_parameter_list() )
 	{
-		for ( const auto& p : * get_parameter_info_list() )
+		const char* name = p.name.c_str();
+
+		// 値の大きさに合わせて動く幅を決める（0.001 くらいの値も、100 くらいの値も合わせられるように）
+		const auto get_speed = [] ( float_t value ) { return std::max( std::abs( value ), 0.01f ) * 0.01f; };
+
+		if ( p.is_int )
 		{
-			const auto step = ( p.min == std::numeric_limits< float_t >::lowest() || p.max == std::numeric_limits< float_t >::max() ) ? 0.1f : ( p.max - p.min ) * 0.001f;
-
-			const auto format = string_t( "%f" );
-
-			switch ( p.type )
-			{
-				case ParameterType::INT:
-				{
-					auto n = get_int( p.name.c_str() );
-					if ( ImGui::DragInt( p.name.c_str(), & n, 1, static_cast< int >( p.min ), static_cast< int >( p.max ) ) )
-					{
-						set_int( p.name.c_str(), n );
-					}
-					break;
-				}
-				case ParameterType::FLOAT:
-				{
-					auto f = get_float( p.name.c_str() );
-					if ( ImGui::DragFloat( p.name.c_str(), & f, step, p.min, p.max, format.c_str() ) )
-					{
-						set_float( p.name.c_str(), f );
-					}
-					break;
-				}
-				case ParameterType::VECTOR:
-				{
-					auto v = get_vector( p.name.c_str() );
-					if ( ImGui::DragFloat3( p.name.c_str(), reinterpret_cast< float* >( & v ), step, p.min, p.max, format.c_str() ) )
-					{
-						set_vector( p.name.c_str(), v );
-					}
-					break;
-				}
-				case ParameterType::COLOR:
-				{
-					auto c = get_color( p.name.c_str() );
-					if ( ImGui::ColorEdit4( p.name.c_str(), reinterpret_cast< float* >( & c ) ) )
-					{
-						set_color( p.name.c_str(), c );
-					}
-					break;
-				}
-				default:
-					COMMON_THROW_EXCEPTION_MESSAGE( "Shader::render_parameter_gui() ParameterType not handled." );
-			}
+			auto n = get_int( name );
+			if ( ImGui::DragInt( name, & n ) ) { set_int( name, n ); }
+		}
+		else if ( p.component_count == 1 )
+		{
+			auto f = get_float( name );
+			if ( ImGui::DragFloat( name, & f, get_speed( f ), 0.f, 0.f, "%.5f" ) ) { set_float( name, f ); }
+		}
+		else if ( p.component_count == 4 )
+		{
+			auto c = get_color( name );
+			if ( ImGui::ColorEdit4( name, & c.r() ) ) { set_color( name, c ); }
+		}
+		else
+		{
+			const auto v = get_vector( name );
+			float_t values[] = { v.x(), v.y(), v.z() };
+			if ( ImGui::DragScalarN( name, ImGuiDataType_Float, values, p.component_count, 0.01f ) ) { set_vector( name, Vector( values[ 0 ], values[ 1 ], values[ 2 ] ) ); }
 		}
 	}
 

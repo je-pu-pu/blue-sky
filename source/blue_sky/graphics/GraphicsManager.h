@@ -57,11 +57,6 @@ namespace blue_sky::graphics
 	class ObjFileLoader;
 	class FbxFileLoader;
 
-	namespace shader
-	{
-		class BaseShadowMapShader;
-	}
-
 /**
  * グラフィック管理クラス
  *
@@ -92,15 +87,12 @@ public:
 	using TransformComponent			= core::ecs::TransformComponent;
 	using CameraComponent				= core::ecs::CameraComponent;
 	
-	using BaseShadowMapShader			= graphics::shader::BaseShadowMapShader;
 	
 private:
 	std::unique_ptr< Model >	screen_color_rectangle_;	///< 画面全体に色を重ねる矩形（fader のシェーダー。render_screen_color で描く）
 	std::unique_ptr< Model >	post_effect_rectangle_;		///< ポストエフェクトレンダリング用矩形
 
 	mutable std::unique_ptr< ShadowMap >					shadow_map_;
-	BaseShadowMapShader*									shadow_map_shader_ = nullptr;
-	BaseShadowMapShader*									shadow_map_skin_shader_ = nullptr;
 
 	/// 紙テクスチャ（ハンドルで持つ。アンロードされたら描画で使わない。以前は生ポインタで、アンロード後に無効な参照になり得た）
 	std::vector< TextureManager::WeakHandle >	paper_texture_list_;
@@ -165,13 +157,12 @@ protected:
 
 	// setup_default_shaders の中身（この順に呼ぶ）
 	void create_default_shaders();
-	void select_shadow_map_shaders();
 	void setup_screen_rectangles();
 
 	void update_constant_buffers() const;
 
-	void render_shadow_map( const BaseShadowMapShader* , bool ) const;
-	void render_shadow_map_instances( const BaseShadowMapShader*, const core::graphics::ObjectInstanceBuffer&, const ecs::ObjectRenderDataSystem&, int level ) const;
+	void render_shadow_map( const Shader*, bool ) const;
+	void render_shadow_map_instances( const Shader*, const core::graphics::ObjectInstanceBuffer&, const ecs::ObjectRenderDataSystem&, int level ) const;
 
 	void render_debug_axis_for_bones( const core::Transform&, const core::animation::AnimationPlayer&, const Model* ) const;
 	virtual void render_debug_axis_model() const = 0;
@@ -247,9 +238,6 @@ public:
 
 	/// clone_model で複製したモデルを解放する（作った側が、使い終わったときに呼ぶ。シェーダーは解放しないので、複製したシェーダーは destroy_shader で別に解放する。解放はフレームの終わり）
 	void release_model( Model* model ) { model_manager_.release( model ); }
-
-	/// create_shader で作ったシェーダーを解放する（作った側が、使い終わったときに呼ぶ。解放はフレームの終わり）
-	void destroy_shader( Shader* shader ) { get_shader_manager().release( shader ); }
 
 	/**
 	 * 解放・差し替えを頼まれたリソースをまとめて解放する（GameMain がフレームの終わり（Present の後）とシーンの切り替えで呼ぶ）
@@ -348,6 +336,21 @@ public:
 
 	void set_paper_texture_type( int_t ) override;
 	void bind_paper_texture() const;
+
+	/// 読んだ technique ごとに、同じ名前の材質を作る（もうある名前は飛ばす）
+	void create_materials();
+
+	/// 描く側が毎回用意する共通の定数バッファ（ゲーム・カメラと光・線と紙・物体・骨）の番号か
+	bool is_shared_constant_buffer( int slot ) const;
+
+	/// 共通の定数バッファ。物体・骨は、今描いている物が持っていなければ nullptr
+	const ConstantBuffer* get_shared_constant_buffer( int slot ) const;
+
+	/// technique の頂点シェーダーが読む物に、ちょうど合う頂点の並び（無ければ nullptr）
+	virtual const InputLayout* find_input_layout( const EffectTechnique* ) const = 0;
+
+	/// 読んだ technique の名前（名前の順）
+	virtual std::vector< string_t > get_effect_technique_names() const = 0;
 
 	// RenderSettings
 	void set_sky_box( const char_t* ) override = 0;

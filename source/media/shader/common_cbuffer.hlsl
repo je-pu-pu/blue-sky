@@ -39,7 +39,7 @@ cbuffer BoneConstantBuffer : register( b5 )
     row_major matrix BoneMatrix[ MaxBones ];
 };
 
-cbuffer ShadowMapConstantBuffer : register( b10 )
+cbuffer ShadowMapConstantBuffer : register( b12 )
 {
     row_major matrix ShadowViewProjection[ ShadowMapCascadeLevels ];
 	float4 ShadowMapViewDepthPerCascadeLevel;

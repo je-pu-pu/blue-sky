@@ -1,12 +1,12 @@
 #include "pch.h"
 
 #include <core/graphics/Frustum.h>
+#include <core/graphics/Shader.h>
 #include <core/animation/SkinningAnimationSet.h>
 
 #include <blue_sky/ConstantBuffers.h>
 #include <blue_sky/graphics/Model.h>
 #include <blue_sky/graphics/Mesh.h>
-#include <blue_sky/graphics/shader/BaseShader.h>
 #include <blue_sky/ecs/system/ObjectRenderDataSystem.h>
 #include <blue_sky/ecs/component/ObjectRenderComponent.h>
 
@@ -52,24 +52,15 @@ public:
 };
 
 /// シェーダーの偽物（まとめて描けるかだけを決める）
-class FakeShader : public blue_sky::graphics::shader::BaseShader
+class FakeShader : public core::graphics::Shader
 {
 private:
 	bool can_instance_;
 
 public:
-	explicit FakeShader( bool can_instance ) : BaseShader( nullptr ), can_instance_( can_instance ) { }
+	explicit FakeShader( bool can_instance ) : can_instance_( can_instance ) { }
 
 	FakeShader* clone() const override { return new FakeShader( *this ); }
-	void reload() override { }
-
-	Texture* get_texture_at( uint_t ) override { return nullptr; }
-	const Texture* get_texture_at( uint_t ) const override { return nullptr; }
-	void set_texture_at( uint_t, Texture* ) override { }
-
-	void bind() const override { }
-	void render( const Mesh*, uint_t ) const override { }
-
 	bool can_render_object_instances() const override { return can_instance_; }
 };
 

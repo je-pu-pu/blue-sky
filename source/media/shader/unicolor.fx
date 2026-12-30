@@ -1,13 +1,13 @@
 #include "common.hlsl"
 
-cbuffer UnicolorConstantBuffer : register( b10 )
+cbuffer Material : register( b10 )
 {
-	float4 UnicolorObjectColor;
+	float4 color;
 };
 
 float4 ps_unicolor( COMMON_POS input ) : SV_Target
 {
-	 return UnicolorObjectColor;
+	 return color;
 }
 
 TECHNIQUE( unicolor, vs_common_wvp_pos_norm_uv_to_pos, ps_unicolor, Blend, WriteDepth, Default )
@@ -26,7 +26,7 @@ COMMON_POS_UV_COLOR vs_lit_unicolor( COMMON_POS_NORM_UV input )
 
 float4 ps_lit_unicolor( COMMON_POS_UV_COLOR input ) : SV_Target
 {
-	float4 c = UnicolorObjectColor;
+	float4 c = color;
 	c.rgb *= input.Color.rgb; // 単色 × 陰影
 	return c;
 }

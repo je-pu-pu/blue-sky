@@ -1,5 +1,7 @@
 #pragma once
 
+#include <core/graphics/ShaderStages.h>
+
 #include <cstddef>
 
 namespace core::graphics
@@ -45,6 +47,16 @@ public:
 	virtual void bind_to_cs() const = 0;
 	virtual void bind_to_gs() const = 0;
 	virtual void bind_to_ps() const = 0;
+
+	/// 指定した段階にだけ結ぶ
+	void bind( ShaderStages stages ) const
+	{
+		if ( stages & shader_stage::VS ) { bind_to_vs(); }
+		if ( stages & shader_stage::HS ) { bind_to_hs(); }
+		if ( stages & shader_stage::DS ) { bind_to_ds(); }
+		if ( stages & shader_stage::GS ) { bind_to_gs(); }
+		if ( stages & shader_stage::PS ) { bind_to_ps(); }
+	}
 
 	virtual void bind_to_all() const
 	{

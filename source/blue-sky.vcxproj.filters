@@ -425,6 +425,9 @@
     <ClCompile Include="blue_sky\graphics\Model.cpp">
       <Filter>blue_sky\graphics</Filter>
     </ClCompile>
+    <ClCompile Include="blue_sky\graphics\Material.cpp">
+      <Filter>blue_sky\graphics</Filter>
+    </ClCompile>
     <ClCompile Include="blue_sky\graphics\Ground.cpp">
       <Filter>blue_sky\graphics</Filter>
     </ClCompile>
@@ -776,15 +779,6 @@
     <ClInclude Include="blue_sky\graphics\CoherentNoise.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\LitInstancedShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\VelocityShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\post_effect\RecolorShader.h">
-      <Filter>blue_sky\graphics\shader\post_effect</Filter>
-    </ClInclude>
     <ClInclude Include="core\graphics\InstanceBuffer.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
@@ -805,9 +799,6 @@
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\component\chase\ItemPoweredComponent.h">
       <Filter>blue_sky\ecs\component\chase</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\HaloShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\HaloRenderSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
@@ -1157,9 +1148,6 @@
     <ClInclude Include="core\sound\SampleRateStepper.h">
       <Filter>core\sound</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\AllShaders.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="core\graphics\RenderTargetTextureOptions.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
@@ -1452,19 +1440,13 @@
     <ClInclude Include="blue_sky\graphics\Canvas2D.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\BaseShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\FlatShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\BypassShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\MatcapShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="blue_sky\graphics\Model.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\NullShader.h">
+      <Filter>blue_sky\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="blue_sky\graphics\Material.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\graphics\Mesh.h">
@@ -1500,26 +1482,8 @@
     <ClInclude Include="blue_sky\graphics\Direct3D11\MeshBuffer.h">
       <Filter>blue_sky\graphics\Direct3D11</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\TessellationMatcapShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\SkyBoxShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\ShadowMapShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\GroundShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="blue_sky\graphics\Ground.h">
       <Filter>blue_sky\graphics</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\FaderShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\DebugShadowMapTextureShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
     <ClInclude Include="core\graphics\ShadowMap.h">
       <Filter>core\graphics</Filter>
@@ -1587,9 +1551,6 @@
     <ClInclude Include="blue_sky\CityGenerator.h">
       <Filter>blue_sky</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\NullShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="core\graphics\Direct3D11\Axis.h">
       <Filter>core\graphics\Direct3D11</Filter>
     </ClInclude>
@@ -1610,9 +1571,6 @@
     </ClInclude>
     <ClInclude Include="core\graphics\Direct3D11\Texture.h">
       <Filter>core\graphics\Direct3D11\Texture</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\post_effect\DefaultShader.h">
-      <Filter>blue_sky\graphics\shader\post_effect</Filter>
     </ClInclude>
     <ClInclude Include="core\ResourceHandle.h">
       <Filter>core</Filter>
@@ -1687,6 +1645,9 @@
       <Filter>core\graphics</Filter>
     </ClInclude>
     <ClInclude Include="core\graphics\ShaderSlots.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="core\graphics\ShaderStages.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
     <ClInclude Include="core\graphics\RenderTargetScope.h">
@@ -1830,15 +1791,6 @@
     <ClInclude Include="core\ecs\component\TransformComponent.h">
       <Filter>core\ecs\component</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\UnicolorShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\BoxSurfaceShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\ParticleEffectShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\TransformTestScene.h">
       <Filter>Scene</Filter>
     </ClInclude>
@@ -1896,35 +1848,19 @@
     <ClInclude Include="blue_sky\graphics\StyleLab.h">
       <Filter>blue_sky\graphics</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\post_effect\StyleShader.h">
-      <Filter>blue_sky\graphics\shader\post_effect</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\NormalDepthShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\post_effect\HandDrawingShader.h">
-      <Filter>blue_sky\graphics\shader\post_effect</Filter>
-    </ClInclude>
     <ClInclude Include="core\graphics\PixelFormat.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
     <ClInclude Include="core\graphics\DynamicPointList.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\post_effect\NoiseShader.h">
-      <Filter>blue_sky\graphics\shader\post_effect</Filter>
-    </ClInclude>
     <ClInclude Include="Scene\GeometryShaderCanvasTestScene.h">
       <Filter>Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\Shader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
     <ClInclude Include="core\Logger.h">
       <Filter>core</Filter>
     </ClInclude>
     <ClInclude Include="core\math\DirectXMath\Quaternion.h" />
-    <ClInclude Include="blue_sky\graphics\shader\PointSpriteShader.h" />
     <ClInclude Include="core\graphics\Direct3D11\VertexBuffer.h" />
     <ClInclude Include="core\graphics\Direct3D11\GpuTimer.h" />
     <ClInclude Include="core\graphics\VertexBuffer.h" />
@@ -1987,9 +1923,6 @@
     </ClInclude>
     <ClInclude Include="Scene\MusicGamePrototypeScene.h">
       <Filter>Scene</Filter>
-    </ClInclude>
-    <ClInclude Include="blue_sky\graphics\shader\LitShader.h">
-      <Filter>blue_sky\graphics\shader</Filter>
     </ClInclude>
     <ClInclude Include="blue_sky\ecs\system\BalloonSystem.h">
       <Filter>blue_sky\ecs\system</Filter>
@@ -2391,9 +2324,6 @@
     <Filter Include="blue_sky\graphics\Direct3D11">
       <UniqueIdentifier>{c1bbd01d-b5de-4bf4-8fe6-adf2edb9deca}</UniqueIdentifier>
     </Filter>
-    <Filter Include="blue_sky\graphics\shader">
-      <UniqueIdentifier>{6f16dafe-0a4b-48c1-9a58-12e03be01ca2}</UniqueIdentifier>
-    </Filter>
     <Filter Include="blue_sky\graphics\FileLoader">
       <UniqueIdentifier>{3a0c4342-cd36-41d4-ab0e-68f5b559d1e4}</UniqueIdentifier>
     </Filter>
@@ -2426,9 +2356,6 @@
     </Filter>
     <Filter Include="core\graphics\Direct3D11\Texture">
       <UniqueIdentifier>{1587694f-e22c-4cf0-93f5-b16af1ddac1a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="blue_sky\graphics\shader\post_effect">
-      <UniqueIdentifier>{48d85982-504f-440b-85d7-917d351d7b7d}</UniqueIdentifier>
     </Filter>
     <Filter Include="media\shader\post_effect">
       <UniqueIdentifier>{9a23cbef-d0d5-4583-9292-4739d4b69c1c}</UniqueIdentifier>

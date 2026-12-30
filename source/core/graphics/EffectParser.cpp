@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <memory>
 #include <set>
 
 namespace core::graphics::effect
@@ -19,7 +20,11 @@ struct Token
 	std::string text;
 	size_t begin;		///< ソース上の位置
 	size_t end;
-	std::string location;	///< ファイル名(行)
+	std::shared_ptr< const std::string > file;	///< ファイル名（同じファイルの字句で共有する）
+	int line = 0;
+
+	/// ファイル名(行)。誤りを知らせるときだけ作る（字句ごとに作っておくと、読み込みの時間のほとんどを使っていた）
+	std::string location() const { return ( file ? * file : "effect" ) + "(" + std::to_string( line ) + ")"; }
 };
 
 bool is_ident_start( char c ) { return std::isalpha( static_cast< unsigned char >( c ) ) || c == '_'; }
@@ -35,11 +40,9 @@ std::vector< Token > tokenize( const std::string& s )
 {
 	std::vector< Token > tokens;
 
-	std::string file;
+	std::shared_ptr< const std::string > file;
 	int line = 1;
 	bool line_start = true;
-
-	auto location = [&] () { return ( file.empty() ? std::string( "effect" ) : file ) + "(" + std::to_string( line ) + ")"; };
 
 	size_t i = 0;
 
@@ -89,7 +92,7 @@ std::vector< Token > tokenize( const std::string& s )
 
 				if ( q2 != std::string::npos )
 				{
-					file = directive.substr( q1 + 1, q2 - q1 - 1 );
+					file = std::make_shared< const std::string >( directive.substr( q1 + 1, q2 - q1 - 1 ) );
 				}
 
 				line = n - 1;	// 次の行が n 行目
@@ -128,7 +131,7 @@ std::vector< Token > tokenize( const std::string& s )
 			continue;
 		}
 
-		Token t { Token::Type::PUNCT, std::string(), i, i, location() };
+		Token t { Token::Type::PUNCT, std::string(), i, i, file, line };
 
 		if ( is_ident_start( c ) )
 		{
@@ -304,15 +307,15 @@ public:
 private:
 	const Token& peek( size_t offset = 0 ) const
 	{
-		static const Token END { Token::Type::PUNCT, std::string(), 0, 0, std::string() };
+		static const Token END { Token::Type::PUNCT, std::string(), 0, 0, nullptr, 0 };
 
 		return pos_ + offset < tokens_.size() ? tokens_[ pos_ + offset ] : END;
 	}
 
 	bool at_end() const { return pos_ >= tokens_.size(); }
 
-	void warning( const Token& t, const std::string& message ) { result_.warnings.push_back( t.location + ": " + message ); }
-	void error( const Token& t, const std::string& message ) { result_.errors.push_back( t.location + ": " + message ); }
+	void warning( const Token& t, const std::string& message ) { result_.warnings.push_back( t.location() + ": " + message ); }
+	void error( const Token& t, const std::string& message ) { result_.errors.push_back( t.location() + ": " + message ); }
 
 	static std::optional< StateKind > state_kind_of( const std::string& s )
 	{
@@ -780,7 +783,7 @@ private:
 		StateBlockDesc block;
 		block.kind = kind;
 		block.name = tokens_[ pos_ + 1 ].text;
-		block.location = keyword.location;
+		block.location = keyword.location();
 
 		const size_t open = pos_ + 2;
 		const size_t close = find_close( open );
@@ -842,7 +845,7 @@ private:
 		const Token& head = tokens_[ first ];
 
 		StateAssignment a;
-		a.location = head.location;
+		a.location = head.location();
 
 		size_t eq = first + 1;
 

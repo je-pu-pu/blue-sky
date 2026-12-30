@@ -380,7 +380,7 @@ struct Effect::LoadingShader
 struct Effect::LoadingFile
 {
 	std::string path;
-	std::string source_key;
+	std::string source_key;									///< include と #define を展開した全文のハッシュ
 	effect::ParseResult parsed;
 	std::map< std::string, LoadingShader > shader_item_list;	///< 同じシェーダーはパス同士で共有する
 	std::string error;										///< 空でなければ失敗
@@ -431,7 +431,7 @@ void Effect::prepare( LoadingFile& file ) const
 bool Effect::compile( LoadingShader& item, const LoadingFile& file ) const
 {
 	const std::string option = std::to_string( D3D_COMPILER_VERSION ) + ":" + std::to_string( COMPILE_FLAGS );
-	const std::string key = ShaderCache::make_key( { file.parsed.shader_source, file.path, item.ref.entry_point, item.ref.profile, option } );
+	const std::string key = ShaderCache::make_key( { file.source_key, file.path, item.ref.entry_point, item.ref.profile, option } );
 
 	item.code = cache_.load( key );
 

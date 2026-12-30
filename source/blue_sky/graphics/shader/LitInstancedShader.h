@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/graphics/shader/BaseShader.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/Mesh.h>
 #include <core/graphics/InstanceBuffer.h>
 
@@ -48,7 +49,7 @@ public:
 		// インスタンシングではオブジェクト定数バッファは使用しない
 		// (ワールド行列はStructuredBufferから読み込む)
 
-		bind_texture_to_ps( texture_, 0 );
+		bind_texture_to_ps( texture_, core::graphics::shader_slot::texture::COLOR );
 
 		get_graphics_manager()->bind_paper_texture();
 	}

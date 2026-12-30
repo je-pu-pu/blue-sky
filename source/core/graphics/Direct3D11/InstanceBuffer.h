@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/graphics/InstanceBuffer.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/Direct3D11/Direct3D11.h>
 #include <vector>
 
@@ -16,7 +17,6 @@ class InstanceBuffer : public core::graphics::InstanceBuffer
 {
 public:
 	static constexpr size_t INITIAL_CAPACITY = 1024;	///< 初めの大きさ。足りなければ update が広げる
-	static constexpr int SLOT = 10; // t10 に対応
 
 private:
 	Direct3D11* direct_3d_;		///< バッファを作る・更新する先（作り手が渡す。以前は Direct3D11 の get_instance() から取っていた）
@@ -105,7 +105,7 @@ public:
 	 */
 	void bind_to_vs() const override
 	{
-		direct_3d_->getImmediateContext()->VSSetShaderResources( SLOT, 1, &srv_ );
+		direct_3d_->getImmediateContext()->VSSetShaderResources( shader_slot::texture::INSTANCE, 1, &srv_ );
 	}
 
 	/**
@@ -114,7 +114,7 @@ public:
 	void unbind_from_vs() const override
 	{
 		ID3D11ShaderResourceView* null_srv = nullptr;
-		direct_3d_->getImmediateContext()->VSSetShaderResources( SLOT, 1, &null_srv );
+		direct_3d_->getImmediateContext()->VSSetShaderResources( shader_slot::texture::INSTANCE, 1, &null_srv );
 	}
 
 	/**

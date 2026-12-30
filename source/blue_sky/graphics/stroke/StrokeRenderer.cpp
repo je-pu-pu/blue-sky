@@ -26,7 +26,7 @@ constexpr std::size_t MAX_SCALED_STROKE_COUNT = 300000;
 
 StrokeRenderer::StrokeRenderer( GraphicsManager* graphics_manager )
 	: graphics_manager_( graphics_manager )
-	, constant_buffer_( std::make_unique< ConstantBufferTyped< StrokeConstantBufferData, 7 > >( graphics_manager->create_constant_buffer( sizeof( StrokeConstantBufferData ), 7 ) ) )
+	, constant_buffer_( std::make_unique< ConstantBufferTyped< StrokeConstantBufferData, core::graphics::shader_slot::constant_buffer::BRUSH > >( graphics_manager->create_constant_buffer( sizeof( StrokeConstantBufferData ), core::graphics::shader_slot::constant_buffer::BRUSH ) ) )
 	, builder_( std::max( 1u, std::thread::hardware_concurrency() / 2 ) )	// ゲームと音のために、半分は空けておく
 {
 
@@ -341,10 +341,10 @@ void StrokeRenderer::render( StyleObjects& objects, const core::graphics::Textur
 		constant_buffer_->bind_to_all();
 		graphics_manager_->get_frame_drawing_render_data()->bind_to_all();	// 音の強さ（DrawingAccent）を読む
 
-		color->bind_to_vs( 0 );
-		color->bind_to_ps( 0 );
-		normal_depth->bind_to_vs( 1 );
-		normal_depth->bind_to_ps( 1 );
+		color->bind_to_vs( core::graphics::shader_slot::texture::COLOR );
+		color->bind_to_ps( core::graphics::shader_slot::texture::COLOR );
+		normal_depth->bind_to_vs( core::graphics::shader_slot::texture::BRUSH_NORMAL_DEPTH );
+		normal_depth->bind_to_ps( core::graphics::shader_slot::texture::BRUSH_NORMAL_DEPTH );
 
 		const core::graphics::ConstantBuffer* bound = nullptr;
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/graphics/ObjectLayer.h>
+#include <core/graphics/ShaderSlots.h>
 #include <blue_sky/type.h>
 #include <blue_sky/graphics/stroke/HandCamera.h>
 #include <blue_sky/graphics/stroke/StrokeBuilder.h>
@@ -100,7 +101,7 @@ private:
 	GraphicsManager* graphics_manager_;
 	using StrokeMeshKey = std::pair< const Mesh*, std::array< float_t, 3 > >;	///< 形と、筆を作った大きさ
 	std::map< StrokeMeshKey, StrokeMesh > stroke_meshes_;
-	std::unique_ptr< ConstantBufferTyped< StrokeConstantBufferData, 7 > > constant_buffer_;
+	std::unique_ptr< ConstantBufferTyped< StrokeConstantBufferData, core::graphics::shader_slot::constant_buffer::BRUSH > > constant_buffer_;
 
 	StrokeConstantBufferData data_;
 	Matrix last_view_;					///< 前のフレームのビュー行列（水彩の絵の具を引き寄せる）

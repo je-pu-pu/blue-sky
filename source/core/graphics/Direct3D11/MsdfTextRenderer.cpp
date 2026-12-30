@@ -6,6 +6,7 @@
 #include <core/graphics/Direct3D11/EffectPass.h>
 #include <common/string.h>
 #include <algorithm>
+#include <core/graphics/ShaderSlots.h>
 
 namespace core::graphics {
 
@@ -478,9 +479,9 @@ void MsdfTextRenderer::flush()
 		// 重要: apply() の後にテクスチャをバインドすること
 		// apply() がシェーダーリソースのステートをリセットするため
 		auto* srv = atlas_->get_view();
-		context->PSSetShaderResources( 0, 1, &srv );
+		context->PSSetShaderResources( shader_slot::texture::COLOR, 1, &srv );
 
-		// 定数バッファをバインド: MSDF パラメータ (PS slot 3)、射影行列 (VS slot 13)
+		// 定数バッファをバインド: MSDF パラメータ (PS)、射影行列 (VS)
 		msdf_constant_buffer_->bind_to_ps();
 		transform_constant_buffer_->bind_to_vs();
 

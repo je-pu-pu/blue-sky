@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/graphics/ObjectInstanceBuffer.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/Direct3D11/Direct3D11.h>
 #include <core/graphics/Direct3D11/ConstantBuffer.h>
 
@@ -20,9 +21,6 @@ namespace core::graphics::direct_3d_11
 class ObjectInstanceBuffer : public core::graphics::ObjectInstanceBuffer
 {
 public:
-	static constexpr UINT InstanceSlot = 11;		///< 物体の定数の表（object_instance.hlsl の ObjectInstances）
-	static constexpr UINT IndexSlot = 12;			///< 番号の表（ObjectInstanceIndices）
-	static constexpr UINT OffsetSlot = 6;			///< まとめの先頭の位置（ObjectInstanceConstantBuffer）
 
 	static_assert( sizeof( Data ) == 144, "物体の定数の並びは、シェーダーの ObjectInstanceData（144 バイト）と同じにする" );
 
@@ -130,10 +128,10 @@ public:
 		auto* context = direct_3d_->getImmediateContext();
 
 		ID3D11Buffer* constant_buffer = offset_buffer_.Get();
-		context->VSSetConstantBuffers( OffsetSlot, 1, & constant_buffer );
+		context->VSSetConstantBuffers( shader_slot::constant_buffer::OBJECT_INSTANCE_OFFSET, 1, & constant_buffer );
 
 		ID3D11ShaderResourceView* views[] = { instances_.view.Get(), indices_.view.Get() };
-		context->VSSetShaderResources( InstanceSlot, 2, views );
+		context->VSSetShaderResources( shader_slot::texture::OBJECT_INSTANCE, 2, views );
 	}
 
 }; // class ObjectInstanceBuffer

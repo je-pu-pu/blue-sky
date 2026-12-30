@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Texture.h"
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/ConstantBufferWithData.h>
 #include <core/graphics/ShadowMap.h>
 #include <d3d11.h>
@@ -30,9 +31,7 @@ public:
 		float_t view_depth_per_cascade_level[ 4 ] = { 0.f };
 	};
 
-	using ConstantBuffer = core::graphics::ConstantBufferWithData< ConstantBufferData, 10 >;
-
-	static const int shader_resource_view_slot_ = 1;		/// !!!!!!!!!!!
+	using ConstantBuffer = core::graphics::ConstantBufferWithData< ConstantBufferData, shader_slot::constant_buffer::SHADOW_MAP >;
 
 private:
 	Direct3D11*								direct_3d_;

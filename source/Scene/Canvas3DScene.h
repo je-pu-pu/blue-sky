@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Scene.h"
+#include <core/graphics/ShaderSlots.h>
 
 #include <blue_sky/graphics/stroke/HumanTouch.h>
 
@@ -36,7 +37,7 @@ public:
 	};
 
 private:
-	std::unique_ptr< ConstantBufferTyped< ConstantBufferData, 7 > > constant_buffer_;
+	std::unique_ptr< ConstantBufferTyped< ConstantBufferData, core::graphics::shader_slot::constant_buffer::BRUSH > > constant_buffer_;
 	std::unique_ptr< core::graphics::VertexBuffer > vertex_buffer_;
 	std::size_t vertex_buffer_size_ = 0;	///< 頂点バッファに置ける区間の数
 

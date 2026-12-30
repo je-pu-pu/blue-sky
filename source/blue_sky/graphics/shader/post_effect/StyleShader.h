@@ -12,7 +12,7 @@ namespace blue_sky::graphics::shader::post_effect
  * 並びは style.hlsl の StyleConstantBuffer と同じにする（float 22 個）。
  * 既定の値は鉛筆のもの。表現ごとの値は StyleLab::set_mode が入れる
  */
-class StyleShader : public Shader< StyleShader, 0 >
+class StyleShader : public Shader< StyleShader, core::graphics::shader_slot::constant_buffer::POST_EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

@@ -46,7 +46,7 @@ constexpr float_t CANVAS_HEIGHT = 480.f;
 
 Canvas3DScene::Canvas3DScene( GameMain& game_main )
 	: Scene( game_main )
-	, constant_buffer_( std::make_unique< ConstantBufferTyped< ConstantBufferData, 7 > >( get_graphics_manager()->create_constant_buffer( sizeof( ConstantBufferData ), 7 ) ) )
+	, constant_buffer_( std::make_unique< ConstantBufferTyped< ConstantBufferData, core::graphics::shader_slot::constant_buffer::BRUSH > >( get_graphics_manager()->create_constant_buffer( sizeof( ConstantBufferData ), core::graphics::shader_slot::constant_buffer::BRUSH ) ) )
 {
 	string_t model_name = get_stage_name();
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/graphics/shader/BaseShader.h>
+#include <core/graphics/ShaderSlots.h>
 
 namespace blue_sky::graphics::shader
 {
@@ -41,7 +42,7 @@ public:
 	void bind() const override
 	{
 		get_object_constant_buffer()->bind_to_ps();
-		bind_texture_to_ps( texture_, 0 );
+		bind_texture_to_ps( texture_, core::graphics::shader_slot::texture::COLOR );
 	}
 
 	void render( const Mesh* mesh, uint_t n ) const override

@@ -23,7 +23,7 @@ DepthTexture::DepthTexture( Direct3D11* direct_3d, uint_t size )
 DepthTexture::~DepthTexture()
 {
 	// 結んだままだと、使い終わった後も GPU のメモリに残る
-	for ( uint_t slot = 0; slot < Direct3D11::TEXTURE_SLOT_COUNT; ++slot )
+	for ( uint_t slot = 0; slot < shader_slot::texture::IMAGE_COUNT; ++slot )
 	{
 		com_ptr< ID3D11ShaderResourceView > bound;
 		direct_3d_->getImmediateContext()->PSGetShaderResources( slot, 1, & bound );

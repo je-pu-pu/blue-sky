@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/type.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/ConstantBufferWithData.h>
 
 namespace core
@@ -34,8 +35,8 @@ struct BoneConstantBufferData
 	}
 };
 
-using ObjectConstantBuffer			= core::graphics::ConstantBufferTyped< ObjectConstantBufferData, 2 >;
-using ObjectConstantBufferWithData	= core::graphics::ConstantBufferWithData< ObjectConstantBufferData, 2 >;
-using BoneConstantBuffer			= core::graphics::ConstantBufferTyped< BoneConstantBufferData, 5 >;
+using ObjectConstantBuffer			= core::graphics::ConstantBufferTyped< ObjectConstantBufferData, core::graphics::shader_slot::constant_buffer::OBJECT >;
+using ObjectConstantBufferWithData	= core::graphics::ConstantBufferWithData< ObjectConstantBufferData, core::graphics::shader_slot::constant_buffer::OBJECT >;
+using BoneConstantBuffer			= core::graphics::ConstantBufferTyped< BoneConstantBufferData, core::graphics::shader_slot::constant_buffer::BONE >;
 
 } // namespace core

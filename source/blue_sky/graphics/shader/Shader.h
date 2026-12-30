@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BaseShader.h"
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/ConstantBuffer.h>
 #include <common/enum_set.h>
 #include <map>
@@ -21,7 +22,7 @@ namespace blue_sky::graphics::shader
  * 定数バッファは使うかどうかに関わらず全ステージに結ぶ（必要なステージだけに結ぶと呼び出しは減るが、全シーンで FPS 60 が出ているので今は単純さを取る）。
  * テクスチャはピクセルシェーダーに結ぶ。ほかのステージで使うテクスチャは、各シェーダーの bind() で結ぶ（TessellationMatcapShader）
  */
-template< typename ShaderType, int Slot = 0 >
+template< typename ShaderType, int Slot = core::graphics::shader_slot::constant_buffer::GAME >
 class Shader : public BaseShader
 {
 public:

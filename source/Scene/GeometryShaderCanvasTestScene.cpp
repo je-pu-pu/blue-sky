@@ -24,6 +24,7 @@
 #include <sstream>
 #include <filesystem>
 #include <regex>
+#include <core/graphics/ShaderSlots.h>
 
 namespace blue_sky
 {
@@ -181,7 +182,7 @@ void GeometryShaderCanvasTestScene::render()
 
 		if ( const Texture* texture = resolve( texture_, "pen" ) )
 		{
-			texture->bind_to_ps( 1 );
+			texture->bind_to_ps( core::graphics::shader_slot::texture::PEN );
 		}
 
 		mesh_->bind();

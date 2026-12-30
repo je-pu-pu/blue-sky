@@ -1683,6 +1683,9 @@
     <ClInclude Include="core\graphics\ConstantBufferTyped.h">
       <Filter>core\graphics</Filter>
     </ClInclude>
+    <ClInclude Include="core\graphics\ShaderSlots.h">
+      <Filter>core\graphics</Filter>
+    </ClInclude>
     <ClInclude Include="core\graphics\ShaderResource.h">
       <Filter>core\graphics</Filter>
     </ClInclude>

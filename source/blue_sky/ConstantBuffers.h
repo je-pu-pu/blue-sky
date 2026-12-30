@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/type.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/ConstantBuffers.h>
 
 namespace blue_sky
@@ -49,9 +50,9 @@ struct FrameDrawingConstantBufferData
 using ObjectConstantBufferData		= core::ObjectConstantBufferData;
 using BoneConstantBufferData		= core::BoneConstantBufferData;
 
-using GameConstantBuffer			= core::graphics::ConstantBufferTyped< GameConstantBufferData, 0 >;
-using FrameConstantBuffer			= core::graphics::ConstantBufferWithData< FrameConstantBufferData, 1 >;
-using FrameDrawingConstantBuffer	= core::graphics::ConstantBufferWithData< FrameDrawingConstantBufferData, 4 >;
+using GameConstantBuffer			= core::graphics::ConstantBufferTyped< GameConstantBufferData, core::graphics::shader_slot::constant_buffer::GAME >;
+using FrameConstantBuffer			= core::graphics::ConstantBufferWithData< FrameConstantBufferData, core::graphics::shader_slot::constant_buffer::FRAME >;
+using FrameDrawingConstantBuffer	= core::graphics::ConstantBufferWithData< FrameDrawingConstantBufferData, core::graphics::shader_slot::constant_buffer::FRAME_DRAWING >;
 using ObjectConstantBuffer			= core::ObjectConstantBuffer;
 using ObjectConstantBufferWithData	= core::ObjectConstantBufferWithData;
 using BoneConstantBuffer			= core::BoneConstantBuffer;

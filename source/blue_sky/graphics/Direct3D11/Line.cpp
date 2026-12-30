@@ -10,6 +10,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <core/graphics/ShaderSlots.h>
 
 namespace blue_sky::graphics::direct_3d_11
 {
@@ -91,7 +92,7 @@ void Line::render_part( int part_count ) const
 
 	direct_3d_->getImmediateContext()->IASetPrimitiveTopology( D3D11_PRIMITIVE_TOPOLOGY_LINELIST );
 
-	texture->bind_to_ps( 0 );
+	texture->bind_to_ps( core::graphics::shader_slot::texture::COLOR );
 	// direct_3d_->bind_texture_to_ps( 0, texture_ );
 
 	// debug !!!
@@ -131,7 +132,7 @@ void Line::render_instanced( uint_t instance_count ) const
 
 	direct_3d_->getImmediateContext()->IASetPrimitiveTopology( D3D11_PRIMITIVE_TOPOLOGY_LINELIST );
 
-	texture->bind_to_ps( 0 );
+	texture->bind_to_ps( core::graphics::shader_slot::texture::COLOR );
 
 	direct_3d_->getImmediateContext()->DrawIndexedInstanced( static_cast< UINT >( index_size_ ), instance_count, 0, 0, 0 );
 

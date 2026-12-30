@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/DirectX.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/type.h>
 #include <core/graphics/Pixel2DSpace.h>
 
@@ -116,7 +117,6 @@ public:
 	void setup_sprite( const core::graphics::GraphicsManager* graphics_manager );
 
 	/// メッシュの頂点（位置 float3・法線 float3・UV float2）の中の UV の位置（バイト）。入力レイアウト "2d" が法線を読み飛ばすのに使う
-	static constexpr UINT TEXTURE_SLOT_COUNT = 10;		///< シェーダーがテクスチャに使う番号の数（t0〜t9。t10 より後は、物体ごとのデータの入れ物）
 
 	static constexpr UINT mesh_vertex_tex_coord_offset = sizeof( float ) * 6;
 

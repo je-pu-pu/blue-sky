@@ -10,7 +10,7 @@ namespace blue_sky::graphics::shader::post_effect
  * ノイズポストエフェクト用シェーダー
  *
  */
-class NoiseShader : public Shader< NoiseShader, 0 >
+class NoiseShader : public Shader< NoiseShader, core::graphics::shader_slot::constant_buffer::POST_EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <core/graphics/ShaderSlots.h>
 
 namespace blue_sky::graphics
 {
@@ -602,7 +603,7 @@ void GraphicsManager::bind_paper_texture() const
 {
 	if ( Texture* t = paper_texture_.get() )
 	{
-		t->bind_to_ps( 2 );
+		t->bind_to_ps( core::graphics::shader_slot::texture::PAPER );
 	}
 }
 

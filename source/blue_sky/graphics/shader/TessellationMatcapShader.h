@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/graphics/shader/BaseShader.h>
+#include <core/graphics/ShaderSlots.h>
 
 namespace blue_sky::graphics::shader
 {
@@ -77,15 +78,15 @@ public:
 		get_frame_constant_buffer()->bind_to_all();
 		get_frame_drawing_constant_buffer()->bind_to_all();
 		
-		if ( const auto* texture = displacement_texture_.get() ) { texture->bind_to_ds( 4 ); }
-		if ( const auto* texture = normal_texture_.get() ) { texture->bind_to_ps( 5 ); }
+		if ( const auto* texture = displacement_texture_.get() ) { texture->bind_to_ds( core::graphics::shader_slot::texture::DISPLACEMENT ); }
+		if ( const auto* texture = normal_texture_.get() ) { texture->bind_to_ps( core::graphics::shader_slot::texture::NORMAL ); }
 
 		get_object_constant_buffer()->bind_to_vs();
 		get_object_constant_buffer()->bind_to_ds();
 
 		get_object_constant_buffer()->bind_to_ps(); // for normal map + world
 
-		bind_texture_to_ps( get_texture_slot(), 3 );
+		bind_texture_to_ps( get_texture_slot(), core::graphics::shader_slot::texture::MATCAP );
 	}
 };
 
@@ -107,7 +108,7 @@ public:
 		get_object_constant_buffer()->bind_to_ds();
 		get_skining_constant_buffer()->bind_to_vs();
 
-		bind_texture_to_ps( get_texture_slot(), 3 );
+		bind_texture_to_ps( get_texture_slot(), core::graphics::shader_slot::texture::MATCAP );
 	}
 };
 

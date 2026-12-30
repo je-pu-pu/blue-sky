@@ -95,7 +95,7 @@ void Sprite::begin()
 void Sprite::end()
 {
 	flush();
-	direct_3d_->bind_texture_to_ps( 0, nullptr );
+	direct_3d_->bind_texture_to_ps( shader_slot::texture::COLOR, nullptr );
 }
 
 void Sprite::flush()
@@ -123,7 +123,7 @@ void Sprite::flush()
 
 		if ( pending_texture_ )
 		{
-			pending_texture_->bind_to_ps( 0 );
+			pending_texture_->bind_to_ps( shader_slot::texture::COLOR );
 		}
 
 		direct_3d_->getImmediateContext()->DrawIndexed( index_count, 0, 0 );

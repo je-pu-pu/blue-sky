@@ -13,7 +13,7 @@ namespace blue_sky::graphics::shader
  *
  * テクスチャは 0 番が横の面、1 番が上と下の面。両方を設定してから使う
  */
-class BoxSurfaceShader : public Shader< BoxSurfaceShader, 10 >
+class BoxSurfaceShader : public Shader< BoxSurfaceShader, core::graphics::shader_slot::constant_buffer::EFFECT >
 {
 private:
 	RenderSetting instanced_setting_;    ///< まとめて描く版

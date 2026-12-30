@@ -20,6 +20,7 @@
 #pragma once
 
 #include <core/graphics/TextRenderer.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/Msdf/MsdfFont.h>
 #include <core/graphics/Msdf/GlyphCache.h>
 #include <core/graphics/Direct3D11/GlyphAtlas.h>
@@ -65,7 +66,7 @@ public:
 	};
 
 	/**
-	 * @brief MSDF シェーダー用の定数バッファ（ピクセルシェーダー slot 3）
+	 * @brief MSDF シェーダー用の定数バッファ（ピクセルシェーダー）
 	 *
 	 * シェーダーが距離フィールドからテキスト/アウトラインを描画するために必要なパラメータ。
 	 */
@@ -79,7 +80,7 @@ public:
 	};
 
 	/**
-	 * @brief 射影変換用の定数バッファ（頂点シェーダー slot 13）
+	 * @brief 射影変換用の定数バッファ（頂点シェーダー）
 	 *
 	 * 正射影行列を格納し、NDC 座標でのクワッド描画に使用する。
 	 */
@@ -87,8 +88,8 @@ public:
 		Matrix transform;	///< 正射影行列
 	};
 
-	using MsdfConstantBuffer = ConstantBufferTyped< MsdfConstantBufferData, 3 >;		///< PS slot 3
-	using TransformConstantBuffer = ConstantBufferTyped< TransformConstantBufferData, 13 >;	///< VS slot 13
+	using MsdfConstantBuffer = ConstantBufferTyped< MsdfConstantBufferData, shader_slot::constant_buffer::TEXT >;
+	using TransformConstantBuffer = ConstantBufferTyped< TransformConstantBufferData, shader_slot::constant_buffer::SPRITE >;
 
 private:
 	direct_3d_11::Direct3D11* direct_3d_;	///< D3D11 デバイスラッパー（外部所有）

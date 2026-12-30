@@ -11,7 +11,7 @@ namespace blue_sky::graphics::shader
  * 単色でテクスチャも持たないシェーダー
  *
  */
-class UnicolorShader : public Shader< UnicolorShader, 10 >
+class UnicolorShader : public Shader< UnicolorShader, core::graphics::shader_slot::constant_buffer::EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = { { ParameterType::COLOR, "color" } };

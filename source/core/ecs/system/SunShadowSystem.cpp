@@ -5,6 +5,7 @@
 #include <core/graphics/GraphicsManager.h>
 #include <core/graphics/Mesh.h>
 #include <core/graphics/Model.h>
+#include <core/graphics/ShaderSlots.h>
 
 namespace core::ecs
 {
@@ -13,8 +14,7 @@ namespace
 {
 
 // sun_shadow.hlsl の register と同じ番号
-constexpr int constant_buffer_slot = 11;
-constexpr uint_t near_texture_slot = 8, whole_texture_slot = 9;
+namespace slot = core::graphics::shader_slot;
 
 } // namespace
 
@@ -24,7 +24,7 @@ SunShadowSystem::SunShadowSystem( core::graphics::GraphicsManager* graphics_mana
 	, upper_( upper )
 	, near_texture_( graphics_manager->create_depth_texture( near_size ) )
 	, whole_texture_( graphics_manager->create_depth_texture( whole_size ) )
-	, constant_buffer_( graphics_manager->create_constant_buffer( sizeof( ConstantBufferData ), constant_buffer_slot ) )
+	, constant_buffer_( graphics_manager->create_constant_buffer( sizeof( ConstantBufferData ), slot::constant_buffer::SUN_SHADOW ) )
 	, instance_buffer_( graphics_manager->create_instance_buffer() )
 {
 }
@@ -64,8 +64,8 @@ void SunShadowSystem::update()
 
 	constant_buffer_->update( & data );
 	constant_buffer_->bind_to_ps();
-	near_texture_->bind_to_ps( near_texture_slot );
-	whole_texture_->bind_to_ps( whole_texture_slot );
+	near_texture_->bind_to_ps( slot::texture::SUN_SHADOW_NEAR );
+	whole_texture_->bind_to_ps( slot::texture::SUN_SHADOW_WHOLE );
 }
 
 void SunShadowSystem::render( core::graphics::DepthTexture& texture, const core::graphics::SunView& view, bool is_static_only )

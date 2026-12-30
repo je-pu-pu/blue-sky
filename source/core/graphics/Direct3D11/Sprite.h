@@ -1,6 +1,7 @@
 #pragma once
 
 #include <core/graphics/Sprite.h>
+#include <core/graphics/ShaderSlots.h>
 #include <d3d11.h>
 #include <memory>
 #include <vector>
@@ -49,7 +50,7 @@ public:
 		Matrix transform;
 	};
 
-	using ConstantBuffer = core::graphics::ConstantBufferTyped< ConstantBufferData, 13 >;
+	using ConstantBuffer = core::graphics::ConstantBufferTyped< ConstantBufferData, shader_slot::constant_buffer::SPRITE >;
 
 	static const DXGI_FORMAT IndexBufferFormat = DXGI_FORMAT_R16_UINT;
 

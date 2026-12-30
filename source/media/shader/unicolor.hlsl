@@ -1,4 +1,4 @@
-cbuffer GameConstantBuffer : register( b10 )
+cbuffer UnicolorConstantBuffer : register( b10 )
 {
 	float4 UnicolorObjectColor;
 };

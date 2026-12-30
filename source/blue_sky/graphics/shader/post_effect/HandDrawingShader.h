@@ -9,7 +9,7 @@ namespace blue_sky::graphics::shader::post_effect
  * 手書き風変換ポストエフェクト用シェーダー
  *
  */
-class HandDrawingShader : public Shader< HandDrawingShader, 0 >
+class HandDrawingShader : public Shader< HandDrawingShader, core::graphics::shader_slot::constant_buffer::POST_EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

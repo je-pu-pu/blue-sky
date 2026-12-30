@@ -12,7 +12,7 @@ namespace blue_sky::graphics::shader
  * テクスチャは 1 番が画面の深度（MSAA なし）、2 番が画面の深度（MSAA）。画面に合うほうだけを設定する。
  * 画面の深度を読むので、描画先から深度を外してから描く
  */
-class HaloShader : public Shader< HaloShader, 10 >
+class HaloShader : public Shader< HaloShader, core::graphics::shader_slot::constant_buffer::EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

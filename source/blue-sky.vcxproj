@@ -509,6 +509,7 @@
     <ClInclude Include="core\graphics\Direct3D11\BackBufferTexture.h" />
     <ClInclude Include="core\graphics\Direct3D11\BulletDebugDraw.h" />
     <ClInclude Include="core\graphics\ConstantBufferTyped.h" />
+    <ClInclude Include="core\graphics\ShaderSlots.h" />
     <ClInclude Include="core\graphics\ConstantBufferWithData.h" />
     <ClInclude Include="core\graphics\Direct3D11\Direct3D11.h" />
     <ClInclude Include="core\graphics\Direct3D11\Direct3D11Common.h" />

@@ -12,7 +12,7 @@ namespace blue_sky::graphics::shader
  * テクスチャは 0 番が粒の絵、1 番が画面の深度（MSAA なし）、2 番が画面の深度（MSAA）。1 番と 2 番は、画面に合うほうだけを設定する。
  * 画面の深度を読むので、描画先から深度を外してから描く
  */
-class ParticleEffectShader : public Shader< ParticleEffectShader, 10 >
+class ParticleEffectShader : public Shader< ParticleEffectShader, core::graphics::shader_slot::constant_buffer::EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

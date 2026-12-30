@@ -11,7 +11,7 @@ namespace blue_sky::graphics::shader::post_effect
  * テクスチャ: t0 = ニューラル出力, t1 = 元シーン（色の基準）
  * Lab 空間で L=暗化制限・a 控えめ・b 青方向増幅/黄カット。
  */
-class RecolorShader : public Shader< RecolorShader, 0 >
+class RecolorShader : public Shader< RecolorShader, core::graphics::shader_slot::constant_buffer::POST_EFFECT >
 {
 public:
 	static inline const ParameterInfoList parameter_info_list = {

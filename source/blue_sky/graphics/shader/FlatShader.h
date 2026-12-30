@@ -1,6 +1,7 @@
 #pragma once
 
 #include <blue_sky/graphics/shader/BaseShader.h>
+#include <core/graphics/ShaderSlots.h>
 #include <core/graphics/ShadowMap.h>
 
 #include <optional>
@@ -39,7 +40,7 @@ protected:
 			get_skining_constant_buffer()->bind_to_vs();
 		}
 
-		bind_texture_to_ps( texture_, 0 );
+		bind_texture_to_ps( texture_, core::graphics::shader_slot::texture::COLOR );
 
 		get_graphics_manager()->bind_paper_texture();
 	}

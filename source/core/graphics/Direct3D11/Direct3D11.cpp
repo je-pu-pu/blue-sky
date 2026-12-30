@@ -733,7 +733,7 @@ void Direct3D11::bind_render_targets( ID3D11RenderTargetView* render_target_view
 
 	ID3D11ShaderResourceView* const null_view = nullptr;
 
-	for ( UINT slot = 0; slot < TEXTURE_SLOT_COUNT; ++slot )
+	for ( UINT slot = 0; slot < shader_slot::texture::IMAGE_COUNT; ++slot )
 	{
 		com_ptr< ID3D11ShaderResourceView > vs, ps;
 		immediate_context_->VSGetShaderResources( slot, 1, & vs );

@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include <core/animation/AnimationPlayer.h>
 #include <core/animation/SkinningAnimationSet.h>
 
 namespace
@@ -40,4 +41,21 @@ TEST( SkinningAnimationSetTest, コピーしてもオフセット行列は別々
 	}
 
 	EXPECT_FLOAT_EQ( 0.f, transform_point( a.get_bone_offset_matrix_by_bone_index( 0 ), core::Vector( 0.f, 0.f, 0.f, 1.f ) ).x() );
+}
+
+TEST( AnimationPlayerTest, 再生していないときのボーン行列は単位行列になる )
+{
+	// 以前は単位行列を入れ忘れていて、再生していないモデルが 1 点に潰れて見えなかった
+	core::animation::SkinningAnimationSet set;
+	set.set_bone_count( 2 );
+
+	core::BoneConstantBufferData data;
+	data.bone_matrix[ 1 ].set_translation( 9.f, 9.f, 9.f );
+
+	core::animation::AnimationPlayer( & set ).calculate_bone_matrices( data );
+
+	const auto p = transform_point( data.bone_matrix[ 1 ], core::Vector( 1.f, 2.f, 3.f, 1.f ) );
+	EXPECT_FLOAT_EQ( 1.f, p.x() );
+	EXPECT_FLOAT_EQ( 2.f, p.y() );
+	EXPECT_FLOAT_EQ( 3.f, p.z() );
 }

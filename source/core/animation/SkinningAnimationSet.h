@@ -67,6 +67,14 @@ public:
 		return & i->second;
 	}
 
+	/// 持っているアニメーションの名前の一覧
+	std::vector< string_t > get_skinning_animation_names() const
+	{
+		std::vector< string_t > names;
+		for ( const auto& i : skinning_animation_map_ ) { names.push_back( i.first ); }
+		return names;
+	}
+
 
 	/**
 	 * 指定した名前とボーンインデックスに対応するアニメーションを取得する

@@ -87,7 +87,7 @@ void AnimationPlayer::calculate_bone_matrices( BoneConstantBufferData& data ) co
 	{
 		for ( uint_t n = 0; n < get_skinning_animation_set()->get_bone_count(); ++n )
 		{
-			data.bone_matrix[ n ].identity();
+			data.bone_matrix[ n ] = Matrix::identity();
 		}
 
 		return;
